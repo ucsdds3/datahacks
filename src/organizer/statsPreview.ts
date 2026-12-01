@@ -106,7 +106,7 @@ const TRACKS: Weighted<string> = [["social_good", 20], ["biotech_life_sciences",
 const AFFILIATIONS: Weighted<string> = [["none", 55], ["alumni", 25], ["student", 10], ["faculty", 10]];
 const STAFF_HEARD: Weighted<string> = [
   [STAFF_HEARD_ABOUT[6], 30], [STAFF_HEARD_ABOUT[1], 25], [STAFF_HEARD_ABOUT[4], 22], [STAFF_HEARD_ABOUT[0], 20], [STAFF_HEARD_ABOUT[3], 18],
-  [STAFF_HEARD_ABOUT[2], 6], [STAFF_HEARD_ABOUT[7], 6], [STAFF_HEARD_ABOUT[5], 5], [STAFF_HEARD_ABOUT[8], 4],
+  [STAFF_HEARD_ABOUT[2], 6], [STAFF_HEARD_ABOUT[7], 6], [STAFF_HEARD_ABOUT[5], 5], [STAFF_HEARD_ABOUT[8], 8], [STAFF_HEARD_ABOUT[9], 4],
 ];
 
 // Mentors' and judges' companies and job titles, typed the way people do.

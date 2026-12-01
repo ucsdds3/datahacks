@@ -1,5 +1,5 @@
 -- Mentor/judge applications' own "how did you hear about DataHacks?" options
--- (migration *_staff_heard_about.sql). Run with supabase/tests/run.sh.
+-- (migrations *_staff_heard_about.sql, *_staff_heard_about_aitex.sql). Run with supabase/tests/run.sh.
 \set ON_ERROR_STOP on
 
 create function pg_temp.as_req(p_sub uuid, p_role text, p_sql text) returns text language plpgsql as $$
@@ -73,7 +73,10 @@ select pg_temp.expect('a mentor too, apostrophe and all',
   pg_temp.staff(:mentor, :'ev', 'mentor', $$array['UCSD''s The Basement', 'AI/Online Search', 'Other']$$), 'ok');
 select pg_temp.expect('every staff option is accepted from a mentor & judge',
   pg_temp.staff(:try, :'ev', 'hybrid', $$array['MLH email', 'DataHacks Direct Reach-Out', 'UCSD''s The Basement', 'DataHacks Industry Sponsor',
-    'Association with UCSD', 'IEEE Member', 'Word of Mouth', 'AI/Online Search', 'Other']$$), 'ok');
+    'Association with UCSD', 'IEEE Member', 'Word of Mouth', 'AI/Online Search', 'AITEX', 'Other']$$), 'ok');
+select pg_temp.clear(:try);
+select pg_temp.expect('AITEX on its own (*_staff_heard_about_aitex.sql)',
+  pg_temp.staff(:try, :'ev', 'judge', $$array['AITEX']$$), 'ok');
 select pg_temp.clear(:try);
 select pg_temp.expect('staff applications from before the question have none, which is still fine',
   pg_temp.staff(:try, :'ev', 'judge', 'null'), 'ok');
@@ -91,3 +94,5 @@ select pg_temp.expect('hackers keep their options',
 select pg_temp.clear(:hk);
 select pg_temp.expect('and can''t pick a staff one',
   pg_temp.hacker(:hk, :'ev', $$array['IEEE Member']$$), '23514: %application_heard_about_check%');
+select pg_temp.expect('AITEX included',
+  pg_temp.hacker(:hk, :'ev', $$array['AITEX']$$), '23514: %application_heard_about_check%');
