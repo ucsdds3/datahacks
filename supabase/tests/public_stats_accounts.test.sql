@@ -1,7 +1,8 @@
 -- The accounts counts on the public live stats (migration *_public_stats_accounts.sql):
 -- who counts as an account this cycle, which of them have submitted, and that
 -- organizers, test emails, other events' applications and drafts are handled
--- right. Only the two totals come out.
+-- right. Only the two totals come out. Since *_public_stats_prefs.sql an organizer
+-- with an application to the event counts too, like any applicant.
 -- Run with supabase/tests/run.sh. Each check prints PASS or raises FAIL.
 \set ON_ERROR_STOP on
 
@@ -97,14 +98,15 @@ create temporary table out as
 
 
 -- 1. From the day applications opened -----------------------------------------------
--- Counted (12): new idle, new hacker, new draft, returning, old mentor, old draft,
--- beta only, me@notexample.com, the account with no email, both, on the dot,
--- back on the dot. Submitted (3): new hacker, old mentor, both.
-select pg_temp.expect('accounts this cycle', (select s ->> 'accounts' from out), '12');
-select pg_temp.expect('of them, submitted an application of any type', (select s ->> 'accounts_submitted' from out), '3');
+-- Counted (13): new idle, new hacker, new draft, returning, old mentor, old draft,
+-- beta only, the organizer with a DH27 application, me@notexample.com, the account
+-- with no email, both, on the dot, back on the dot. Submitted (4): new hacker, old
+-- mentor, the organizer, both.
+select pg_temp.expect('accounts this cycle', (select s ->> 'accounts' from out), '13');
+select pg_temp.expect('of them, submitted an application of any type', (select s ->> 'accounts_submitted' from out), '4');
 select pg_temp.expect('a signed-in applicant gets the same counts',
   pg_temp.val_as('aaaaaaaa-0000-0000-0000-000000000002', 'authenticated',
-    $q$select (s ->> 'accounts') || '/' || (s ->> 'accounts_submitted') from public_event_stats('DH27') s$q$), '12/3');
+    $q$select (s ->> 'accounts') || '/' || (s ->> 'accounts_submitted') from public_event_stats('DH27') s$q$), '13/4');
 select pg_temp.expect('the other counts are as before: organizers'' and test applications still count there',
   (select (s ->> 'hackers') || '/' || (s ->> 'mentors_judges') from out), '4/3');
 
@@ -125,49 +127,54 @@ end $$;
 
 select pg_temp.expect('a new account with no application counts, not as submitted',
   pg_temp.counts_if($q$update auth.users set created_at = '2025-09-01 12:00-07', last_sign_in_at = null
-                        where id = 'aaaaaaaa-0000-0000-0000-000000000001'$q$), '11/3');
+                        where id = 'aaaaaaaa-0000-0000-0000-000000000001'$q$), '12/4');
 select pg_temp.expect('an old account counts once it signs in this cycle',
-  pg_temp.counts_if($q$update auth.users set last_sign_in_at = '2026-10-01 12:00-07' where id = 'aaaaaaaa-0000-0000-0000-000000000004'$q$), '11/3');
+  pg_temp.counts_if($q$update auth.users set last_sign_in_at = '2026-10-01 12:00-07' where id = 'aaaaaaaa-0000-0000-0000-000000000004'$q$), '12/4');
 select pg_temp.expect('an old account that hasn''t signed in counts through its submitted mentor application',
-  pg_temp.counts_if($q$delete from applications where user_id = 'aaaaaaaa-0000-0000-0000-000000000005'$q$), '11/2');
+  pg_temp.counts_if($q$delete from applications where user_id = 'aaaaaaaa-0000-0000-0000-000000000005'$q$), '12/3');
 select pg_temp.expect('a draft makes an old account count, but not as submitted',
-  pg_temp.counts_if($q$delete from applications where user_id = 'aaaaaaaa-0000-0000-0000-000000000006'$q$), '11/3');
+  pg_temp.counts_if($q$delete from applications where user_id = 'aaaaaaaa-0000-0000-0000-000000000006'$q$), '12/4');
 select pg_temp.expect('submitting a draft makes it submitted',
   pg_temp.counts_if($q$update applications set status = 'submitted', submitted_at = '2026-11-08 12:00-08'
-                        where user_id = 'aaaaaaaa-0000-0000-0000-000000000003'$q$), '12/4');
-select pg_temp.expect('an organizer of any event is left out: last year''s, once not one, counts with its DH27 application',
+                        where user_id = 'aaaaaaaa-0000-0000-0000-000000000003'$q$), '13/5');
+select pg_temp.expect('an organizer with a DH27 application counts, organizer or not',
   pg_temp.counts_if($q$delete from event_roles where user_id = 'aaaaaaaa-0000-0000-0000-000000000009'$q$), '13/4');
-select pg_temp.expect('an applicant made an organizer of another event drops out of both counts',
+select pg_temp.expect('an organizer without one is left out: this year''s, once not one, counts (signed in this cycle)',
+  pg_temp.counts_if($q$delete from event_roles where user_id = 'aaaaaaaa-0000-0000-0000-000000000010'$q$), '14/4');
+select pg_temp.expect('an applicant made an organizer of another event still counts, application and all',
   pg_temp.counts_if($q$insert into event_roles (event_id, user_id, role)
-                        values ('00000000-0000-0000-0000-0000000000b1', 'aaaaaaaa-0000-0000-0000-000000000002', 'organizer')$q$), '11/2');
+                        values ('00000000-0000-0000-0000-0000000000b1', 'aaaaaaaa-0000-0000-0000-000000000002', 'organizer')$q$), '13/4');
+select pg_temp.expect('an idle account made an organizer drops out',
+  pg_temp.counts_if($q$insert into event_roles (event_id, user_id, role)
+                        values ('00000000-0000-0000-0000-0000000000b1', 'aaaaaaaa-0000-0000-0000-000000000001', 'organizer')$q$), '12/4');
 select pg_temp.expect('a judge role isn''t an organizer role',
   pg_temp.counts_if($q$insert into event_roles (event_id, user_id, role)
-                        values ('00000000-0000-0000-0000-0000000000d7', 'aaaaaaaa-0000-0000-0000-000000000013', 'judge')$q$), '12/3');
+                        values ('00000000-0000-0000-0000-0000000000d7', 'aaaaaaaa-0000-0000-0000-000000000013', 'judge')$q$), '13/4');
 select pg_temp.expect('the loadtest.example.com account would count with a real email',
-  pg_temp.counts_if($q$update auth.users set email = 'hacker7@ucsd.edu' where id = 'aaaaaaaa-0000-0000-0000-000000000011'$q$), '13/4');
+  pg_temp.counts_if($q$update auth.users set email = 'hacker7@ucsd.edu' where id = 'aaaaaaaa-0000-0000-0000-000000000011'$q$), '14/5');
 select pg_temp.expect('the example.com account (in any case) would count with a real email',
-  pg_temp.counts_if($q$update auth.users set email = 'someone@ucsd.edu' where id = 'aaaaaaaa-0000-0000-0000-000000000012'$q$), '13/4');
+  pg_temp.counts_if($q$update auth.users set email = 'someone@ucsd.edu' where id = 'aaaaaaaa-0000-0000-0000-000000000012'$q$), '14/5');
 select pg_temp.expect('a DH27BETA application isn''t a DH27 one: a DH27 application makes that account submitted',
   pg_temp.counts_if($q$insert into applications (event_id, user_id, applicant_type, status, submitted_at, first_name)
                         values ('00000000-0000-0000-0000-0000000000d7', 'aaaaaaaa-0000-0000-0000-000000000008',
-                                'hacker', 'submitted', '2026-11-08 12:00-08', 'Secretname')$q$), '12/4');
+                                'hacker', 'submitted', '2026-11-08 12:00-08', 'Secretname')$q$), '13/5');
 select pg_temp.expect('nor is a DH26 one: a DH27 draft makes last year''s account count',
   pg_temp.counts_if($q$insert into applications (event_id, user_id, applicant_type, status, first_name)
-                        values ('00000000-0000-0000-0000-0000000000d7', 'aaaaaaaa-0000-0000-0000-000000000007', 'hacker', 'draft', 'Secretname')$q$), '13/3');
+                        values ('00000000-0000-0000-0000-0000000000d7', 'aaaaaaaa-0000-0000-0000-000000000007', 'hacker', 'draft', 'Secretname')$q$), '14/4');
 select pg_temp.expect('an application sent without an account adds no account',
-  pg_temp.counts_if($q$delete from applications where user_id is null$q$), '12/3');
-select pg_temp.expect('nothing above stuck', pg_temp.counts('DH27'), '12/3');
+  pg_temp.counts_if($q$delete from applications where user_id is null$q$), '13/4');
+select pg_temp.expect('nothing above stuck', pg_temp.counts('DH27'), '13/4');
 
 
 -- 3. No opening date: from the event's first application ------------------------------
 -- That's old mentor's, Nov 4 at 10 AM. New idle and on the dot (made before then,
 -- no application) drop out; back on the dot signed in at that very moment and
--- stays. DH26's February application doesn't move the start back, so last year
+-- stays, and so does the organizer with an application. DH26's February application doesn't move the start back, so last year
 -- stays out.
 update events set applications_open_at = null where id = :'dh27';
-select pg_temp.expect('without applications_open_at, the cycle starts at the first application', pg_temp.counts('DH27'), '10/3');
+select pg_temp.expect('without applications_open_at, the cycle starts at the first application', pg_temp.counts('DH27'), '11/4');
 select pg_temp.expect('a draft started earlier moves the start back',
-  pg_temp.counts_if($q$update applications set created_at = '2026-10-01 12:00-07' where user_id = 'aaaaaaaa-0000-0000-0000-000000000006'$q$), '12/3');
+  pg_temp.counts_if($q$update applications set created_at = '2026-10-01 12:00-07' where user_id = 'aaaaaaaa-0000-0000-0000-000000000006'$q$), '13/4');
 update events set applications_open_at = '2026-10-25 09:00-07' where id = :'dh27';
 
 select pg_temp.expect('an event with no applications and no opening date: zero, not everyone who signed in lately',

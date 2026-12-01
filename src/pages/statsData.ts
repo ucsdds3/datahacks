@@ -38,6 +38,13 @@ export type PublicStats = {
    */
   accounts: number | null;
   accountsSubmitted: number | null;
+  /**
+   * What hackers suggested on the form, grouped by keyword in the database ("Boba",
+   * "Smash Bros"); one answer can count toward several groups. Null when the database
+   * doesn't send them yet (before *_public_stats_prefs.sql).
+   */
+  food: Bucket[] | null;
+  activities: Bucket[] | null;
   topSchools: Bucket[];
   levels: Bucket[];
   majors: Bucket[];
@@ -69,6 +76,9 @@ const buckets = (value: unknown): Bucket[] =>
         .filter(b => b.label !== "" && b.count > 0)
     : [];
 
+/** A list the database may not send: null when it's missing, otherwise read like `buckets`. */
+const optionalBuckets = (value: unknown) => (value === undefined || value === null ? null : buckets(value));
+
 const days = (value: unknown): DayPoint[] =>
   Array.isArray(value)
     ? value
@@ -79,7 +89,8 @@ const days = (value: unknown): DayPoint[] =>
 
 /**
  * The database's JSON, checked: anything missing or malformed reads as zero or empty rather than breaking the page.
- * The accounts counts read as null when they're missing, so the page can leave them out instead of showing 0.
+ * The accounts counts and the food and activity lists read as null when they're missing, so the page can leave
+ * them out instead of showing 0.
  */
 export function parseStats(raw: unknown): PublicStats {
   const s = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
@@ -92,6 +103,8 @@ export function parseStats(raw: unknown): PublicStats {
     mentorsJudges: count(s.mentors_judges),
     accounts: optionalCount(s.accounts),
     accountsSubmitted: optionalCount(s.accounts_submitted),
+    food: optionalBuckets(s.food),
+    activities: optionalBuckets(s.activities),
     topSchools: buckets(s.top_schools),
     levels: buckets(s.levels),
     majors: buckets(s.majors),
@@ -178,7 +191,7 @@ export function niceMax(n: number): number {
   return step * power;
 }
 
-/** Points for the running-total chart, in a `width` x `height` box with 0 at the bottom. */
+/** Points for the running-total line, in a `width` x `height` box with 0 at the bottom. */
 export function chartPoints(perDay: DayPoint[], width: number, height: number) {
   const top = niceMax(Math.max(1, ...perDay.map(d => d.total)));
   const span = Math.max(1, perDay.length - 1);
@@ -186,6 +199,19 @@ export function chartPoints(perDay: DayPoint[], width: number, height: number) {
     ...d,
     x: perDay.length === 1 ? width / 2 : (i / span) * width,
     y: height - (d.total / top) * height,
+  }));
+  return { top, points };
+}
+
+/** Bars for each day's new applications, in a `width` x `height` box: one slot per day, the bar centred in it. */
+export function barPoints(perDay: DayPoint[], width: number, height: number) {
+  const top = niceMax(Math.max(1, ...perDay.map(d => d.count)));
+  const slot = width / Math.max(1, perDay.length);
+  const points = perDay.map((d, i) => ({
+    ...d,
+    x: (i + 0.5) * slot,
+    y: height - (d.count / top) * height,
+    width: Math.max(1, slot * 0.68),
   }));
   return { top, points };
 }

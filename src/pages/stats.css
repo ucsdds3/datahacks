@@ -202,8 +202,10 @@
   color: var(--bark);
   font: italic 700 22px/1.3 var(--serif);
 }
-/* A small diamond before the heading and a hairline after it, like the homepage's "◆ 2027 ◆" rule. */
-.dh-stats-section > h2::before {
+/* A small diamond before the heading and a hairline after it, like the homepage's "◆ 2027 ◆" rule.
+   A heading with an "i" sits in .dh-stats-heading, which draws the hairline after the "i" instead. */
+.dh-stats-section > h2::before,
+.dh-stats-heading > h2::before {
   content: "";
   flex: none;
   width: 7px;
@@ -211,7 +213,49 @@
   background: var(--amber);
   transform: rotate(45deg);
 }
-.dh-stats-section > h2::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
+.dh-stats-section > h2::after,
+.dh-stats-heading:not(.small)::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
+.dh-stats-heading { display: flex; align-items: center; gap: 10px; }
+.dh-stats-heading.small { margin-bottom: 16px; }
+.dh-stats-list .dh-stats-heading h3 { margin: 0; }
+
+/* The "i": a small ringed letter; its note opens on hover, focus or a tap. */
+.dh-stats-info { position: relative; display: inline-flex; flex: none; }
+.dh-stats-info button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1.5px solid var(--bark);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--bark);
+  font: italic 700 12px/1 var(--serif);
+  cursor: help;
+}
+.dh-stats-info button:hover { background: #f6e6c8; }
+.dh-stats-info [role="tooltip"] {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: -10px;
+  z-index: 5;
+  width: max-content;
+  max-width: min(320px, 80vw);
+  padding: 10px 13px;
+  border-radius: 3px;
+  background: var(--bark-dark);
+  color: var(--cream);
+  font: 400 13px/1.5 var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+  box-shadow: 0 6px 16px -6px rgb(63 42 23 / 0.5);
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.12s, visibility 0.12s;
+}
+.dh-stats-info:hover [role="tooltip"],
+.dh-stats-info.open [role="tooltip"] { visibility: visible; opacity: 1; }
 
 /* Cards and panels: cream, with a thin brown rule inside the edge. */
 .dh-stats-panel,
@@ -274,7 +318,24 @@
 .dh-stats-facts { color: var(--muted); font: italic 400 15px/1.5 var(--serif); }
 
 /* ---- Chart -------------------------------------------------------------------------- */
-.dh-stats-chart { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.dh-stats-chart { display: flex; flex-direction: column; gap: 8px; }
+/* Running total / Each day: two joined buttons, the chosen one in solid bark. */
+.dh-stats-toggle { display: inline-flex; align-self: flex-end; margin-bottom: 8px; }
+.dh-stats-toggle button {
+  min-height: 34px;
+  padding: 9px 14px 7px;
+  border: 1.5px solid var(--bark);
+  background: var(--paper);
+  color: var(--bark);
+  font: 600 12px/1 var(--caps);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.dh-stats-toggle button:first-child { border-radius: 3px 0 0 3px; }
+.dh-stats-toggle button:last-child { margin-left: -1.5px; border-radius: 0 3px 3px 0; }
+.dh-stats-toggle button:hover:not([aria-pressed="true"]) { background: #f6e6c8; }
+.dh-stats-toggle button[aria-pressed="true"] { background: var(--bark); color: var(--cream); }
 .dh-stats-plot {
   position: relative;
   height: 240px;
@@ -285,6 +346,8 @@
 .dh-stats-plot .grid { stroke: rgb(118 74 36 / 0.22); stroke-width: 1; stroke-dasharray: 3 5; }
 .dh-stats-plot .area { fill: rgb(147 91 0 / 0.12); }
 .dh-stats-plot .line { fill: none; stroke: var(--line); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.dh-stats-plot .bar { fill: var(--bar); opacity: 0.55; }
+.dh-stats-plot .bar.active { fill: var(--bark); opacity: 1; }
 .dh-stats-axis {
   position: absolute;
   left: 0;
@@ -364,7 +427,6 @@
 
 /* The accounts funnel in the Overview: the same bars, with the numbers in ink. */
 .dh-stats-funnel .dh-stats-list-count { color: var(--ink); font-size: 15px; }
-.dh-stats-funnel .dh-stats-panel-note { margin-top: 16px; }
 
 /* ---- Empty, paused and error states ------------------------------------------------------ */
 .dh-stats-message {
@@ -416,6 +478,12 @@
   .dh-stats-card.featured .dh-stats-card-value { font-size: 40px; }
   .dh-stats-card-note { font-size: 13px; }
   .dh-stats-plot { height: 180px; }
+  .dh-stats-toggle { align-self: stretch; }
+  .dh-stats-toggle button { flex: 1; }
+  /* An "i" can sit near the right edge here: its note hangs under the whole heading instead. */
+  .dh-stats-heading { position: relative; }
+  .dh-stats-info { position: static; }
+  .dh-stats-info [role="tooltip"] { left: 0; max-width: 100%; }
   .dh-stats-message { padding: 24px 18px; }
   .dh-stats-message h2 { font-size: 20px; }
 }
