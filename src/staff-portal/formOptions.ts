@@ -66,6 +66,7 @@ export const STAFF_HEARD_ABOUT = [
   "IEEE Member",
   "Word of Mouth",
   "AI/Online Search",
+  "AITEX",
   "Other",
 ];
 
