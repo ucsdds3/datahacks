@@ -1,7 +1,7 @@
-import { useEffect, useId, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  MIN_GROUP, REFRESH_MS, STATS_EVENT_CODE, StatsPausedError, chartPoints, fetchPublicStats, formatCount, formatDay,
+  MIN_GROUP, REFRESH_MS, STATS_EVENT_CODE, StatsPausedError, barPoints, chartPoints, fetchPublicStats, formatCount, formatDay,
   formatPercent, formatUpdated, sortGraduationYears, type Bucket, type DayPoint, type PublicStats,
 } from "./statsData";
 import "./stats.css";
@@ -100,8 +100,8 @@ export default function Stats() {
 
       <footer className="dh-stats-foot">
         <p>
-          Counts only: no names or other personal details. Any school, major, level of study or graduation year with
-          fewer than {MIN_GROUP} applicants is counted in "Other". Submitted applications only, not drafts.
+          Counts only: no names or other personal details. Any school, major, level of study, graduation year, food or
+          activity with fewer than {MIN_GROUP} applicants is counted in "Other". Submitted applications only, not drafts.
         </p>
         <p>
           <a href="/" target="_top">DataHacks home</a> · <a href={APPLY} target="_top">Apply</a> · Questions? <a href="mailto:info@ds3.club">info@ds3.club</a>
@@ -131,15 +131,20 @@ function Dashboard({ stats }: { stats: PublicStats }) {
           From {plural(stats.countries, "country", "countries")} · {formatCount(stats.attendedBefore)} have been to DataHacks before
         </p>
 
-        {stats.accounts !== null && stats.accountsSubmitted !== null && stats.accounts > 0 && (
-          <AccountsFunnel accounts={stats.accounts} submitted={stats.accountsSubmitted} />
+        {stats.accounts !== null && stats.accounts > 0 && (
+          <AccountsFunnel accounts={stats.accounts} hackers={stats.hackers} mentorsJudges={stats.mentorsJudges} />
         )}
       </section>
 
       <section className="dh-stats-section" aria-labelledby="dh-stats-growth">
-        <h2 id="dh-stats-growth">Applications over time</h2>
+        <div className="dh-stats-heading">
+          <h2 id="dh-stats-growth">Applications over time</h2>
+          <InfoTip label="applications over time">
+            Hacker applications by day, in Pacific time. Running total adds up every application so far; Each day shows how
+            many came in that day.
+          </InfoTip>
+        </div>
         <div className="dh-stats-panel">
-          <p className="dh-stats-panel-note">Running total of hacker applications, by day (Pacific time).</p>
           <GrowthChart perDay={stats.perDay} />
         </div>
       </section>
@@ -153,6 +158,23 @@ function Dashboard({ stats }: { stats: PublicStats }) {
           <BarList title="Graduation year" items={sortGraduationYears(stats.graduationYears)} />
         </div>
       </section>
+
+      {stats.food !== null && stats.activities !== null && (
+        <section className="dh-stats-section" aria-labelledby="dh-stats-wants">
+          <div className="dh-stats-heading">
+            <h2 id="dh-stats-wants">What hackers want</h2>
+            <InfoTip label="what hackers want">
+              From two questions on the hacker application: a food we should have and an activity we should run. Answers
+              are grouped by keyword, so one answer can count toward more than one group. Groups under {MIN_GROUP}, and
+              answers that don't fit a group, are counted in "Other".
+            </InfoTip>
+          </div>
+          <div className="dh-stats-lists">
+            <BarList title="Food & snacks" items={stats.food} />
+            <BarList title="Activities & mini games" items={stats.activities} />
+          </div>
+        </section>
+      )}
     </>
   );
 }
@@ -167,40 +189,88 @@ function Card({ label, value, note, featured = false }: { label: string; value: 
   );
 }
 
-/** Accounts made this cycle, then how many of them have sent an application, as a share of the first bar. */
-function AccountsFunnel({ accounts, submitted }: { accounts: number; submitted: number }) {
+/**
+ * Accounts made this cycle, then how many hacker and mentor/judge applications came in, each as a share of
+ * the accounts. The two application bars use the cards' own counts, so they always match the numbers above.
+ */
+function AccountsFunnel({ accounts, hackers, mentorsJudges }: { accounts: number; hackers: number; mentorsJudges: number }) {
   const id = useId();
+  const rows: [string, number][] = [["Hacker applications", hackers], ["Mentor & judge applications", mentorsJudges]];
   return (
     <section className="dh-stats-panel dh-stats-list dh-stats-funnel" aria-labelledby={id}>
-      <h3 id={id}>From account to application</h3>
+      <div className="dh-stats-heading small">
+        <h3 id={id}>From account to application</h3>
+        <InfoTip label="accounts and applications">
+          Everyone who made or signed in to a DataHacks account this cycle, and how many hacker and mentor/judge
+          applications came in. Test accounts aren't counted, and neither are organizers who haven't applied.
+        </InfoTip>
+      </div>
       <ol>
         <li>
           <span className="dh-stats-list-label">Accounts created</span>
           <span className="dh-stats-list-count">{formatCount(accounts)}</span>
           <span className="dh-stats-list-bar" aria-hidden="true"><span style={{ width: "100%" }} /></span>
         </li>
-        <li>
-          <span className="dh-stats-list-label">Applications submitted</span>
-          <span className="dh-stats-list-count">
-            {formatCount(submitted)} of {formatCount(accounts)} ({formatPercent(submitted, accounts)})
-          </span>
-          <span className="dh-stats-list-bar" aria-hidden="true">
-            <span style={{ width: `${Math.min(1, submitted / accounts) * 100}%` }} />
-          </span>
-        </li>
+        {rows.map(([label, n]) => (
+          <li key={label}>
+            <span className="dh-stats-list-label">{label}</span>
+            <span className="dh-stats-list-count">
+              {formatCount(n)} of {formatCount(accounts)} ({formatPercent(n, accounts)})
+            </span>
+            <span className="dh-stats-list-bar" aria-hidden="true">
+              <span style={{ width: `${Math.min(1, n / accounts) * 100}%` }} />
+            </span>
+          </li>
+        ))}
       </ol>
-      <p className="dh-stats-panel-note">
-        Everyone who made or signed in to a DataHacks account this cycle, and how many of them have sent a hacker, mentor
-        or judge application. Organizer and test accounts aren't counted.
-      </p>
     </section>
+  );
+}
+
+/**
+ * An "i" next to a heading: hover, keyboard focus or a tap shows what the section counts; Escape, a second tap
+ * or a tap anywhere else hides it.
+ */
+function InfoTip({ label, children }: { label: string; children: ReactNode }) {
+  const id = useId();
+  const box = useRef<HTMLSpanElement>(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (event: globalThis.PointerEvent) => {
+      if (!box.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
+
+  return (
+    <span ref={box} className={open ? "dh-stats-info open" : "dh-stats-info"}>
+      <button
+        type="button"
+        aria-label={`About ${label}`}
+        aria-describedby={id}
+        // A click or tap doesn't focus it, so focus (which opens it) only comes from the keyboard and can't
+        // undo the click's toggle.
+        onMouseDown={event => event.preventDefault()}
+        onClick={() => setOpen(o => !o)}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onKeyDown={event => { if (event.key === "Escape") setOpen(false); }}
+      >
+        i
+      </button>
+      <span role="tooltip" id={id}>{children}</span>
+    </span>
   );
 }
 
 /** A ranked list as horizontal bars, longest first; "Other" in grey. */
 function BarList({ title, items }: { title: string; items: Bucket[] }) {
   const id = useId();
-  const max = Math.max(1, ...items.map(item => item.count));
+  // Scaled to the biggest named group; "Other" can be bigger than all of them, so its bar stops at full.
+  const max = Math.max(1, ...items.filter(item => item.label !== "Other").map(item => item.count));
   return (
     <section className="dh-stats-panel dh-stats-list" aria-labelledby={id}>
       <h3 id={id}>{title}</h3>
@@ -213,7 +283,7 @@ function BarList({ title, items }: { title: string; items: Bucket[] }) {
               <span className="dh-stats-list-label">{item.label}</span>
               <span className="dh-stats-list-count">{formatCount(item.count)}</span>
               <span className="dh-stats-list-bar" aria-hidden="true">
-                <span style={{ width: `${(item.count / max) * 100}%` }} />
+                <span style={{ width: `${Math.min(1, item.count / max) * 100}%` }} />
               </span>
             </li>
           ))}
@@ -226,23 +296,31 @@ function BarList({ title, items }: { title: string; items: Bucket[] }) {
 const CHART_W = 600;
 const CHART_H = 200;
 
-/** The running total as a line over a soft fill. Hover, touch or the arrow keys pick a day. */
+type ChartMode = "total" | "daily";
+
+/**
+ * Applications by day, two ways: the running total as a line over a soft fill, or each day's new applications
+ * as bars. Hover, touch or the arrow keys pick a day.
+ */
 function GrowthChart({ perDay }: { perDay: DayPoint[] }) {
+  const [mode, setMode] = useState<ChartMode>("total");
   const [picked, setPicked] = useState<number | null>(null);
   if (perDay.length === 0) return null;
 
-  const { top, points } = chartPoints(perDay, CHART_W, CHART_H);
+  const daily = mode === "daily";
+  const bars = barPoints(perDay, CHART_W, CHART_H);
+  const totals = chartPoints(perDay, CHART_W, CHART_H);
+  const { top, points } = daily ? bars : totals;
   const last = points.length - 1;
   const active = points[picked ?? last];
-  const line = points.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
-  const area = `${line} L${points[last].x.toFixed(1)} ${CHART_H} L${points[0].x.toFixed(1)} ${CHART_H} Z`;
   const left = (x: number) => `${(x / CHART_W) * 100}%`;
   const topPct = (y: number) => `${(y / CHART_H) * 100}%`;
 
   const pick = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     const share = Math.min(1, Math.max(0, (event.clientX - box.left) / Math.max(1, box.width)));
-    setPicked(Math.round(share * last));
+    // A line's days sit on the edges of their slots; bars sit in the middle of theirs.
+    setPicked(daily ? Math.min(last, Math.floor(share * points.length)) : Math.round(share * last));
   };
   const step = (event: KeyboardEvent<HTMLDivElement>) => {
     const from = picked ?? last;
@@ -257,14 +335,27 @@ function GrowthChart({ perDay }: { perDay: DayPoint[] }) {
   const share = active.x / CHART_W;
   const anchor = share < 0.2 ? "start" : share > 0.8 ? "end" : "middle";
   const below = active.y < CHART_H * 0.3 ? " below" : "";
+  const day = picked === null ? null : formatDay(active.date);
+
+  const line = totals.points.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
+  const area = `${line} L${totals.points[last].x.toFixed(1)} ${CHART_H} L${totals.points[0].x.toFixed(1)} ${CHART_H} Z`;
 
   return (
     <figure className="dh-stats-chart">
+      <div className="dh-stats-toggle" role="group" aria-label="Chart shows">
+        {([["total", "Running total"], ["daily", "Each day"]] as const).map(([value, label]) => (
+          <button key={value} type="button" aria-pressed={mode === value} onClick={() => { setMode(value); setPicked(null); }}>
+            {label}
+          </button>
+        ))}
+      </div>
       <div
         className="dh-stats-plot"
         tabIndex={0}
         role="group"
-        aria-label={`Running total by day. ${formatDay(active.date)}: ${formatCount(active.total)} applications. Use the arrow keys to pick a day.`}
+        aria-label={daily
+          ? `New applications each day. ${formatDay(active.date)}: ${formatCount(active.count)}. Use the arrow keys to pick a day.`
+          : `Running total by day. ${formatDay(active.date)}: ${formatCount(active.total)} applications. Use the arrow keys to pick a day.`}
         onPointerMove={pick}
         onPointerDown={pick}
         onPointerLeave={() => setPicked(null)}
@@ -275,16 +366,37 @@ function GrowthChart({ perDay }: { perDay: DayPoint[] }) {
           {[0, 0.5, 1].map(f => (
             <line key={f} className="grid" x1="0" x2={CHART_W} y1={CHART_H * f} y2={CHART_H * f} vectorEffect="non-scaling-stroke" />
           ))}
-          <path className="area" d={area} />
-          <path className="line" d={line} vectorEffect="non-scaling-stroke" />
+          {daily ? (
+            bars.points.map((p, i) => (
+              <rect
+                key={p.date}
+                className={i === (picked ?? last) ? "bar active" : "bar"}
+                x={p.x - p.width / 2}
+                y={p.y}
+                width={p.width}
+                height={CHART_H - p.y}
+              />
+            ))
+          ) : (
+            <>
+              <path className="area" d={area} />
+              <path className="line" d={line} vectorEffect="non-scaling-stroke" />
+            </>
+          )}
         </svg>
         <span className="dh-stats-axis" style={{ top: 0 }}>{formatCount(top)}</span>
         <span className="dh-stats-axis" style={{ top: "50%" }}>{formatCount(top / 2)}</span>
-        {picked !== null && <span className="dh-stats-crosshair" style={{ left: left(active.x) }} aria-hidden="true" />}
-        <span className="dh-stats-dot" style={{ left: left(active.x), top: topPct(active.y) }} aria-hidden="true" />
+        {!daily && picked !== null && <span className="dh-stats-crosshair" style={{ left: left(active.x) }} aria-hidden="true" />}
+        {!daily && <span className="dh-stats-dot" style={{ left: left(active.x), top: topPct(active.y) }} aria-hidden="true" />}
         <span className={`dh-stats-tip ${anchor}${below}`} style={{ left: left(active.x), top: topPct(active.y) }} aria-hidden="true">
-          <strong>{formatCount(active.total)}</strong> {picked === null ? "so far" : `by ${formatDay(active.date)}`}
-          {picked !== null && active.count > 0 && <> · +{formatCount(active.count)} that day</>}
+          {daily ? (
+            <><strong>{formatCount(active.count)}</strong> {day === null ? "today" : `on ${day}`}</>
+          ) : (
+            <>
+              <strong>{formatCount(active.total)}</strong> {day === null ? "so far" : `by ${day}`}
+              {day !== null && active.count > 0 && <> · +{formatCount(active.count)} that day</>}
+            </>
+          )}
         </span>
       </div>
       <div className="dh-stats-x" aria-hidden="true">

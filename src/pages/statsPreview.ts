@@ -39,7 +39,8 @@ export async function previewStats(mode: string): Promise<PublicStats> {
   if (mode === "empty") {
     return {
       hackers: 0, schools: 0, firstTime: 0, attendedBefore: 0, countries: 0, mentorsJudges: 2, accounts: 9, accountsSubmitted: 2,
-      topSchools: [], levels: [], majors: [], graduationYears: [], perDay: [{ date: pacificToday(), count: 0, total: 0 }],
+      topSchools: [], levels: [], majors: [], graduationYears: [], food: [], activities: [],
+      perDay: [{ date: pacificToday(), count: 0, total: 0 }],
     };
   }
 
@@ -96,6 +97,15 @@ export async function previewStats(mode: string): Promise<PublicStats> {
       ["2029", 0.22],
       ["2030", 0.08],
       ["Already graduated", 0.03],
+    ]),
+    // Groups overlap (one answer can name two things), so these shares add up to more than 1.
+    food: split(hackers, [
+      ["Boba", 0.22], ["Tacos & burritos", 0.08], ["Chicken & wings", 0.075], ["Pizza", 0.066], ["Indian food", 0.062],
+      ["Chipotle", 0.06], ["Desserts", 0.06], ["Sandwiches", 0.055], ["Poke bowls", 0.054], ["Burgers", 0.036],
+    ]),
+    activities: split(hackers, [
+      ["Other video games", 0.16], ["Poker", 0.09], ["Run & races", 0.08], ["Smash Bros", 0.078], ["Mario Kart", 0.064],
+      ["Board & card games", 0.043], ["Trivia & quizzes", 0.04], ["Karaoke", 0.034], ["Basketball", 0.025],
     ]),
     perDay,
   };

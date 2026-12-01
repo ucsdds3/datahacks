@@ -12,6 +12,8 @@ const SAMPLE = {
   levels: [{ label: "Undergraduate (3+ year: bachelor's)", count: 150 }, { label: "Other", count: 30 }],
   majors: [],
   graduation_years: [{ label: "2028", count: 70 }, { label: "2027", count: 60 }, { label: "Other", count: 50 }],
+  food: [{ label: "Boba", count: 40 }, { label: "Pizza", count: 12 }, { label: "Other", count: 90 }],
+  activities: [{ label: "Smash Bros", count: 15 }, { label: "Poker", count: 9 }],
   per_day: [
     { date: "2026-11-03", count: 120, total: 120 },
     { date: "2026-11-04", count: 0, total: 120 },
@@ -78,14 +80,70 @@ describe("live stats page", () => {
     expect(screen.getByRole("link", { name: "DataHacks home" })).toHaveAttribute("href", "/");
   });
 
-  it("the Overview tracks accounts made this cycle against applications submitted", async () => {
+  it("the Overview tracks accounts made this cycle against hacker and mentor/judge applications, apart", async () => {
     renderPage();
     const overview = (await screen.findByRole("heading", { name: "Overview" })).parentElement!;
     const funnel = within(overview).getByRole("region", { name: "From account to application" });
+    // The same counts as the cards above: 180 hackers, 12 mentors and judges.
     expect(within(funnel).getAllByRole("listitem").map(li => li.textContent)).toEqual([
-      "Accounts created250", "Applications submitted190 of 250 (76%)",
+      "Accounts created250", "Hacker applications180 of 250 (72%)", "Mentor & judge applications12 of 250 (5%)",
     ]);
-    expect(within(funnel).getByText(/Organizer and test accounts aren't counted/)).toBeInTheDocument();
+    // The explanation sits behind an "i", tied to it for screen readers.
+    const info = within(funnel).getByRole("button", { name: "About accounts and applications" });
+    expect(info).toHaveAccessibleDescription(/organizers who haven't applied/);
+  });
+
+  it("an \"i\" opens its note on a tap or keyboard focus, and closes on Escape, a second tap or a tap elsewhere", async () => {
+    renderPage();
+    const info = await screen.findByRole("button", { name: "About applications over time" });
+    const tip = info.parentElement!;
+    expect(tip).not.toHaveClass("open");
+    fireEvent.click(info);
+    expect(tip).toHaveClass("open");
+    fireEvent.click(info);
+    expect(tip).not.toHaveClass("open");
+    fireEvent.focus(info);
+    expect(tip).toHaveClass("open");
+    fireEvent.keyDown(info, { key: "Escape" });
+    expect(tip).not.toHaveClass("open");
+    // A tap opens it; a tap anywhere else closes it.
+    fireEvent.click(info);
+    expect(tip).toHaveClass("open");
+    fireEvent.pointerDown(document.body);
+    expect(tip).not.toHaveClass("open");
+    expect(info).toHaveAccessibleDescription(/Each day shows how many came in that day/);
+  });
+
+  it("the chart switches between the running total and each day's applications", async () => {
+    renderPage();
+    const total = await screen.findByRole("button", { name: "Running total" });
+    const each = screen.getByRole("button", { name: "Each day" });
+    expect(total).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("group", { name: /^Running total by day\. Nov 5: 180 applications/ })).toBeInTheDocument();
+    fireEvent.click(each);
+    expect(each).toHaveAttribute("aria-pressed", "true");
+    expect(total).toHaveAttribute("aria-pressed", "false");
+    const plot = screen.getByRole("group", { name: /^New applications each day\. Nov 5: 60\./ });
+    expect(plot.querySelectorAll("rect.bar")).toHaveLength(3);
+    fireEvent.keyDown(plot, { key: "Home" });
+    expect(screen.getByRole("group", { name: /^New applications each day\. Nov 3: 120\./ })).toBeInTheDocument();
+  });
+
+  it("shows what hackers asked for: food and activities", async () => {
+    renderPage();
+    const wants = (await screen.findByRole("region", { name: "What hackers want" }));
+    expect(within(within(wants).getByRole("region", { name: "Food & snacks" })).getAllByRole("listitem").map(li => li.textContent))
+      .toEqual(["Boba40", "Pizza12", "Other90"]);
+    expect(within(within(wants).getByRole("region", { name: "Activities & mini games" })).getAllByRole("listitem").map(li => li.textContent))
+      .toEqual(["Smash Bros15", "Poker9"]);
+    expect(within(wants).getByRole("button", { name: "About what hackers want" })).toHaveAccessibleDescription(/grouped by keyword/);
+  });
+
+  it("before the database sends food and activities, that section stays out", async () => {
+    fetchMock.mockImplementation(async () => json(200, { ...SAMPLE, food: undefined, activities: undefined }));
+    renderPage();
+    expect(await screen.findByText("hacker applications so far")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "What hackers want" })).not.toBeInTheDocument();
   });
 
   it("before the database sends the accounts counts, the rest of the page shows without them", async () => {
