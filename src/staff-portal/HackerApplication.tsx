@@ -175,7 +175,8 @@ export default function HackerApplication() {
       city_of_residence: cleanLine(form.city_of_residence),
       school: cleanLine(form.school),
       major: cleanLine(form.major),
-      minor: cleanLine(form.minor) || null,
+      // Only when filled in: a blank form never names the column, so submits keep working if the site deploys first.
+      ...(cleanLine(form.minor) ? { minor: cleanLine(form.minor) } : {}),
       essay_proudest_project: cleanText(form.essay_proudest_project),
       essay_unique_thing: cleanText(form.essay_unique_thing),
       essay_goal: cleanText(form.essay_goal),
