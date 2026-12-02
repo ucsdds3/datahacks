@@ -31,7 +31,7 @@ const REGULAR_LABEL = formatPacificDate(TIMELINE.regularDeadline, { month: 'long
 const blank = {
   first_name: '', last_name: '', phone: '', gender: '', race_ethnicity: [] as string[], birthdate: '',
   country_of_residence: 'United States', city_of_residence: '', level_of_study: '', school: '',
-  major: '', graduation_year: '', hackathon_experience: '', attended_before: null as boolean | null,
+  major: '', minor: '', graduation_year: '', hackathon_experience: '', attended_before: null as boolean | null,
   linkedin_url: '', github_url: '', devpost_url: '', resume_url: '',
   essay_proudest_project: '', essay_unique_thing: '', essay_goal: '', funniest_joke: '', lifetime_goal: '',
   suggested_food: '', suggested_activity: '',
@@ -175,6 +175,7 @@ export default function HackerApplication() {
       city_of_residence: cleanLine(form.city_of_residence),
       school: cleanLine(form.school),
       major: cleanLine(form.major),
+      minor: cleanLine(form.minor) || null,
       essay_proudest_project: cleanText(form.essay_proudest_project),
       essay_unique_thing: cleanText(form.essay_unique_thing),
       essay_goal: cleanText(form.essay_goal),
@@ -283,6 +284,9 @@ export default function HackerApplication() {
           </div>
           <label>Major <Req />
             <input required maxLength={MAX_LENGTH.short} {...text('major')} />
+          </label>
+          <label>Minor <span>(optional)</span>
+            <input maxLength={MAX_LENGTH.short} {...text('minor')} />
           </label>
           <label>Expected graduation year <Req />
             <Select options={GRADUATION_YEARS} value={form.graduation_year} onChange={v => update('graduation_year', v)} />

@@ -82,6 +82,8 @@ describe("topN", () => {
   it("keeps the biggest and adds up the rest in an Other bar at the end", () => {
     const b = topN(schools, 2);
     expect(b.items.map(i => [i.label, i.count, i.rest])).toEqual([["A", 3, undefined], ["B", 2, undefined], ["Other", 3, 3]]);
+    // Other keeps what it folded, biggest first, so the page can open it.
+    expect(b.items[2].restItems?.map(i => [i.label, i.count])).toEqual([["C", 1], ["D", 1], ["E", 1]]);
     expect(b.items[2].key).toBe(OTHER_KEY);
     expect(b.distinct).toBe(5);
     expect(b.answered).toBe(8);

@@ -109,6 +109,7 @@ export default function ApplicationDetail({ row, onClose, onChanged }: { row: Ro
             <Field label="School" value={app.school} />
             <Field label="Level of study" value={app.level_of_study} />
             <Field label="Major" value={app.major} />
+            <Field label="Minor" value={app.minor} />
             <Field label="Graduation year" value={app.graduation_year} />
             <Field label="Gender" value={app.gender} />
             <Field label="Race/ethnicity" value={app.race_ethnicity} />

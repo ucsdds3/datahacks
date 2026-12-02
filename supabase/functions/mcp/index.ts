@@ -220,6 +220,7 @@ Deno.serve(
                 level_of_study: enumOf(LEVELS_OF_STUDY),
                 school: z.string().describe(`Full name of their school, e.g. University of California, San Diego. At most ${MAX_LENGTH.short} characters`),
                 major: z.string().describe(`At most ${MAX_LENGTH.short} characters`),
+                minor: z.string().optional().describe(`Their minor, if they have one (optional, at most ${MAX_LENGTH.short} characters)`),
                 graduation_year: enumOf(graduationYears()).describe("Expected graduation year"),
                 hackathon_experience: enumOf(HACKATHON_EXPERIENCE).describe("How many hackathons they've been to"),
                 attended_before: z.boolean().describe("Have they attended DataHacks before?"),

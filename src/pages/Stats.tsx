@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   MIN_GROUP, REFRESH_MS, STATS_EVENT_CODE, StatsPausedError, barPoints, chartPoints, fetchPublicStats, formatCount, formatDay,
@@ -266,9 +266,13 @@ function InfoTip({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** A ranked list as horizontal bars, longest first; "Other" in grey. */
+/**
+ * A ranked list as horizontal bars, longest first; "Other" in grey. When the database names groups of 5 or more
+ * inside "Other", it opens to show them, then everything else.
+ */
 function BarList({ title, items }: { title: string; items: Bucket[] }) {
   const id = useId();
+  const [open, setOpen] = useState(false);
   // Scaled to the biggest named group; "Other" can be bigger than all of them, so its bar stops at full.
   const max = Math.max(1, ...items.filter(item => item.label !== "Other").map(item => item.count));
   return (
@@ -278,15 +282,30 @@ function BarList({ title, items }: { title: string; items: Bucket[] }) {
         <p className="dh-stats-panel-note">Not enough applications yet to show this without naming groups smaller than {MIN_GROUP}.</p>
       ) : (
         <ol>
-          {items.map(item => (
-            <li key={item.label} className={item.label === "Other" ? "other" : undefined}>
-              <span className="dh-stats-list-label">{item.label}</span>
-              <span className="dh-stats-list-count">{formatCount(item.count)}</span>
-              <span className="dh-stats-list-bar" aria-hidden="true">
-                <span style={{ width: `${Math.min(1, item.count / max) * 100}%` }} />
-              </span>
-            </li>
-          ))}
+          {items.map(item => {
+            const more = item.label === "Other" && item.more?.length ? item.more : null;
+            const row = (b: Bucket, className: string | undefined, label: ReactNode = b.label) => (
+              <li key={`${className ?? ""}:${b.label}`} className={className}>
+                <span className="dh-stats-list-label">{label}</span>
+                <span className="dh-stats-list-count">{formatCount(b.count)}</span>
+                <span className="dh-stats-list-bar" aria-hidden="true">
+                  <span style={{ width: `${Math.min(1, b.count / max) * 100}%` }} />
+                </span>
+              </li>
+            );
+            if (!more) return row(item, item.label === "Other" ? "other" : undefined);
+            return (
+              <Fragment key="Other">
+                {row(item, "other", (
+                  <button type="button" className="dh-stats-more" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+                    Other <span>{open ? "· hide" : `· show ${formatCount(more.length)} more`}</span>
+                  </button>
+                ))}
+                {open && more.map(b => row(b, "more"))}
+                {open && (item.rest ?? 0) > 0 && row({ label: "Everything else", count: item.rest! }, "more rest")}
+              </Fragment>
+            );
+          })}
         </ol>
       )}
     </section>

@@ -25,7 +25,7 @@ const hasMode = (mode: string) => (new URLSearchParams(window.location.search).g
 
 const base: Omit<Application, "id" | "applicant_type" | "status" | "first_name" | "last_name" | "email"> = {
   user_id: null, event_id: PREVIEW_EVENT_ID, submitted_at: "2026-11-10T12:00:00-08:00", phone: "(858) 555-0100",
-  school: null, level_of_study: null, major: null, graduation_year: null, organization: null, role_title: null,
+  school: null, level_of_study: null, major: null, minor: null, graduation_year: null, organization: null, role_title: null,
   resume_url: null, linkedin_url: "https://www.linkedin.com/in/example", devpost_url: null,
   judging_track: null, bio: null, essay_proudest_project: null, essay_unique_thing: null, essay_goal: null,
   suggested_food: null, suggested_activity: null, heard_about: null,

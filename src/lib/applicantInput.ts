@@ -12,7 +12,7 @@ import { friendlyError } from "./friendlyError";
  */
 export const MAX_LENGTH = {
   name: 80, // first_name, last_name [100], emergency contact's relationship [100]
-  short: 150, // city, school, major, organization, role, travel region, suggested food/activity, emergency contact's name [200]
+  short: 150, // city, school, major, minor, organization, role, travel region, suggested food/activity, emergency contact's name [200]
   link: 400, // every *_url [500]
   essay: 3000, // essays, travel note [4000]
   bio: 1500, // mentor blurb [4000]
@@ -76,7 +76,7 @@ export function birthdateBounds(today = new Date()) {
 
 const FIELD_LABEL: Record<string, string> = {
   first_name: "first name", last_name: "last name", email: "email", phone: "phone number",
-  country_of_residence: "country", city_of_residence: "city", school: "school", major: "major",
+  country_of_residence: "country", city_of_residence: "city", school: "school", major: "major", minor: "minor",
   organization: "company or lab", role_title: "role", travel_region: "travel origin",
   linkedin_url: "LinkedIn link", github_url: "GitHub link", devpost_url: "Devpost link", resume_url: "resume link",
   essay_proudest_project: "proudest project", essay_unique_thing: "something unique", essay_goal: "event goal",

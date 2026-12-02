@@ -54,8 +54,11 @@ export const STATS_FIELDS = [
   "gender", "race_ethnicity", "judging_track", "ucsd_affiliation", "organization", "role_title",
 ] as const satisfies readonly (keyof StatsRow)[];
 
-/** One bar. `rest` is set on the rolled-up "Other" bar: how many smaller answers it stands for. */
-export type Item = { key: string; label: string; count: number; rest?: number };
+/**
+ * One bar. `rest` is set on the rolled-up "Other" bar: how many smaller answers it stands for, and
+ * `restItems` are those answers, biggest first, for when an organizer opens "Other".
+ */
+export type Item = { key: string; label: string; count: number; rest?: number; restItems?: Item[] };
 
 export type Breakdown = {
   items: Item[];
@@ -155,7 +158,10 @@ export function topN(breakdown: Breakdown, n: number, otherLabel = "Other"): Bre
   const rest = sorted.slice(n);
   return {
     ...breakdown,
-    items: [...sorted.slice(0, n), { key: OTHER_KEY, label: otherLabel, count: rest.reduce((s, i) => s + i.count, 0), rest: rest.length }],
+    items: [
+      ...sorted.slice(0, n),
+      { key: OTHER_KEY, label: otherLabel, count: rest.reduce((s, i) => s + i.count, 0), rest: rest.length, restItems: rest },
+    ],
   };
 }
 

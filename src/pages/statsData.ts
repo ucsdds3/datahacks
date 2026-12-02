@@ -21,7 +21,11 @@ export const REFRESH_MS = 60_000;
 /** Groups smaller than this are never named; the database folds them into "Other". */
 export const MIN_GROUP = 5;
 
-export type Bucket = { label: string; count: number };
+/**
+ * One bar. On "Other", when there are groups of 5 or more past the top ones, `more` names them (biggest first) and
+ * `rest` is what's left: answers in groups under 5, or that fit no group.
+ */
+export type Bucket = { label: string; count: number; more?: Bucket[]; rest?: number };
 export type DayPoint = { date: string; count: number; total: number };
 
 export type PublicStats = {
@@ -71,8 +75,12 @@ const optionalCount = (value: unknown) => (value === undefined || value === null
 const buckets = (value: unknown): Bucket[] =>
   Array.isArray(value)
     ? value
-        .filter((b): b is { label: unknown; count: unknown } => typeof b === "object" && b !== null)
-        .map(b => ({ label: String(b.label ?? "").trim(), count: count(b.count) }))
+        .filter((b): b is { label: unknown; count: unknown; more?: unknown; rest?: unknown } => typeof b === "object" && b !== null)
+        .map(b => {
+          const bucket: Bucket = { label: String(b.label ?? "").trim(), count: count(b.count) };
+          const more = Array.isArray(b.more) ? buckets(b.more) : [];
+          return more.length > 0 ? { ...bucket, more, rest: count(b.rest) } : bucket;
+        })
         .filter(b => b.label !== "" && b.count > 0)
     : [];
 

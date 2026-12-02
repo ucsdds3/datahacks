@@ -23,11 +23,18 @@ const daysBefore = (date: string, n: number) => {
   return new Date(Date.UTC(y, m - 1, d - n)).toISOString().slice(0, 10);
 };
 
-/** Shares of `total` for the named groups, the rest in "Other" (as the database folds groups under 5). */
-const split = (total: number, shares: [string, number][]): Bucket[] => {
+/**
+ * Shares of `total` for the named groups, the rest in "Other" (as the database folds groups under 5). Past `top`,
+ * named groups go into Other too, listed in its `more`, as the database sends them.
+ */
+const split = (total: number, shares: [string, number][], top = Infinity): Bucket[] => {
   const named = shares.map(([label, share]) => ({ label, count: Math.round(total * share) })).filter(b => b.count >= 5);
-  const other = total - named.reduce((sum, b) => sum + b.count, 0);
-  return other >= 5 ? [...named, { label: "Other", count: other }] : named;
+  const shown = named.slice(0, top);
+  const more = named.slice(top);
+  const other = total - shown.reduce((sum, b) => sum + b.count, 0);
+  if (other < 5) return shown;
+  const rest = other - more.reduce((sum, b) => sum + b.count, 0);
+  return [...shown, more.length ? { label: "Other", count: other, more, rest } : { label: "Other", count: other }];
 };
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -89,7 +96,7 @@ export async function previewStats(mode: string): Promise<PublicStats> {
       ["Electrical Engineering", 0.04],
       ["Economics", 0.035],
       ["Bioengineering", 0.03],
-    ]),
+    ], 6),
     graduationYears: split(hackers, [
       ["2026", 0.08],
       ["2027", 0.29],

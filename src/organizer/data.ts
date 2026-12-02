@@ -14,7 +14,7 @@ import {
 const DETAIL_COLUMNS = [
   "id", "user_id", "event_id", "applicant_type", "status", "submitted_at",
   "first_name", "last_name", "email", "phone",
-  "school", "level_of_study", "major", "graduation_year",
+  "school", "level_of_study", "major", "minor", "graduation_year",
   "organization", "role_title", "resume_url", "linkedin_url", "devpost_url",
   "judging_track", "bio", "essay_proudest_project", "essay_unique_thing", "essay_goal",
   "suggested_food", "suggested_activity", "heard_about",
