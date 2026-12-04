@@ -270,7 +270,7 @@ Deno.serve(
                 linkedin_url: z.string().describe("Link to their LinkedIn profile, starting with https://"),
                 ucsd_affiliation: enumOf(UCSD_AFFILIATIONS).describe("UCSD student, alumni, faculty member, or not affiliated with UCSD (none)"),
                 applicant_type: enumOf(STAFF_TYPES).describe("mentor, judge, or hybrid (both)"),
-                judging_track: enumOf(JUDGING_TRACKS).optional().describe("Judges and hybrids only: the track they'd like to judge. Judges from a DataHacks industry sponsor judge that sponsor's challenge; everyone else judges one of the five tracks"),
+                judging_track: enumOf(JUDGING_TRACKS).optional().describe("Judges and hybrids only: the track they'd like to judge. Judges from a DataHacks industry sponsor pick sponsor_challenge and judge only that sponsor's challenge; everyone else judges one of the five tracks"),
                 bio: z.string().optional().describe(`Mentors and hybrids only, optional: a short blurb shown to hackers on the mentor calendar, up to ${MAX_LENGTH.bio} characters, in their own words. Leave it out and organizers write one`),
                 heard_about: z.array(enumOf(STAFF_HEARD_ABOUT)).min(1).describe("How they heard about DataHacks; pick all that apply"),
                 acknowledged_in_person_judging: z.boolean().optional().describe("Judges and hybrids: they understand online judging isn't allowed, judges must be there in person"),

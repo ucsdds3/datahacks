@@ -3,7 +3,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Index from "./pages/Index";
 import ThemeIndex from "./pages/ThemeIndex";
 import Groove from "./themes/groove";
@@ -55,6 +55,8 @@ const PORTALS = ["hacker", "mentor", "judge", "hybrid"] as const;
 const PortalLoading = () => <div style={{ minHeight: "100dvh", background: THEME_BACKGROUND[getPortalTheme()] }} aria-busy="true" />;
 /** The stats page's dark netherrack while its chunk loads. */
 const StatsLoading = () => <div style={{ minHeight: "100dvh", background: "#1a0a0b" }} aria-busy="true" />;
+/** A redirect that keeps the query string: a sponsor's judge link carries ?sponsor= (staff-portal/sponsorJudge.ts). */
+const RedirectKeepingSearch = ({ to }: { to: string }) => <Navigate to={{ pathname: to, search: useLocation().search }} replace />;
 
 // One retry, not React Query's three: the Supabase client already retries a failed read
 // 3 times itself, and 4 rounds of that kept "Loading your portal…" up for ~46 s when
@@ -122,7 +124,7 @@ const App = () => (
             {/* Older links. */}
             <Route path="/dashboard/*" element={<Navigate to={portal.home} replace />} />
             <Route path="/apply" element={<Navigate to={portal.applyHacker} replace />} />
-            <Route path="/apply/mentor-judge" element={<Navigate to={portal.applyStaff} replace />} />
+            <Route path="/apply/mentor-judge" element={<RedirectKeepingSearch to={portal.applyStaff} />} />
           </Route>
           <Route path="*" element={<PortalBoundary><Suspense fallback={<PortalLoading />}><NotFound /></Suspense></PortalBoundary>} />
         </Routes>
