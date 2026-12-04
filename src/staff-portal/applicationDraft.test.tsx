@@ -470,6 +470,14 @@ describe("submit errors", () => {
     });
   });
 
+  it("takes phone numbers from abroad, saved as + and the digits", async () => {
+    saveDraft({ ...valid, phone: "+90 507 101 36 40", emergency_contact_phone: "+44 20 7946 0958" });
+    await mountWithSession();
+    fireEvent.submit(screen.getByRole("button", { name: /Submit application/ }).closest("form")!);
+    expect(await screen.findByText("portal home")).toBeInTheDocument();
+    expect(db.inserts[0]).toMatchObject({ phone: "+905071013640", emergency_contact_phone: "+442079460958" });
+  });
+
   it("leaves dietary restrictions out when blank", async () => {
     saveDraft(valid);
     await mountWithSession();

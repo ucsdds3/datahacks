@@ -14,7 +14,7 @@ import { TIMELINE } from './config'
 import { MLH_REQUIRED_KEY, MLH_REQUIRED_MESSAGE, MlhCheckboxes, PrivacyNotice, isMlhRefusal, mlhInputId, mlhProblem, useMlhOn, type MlhField } from './mlh'
 import { indexSchools, searchSchools } from './schoolSearch'
 import { MAX_LENGTH, applicationErrorMessage, birthdateBounds, cleanLine, cleanText, isHttpsLink } from '@/lib/applicantInput'
-import { Combobox, DateInput, LimitedTextarea, MultiSelect, PhoneInput, Req, Select, YesNo, phoneProblem } from './formFields'
+import { Combobox, DateInput, LimitedTextarea, MultiSelect, PhoneInput, Req, Select, YesNo, phoneProblem, storedPhone } from './formFields'
 import { ApplyWithAiNote, DraftNote, SignedOutNotice, focusField } from './formDraftUi'
 import {
   COUNTRIES, GENDERS, GRADUATION_YEARS, HACKATHON_EXPERIENCE, HEARD_ABOUT, LEVELS_OF_STUDY, OVERNIGHT_STAY, RACES, SCHOOLS,
@@ -172,6 +172,7 @@ export default function HackerApplication() {
       ...(mlh ? { mlh_code_of_conduct, mlh_data_sharing, mlh_emails_opt_in } : {}),
       first_name: cleanLine(form.first_name),
       last_name: cleanLine(form.last_name),
+      phone: storedPhone(form.phone),
       city_of_residence: cleanLine(form.city_of_residence),
       school: cleanLine(form.school),
       major: cleanLine(form.major),
@@ -185,6 +186,7 @@ export default function HackerApplication() {
       suggested_food: cleanLine(form.suggested_food),
       suggested_activity: cleanLine(form.suggested_activity),
       emergency_contact_name: cleanLine(form.emergency_contact_name),
+      emergency_contact_phone: storedPhone(form.emergency_contact_phone),
       emergency_contact_relation: cleanLine(form.emergency_contact_relation),
       dietary_restrictions: cleanText(form.dietary_restrictions) || null,
       overnight_stay: OVERNIGHT_STAY[form.overnight_stay],

@@ -185,11 +185,19 @@ export const STAFF_HEARD_ABOUT = [
 
 // ---------------------------------------------------------------------------
 
-/** 10 digits as (858) 370-2478, dropping a leading country code 1, like the portal's phone field. Null if it isn't 10 digits. */
+/**
+ * Like the portal's phone field (storedPhone): a US or Canadian number as (858) 370-2478,
+ * dropping a leading country code 1; one written with "+" and another country code as
+ * "+" and its 8-15 digits, no spaces ("+44 20 7946 0958" -> "+442079460958"). Null otherwise,
+ * including a 10-digit number whose area code starts with 0 or 1 (likely from abroad, missing its "+").
+ */
 export function toPhone(value: string): string | null {
   const digits = value.replace(/\D/g, "");
+  if (/^\s*\+/.test(value) && !digits.startsWith("1")) {
+    return /^\+[\d\s().\-/]+$/.test(value.trim()) && digits.length >= 8 && digits.length <= 15 && !digits.startsWith("0") ? `+${digits}` : null;
+  }
   const d = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
-  return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : null;
+  return /^[2-9]\d{9}$/.test(d) ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : null;
 }
 
 /** A real calendar date written YYYY-MM-DD. */
@@ -349,7 +357,7 @@ export function checkHacker(a: HackerAnswers, now = new Date(), mlh = false): Ch
   }, problems);
 
   const phone = toPhone(a.phone ?? "");
-  if (!phone) problems.push("phone must be a 10-digit US number.");
+  if (!phone) problems.push("phone must be a 10-digit US/Canadian number, or + and the country code for a number abroad.");
   const gender = matchOption(GENDERS, a.gender);
   if (!gender) problems.push(`gender must be one of: ${GENDERS.join(", ")}.`);
   const races = matchOptions(RACES, a.race_ethnicity) ?? [];
@@ -384,7 +392,7 @@ export function checkHacker(a: HackerAnswers, now = new Date(), mlh = false): Ch
     problems.push(`heard_about needs at least one of, and only: ${HEARD_ABOUT.join(", ")}.`);
   }
   const contactPhone = toPhone(a.emergency_contact_phone ?? "");
-  if (!contactPhone) problems.push("emergency_contact_phone must be a 10-digit US number.");
+  if (!contactPhone) problems.push("emergency_contact_phone must be a 10-digit US/Canadian number, or + and the country code for a number abroad.");
   const shirtSize = matchOption(SHIRT_SIZES, a.shirt_size);
   if (!shirtSize) problems.push(`shirt_size must be one of: ${SHIRT_SIZES.join(", ")}.`);
   const overnight = matchOption(Object.keys(OVERNIGHT_STAY), a.overnight_stay);
@@ -469,7 +477,7 @@ export function checkStaff(a: StaffAnswers): Checked {
     bio: prose(MAX_LENGTH.bio, false),
   }, problems);
   const phone = toPhone(a.phone ?? "");
-  if (!phone) problems.push("phone must be a 10-digit US number.");
+  if (!phone) problems.push("phone must be a 10-digit US/Canadian number, or + and the country code for a number abroad.");
   const linkedin = link(a.linkedin_url);
   if (!linkedin.ok) problems.push("linkedin_url must be a link to their LinkedIn profile starting with https://.");
   const ucsdAffiliation = matchOption(UCSD_AFFILIATIONS, a.ucsd_affiliation);

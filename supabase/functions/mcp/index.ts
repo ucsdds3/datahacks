@@ -211,7 +211,7 @@ Deno.serve(
               inputSchema: z.object({
                 first_name: z.string().describe(`First name, as on their ID. At most ${MAX_LENGTH.name} characters`),
                 last_name: z.string().describe(`Last name, as on their ID. At most ${MAX_LENGTH.name} characters`),
-                phone: z.string().describe("10-digit US phone number"),
+                phone: z.string().describe("10-digit US/Canadian phone number, or + and the country code for a number abroad (e.g. +44 20 7946 0958)"),
                 gender: enumOf(GENDERS),
                 race_ethnicity: z.array(enumOf(RACES)).min(1).describe("Pick all that apply"),
                 birthdate: z.string().describe("YYYY-MM-DD. DataHacks is for people 18 and over"),
@@ -237,7 +237,7 @@ Deno.serve(
                 suggested_activity: z.string().describe(`Suggest an activity we should run at DataHacks (e.g. a Smash tournament, a 5K). Their own idea, one line, at most ${MAX_LENGTH.short} characters`),
                 heard_about: z.array(enumOf(HEARD_ABOUT)).min(1).describe("How they heard about DataHacks; pick all that apply"),
                 emergency_contact_name: z.string().describe(`Their emergency contact's name. At most ${MAX_LENGTH.short} characters`),
-                emergency_contact_phone: z.string().describe("Their emergency contact's 10-digit US phone number"),
+                emergency_contact_phone: z.string().describe("Their emergency contact's phone: 10-digit US/Canadian, or + and the country code for a number abroad"),
                 emergency_contact_relation: z.string().describe(`How the emergency contact is related to them (e.g. parent, sibling, friend). At most ${MAX_LENGTH.name} characters`),
                 dietary_restrictions: z.string().optional().describe(`Food allergies or dietary restrictions (optional; leave out if none). At most ${MAX_LENGTH.brief} characters`),
                 shirt_size: enumOf(SHIRT_SIZES).describe("Their T-shirt size"),
@@ -264,7 +264,7 @@ Deno.serve(
               inputSchema: z.object({
                 first_name: z.string().describe(`At most ${MAX_LENGTH.name} characters`),
                 last_name: z.string().describe(`At most ${MAX_LENGTH.name} characters`),
-                phone: z.string().describe("10-digit US phone number"),
+                phone: z.string().describe("10-digit US/Canadian phone number, or + and the country code for a number abroad (e.g. +44 20 7946 0958)"),
                 organization: z.string().describe(`Company or lab they work for. At most ${MAX_LENGTH.short} characters`),
                 role_title: z.string().describe(`Their role at that company or institute. At most ${MAX_LENGTH.short} characters`),
                 linkedin_url: z.string().describe("Link to their LinkedIn profile, starting with https://"),
