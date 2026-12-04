@@ -25,7 +25,8 @@ select pg_temp.expect('Other left out under 5',
 
 select pg_temp.expect('top N, the rest in Other',
   pg_temp.tags(array['boba', 'boba', 'boba', 'boba', 'boba', 'boba', 'pizza', 'pizza', 'pizza', 'pizza', 'pizza'], 1),
-  '[{"count": 6, "label": "Boba"}, {"count": 5, "label": "Other"}]');
+  -- Since *_public_stats_other_more.sql, Other names the group of 5+ it holds.
+  '[{"count": 6, "label": "Boba"}, {"more": [{"count": 5, "label": "Pizza"}], "rest": 0, "count": 5, "label": "Other"}]');
 
 select pg_temp.expect('word edges: 5k but not 5kg',
   pg_temp.tags(array['5k', '5K run', 'a 10k', '3 k', '10 K', '5kg of rice']),

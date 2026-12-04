@@ -1,10 +1,10 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
 import { TIMELINE } from "@/staff-portal/config";
 import DailyChart from "./DailyChart";
 import { STATS_REFRESH_MS, useStats } from "./data";
 import { isPreview } from "./preview";
-import { computeStats, pacificDay, share, type Breakdown, type DecisionCount, type Stats } from "./stats";
+import { computeStats, pacificDay, share, type Breakdown, type DecisionCount, type Item, type Stats } from "./stats";
 import "./checkin.css";
 import "./stats.css";
 
@@ -261,18 +261,30 @@ function Goal({ stats }: { stats: Stats }) {
   );
 }
 
+/** Ranked bars. A rolled-up "Other" opens to list every answer it holds, under it, on the same scale. */
 function Bars({ breakdown, tone = "lava" }: { breakdown: Breakdown; tone?: "lava" | "teal" }) {
+  const [open, setOpen] = useState(false);
   if (breakdown.items.length === 0) return <p className="og-st-none">No answers yet.</p>;
   const max = Math.max(...breakdown.items.map(i => i.count), 1);
+  const bar = (i: Item, className?: string, label: ReactNode = i.label) => (
+    <li key={i.key} className={className}>
+      <span className="og-st-label">{label}</span>
+      <span className="og-st-num">{num(i.count)}<small>{share(i.count, breakdown.answered)}</small></span>
+      <span className="og-st-bar" aria-hidden><span style={{ width: `${Math.min(1, i.count / max) * 100}%` }} /></span>
+    </li>
+  );
   return (
     <ol className={`og-st-bars ${tone}`}>
-      {breakdown.items.map(i => (
-        <li key={i.key} className={i.rest ? "other" : i.count === 0 ? "zero" : undefined}>
-          <span className="og-st-label">{i.label}{i.rest ? <small> · {num(i.rest)} more</small> : null}</span>
-          <span className="og-st-num">{num(i.count)}<small>{share(i.count, breakdown.answered)}</small></span>
-          <span className="og-st-bar" aria-hidden><span style={{ width: `${(i.count / max) * 100}%` }} /></span>
-        </li>
-      ))}
+      {breakdown.items.map(i => i.restItems?.length ? (
+        <Fragment key={i.key}>
+          {bar(i, "other", (
+            <button type="button" className="og-st-more" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+              {i.label}<small> · {num(i.rest ?? i.restItems.length)} more · {open ? "hide" : "show all"}</small>
+            </button>
+          ))}
+          {open && i.restItems.map(r => bar(r, "rest"))}
+        </Fragment>
+      ) : bar(i, i.rest ? "other" : i.count === 0 ? "zero" : undefined, <>{i.label}{i.rest ? <small> · {num(i.rest)} more</small> : null}</>))}
     </ol>
   );
 }

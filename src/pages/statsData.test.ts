@@ -116,6 +116,15 @@ describe("parseStats", () => {
     expect(stats.perDay).toEqual([]);
   });
 
+  it("reads the groups named inside Other, and leaves Other plain without them", () => {
+    const stats = parseStats({
+      majors: [{ label: "Data Science", count: 9 }, { label: "Other", count: 20, more: [{ label: "Math", count: 6 }, { label: "", count: 5 }], rest: "14" }],
+      top_schools: [{ label: "Other", count: 8, more: [], rest: 8 }],
+    });
+    expect(stats.majors).toEqual([{ label: "Data Science", count: 9 }, { label: "Other", count: 20, more: [{ label: "Math", count: 6 }], rest: 14 }]);
+    expect(stats.topSchools).toEqual([{ label: "Other", count: 8 }]);
+  });
+
   it("the accounts counts are null until the database sends them, and zero stays zero", () => {
     expect(parseStats({ hackers: 23, mentors_judges: 3 })).toMatchObject({ accounts: null, accountsSubmitted: null });
     expect(parseStats({ accounts: 0, accounts_submitted: 0 })).toMatchObject({ accounts: 0, accountsSubmitted: 0 });

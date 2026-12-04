@@ -51,7 +51,7 @@ export const MLH_LINKS = {
 /** Longest answer each kind of field accepts in the forms; each is below the database's cap. */
 export const MAX_LENGTH = {
   name: 80, // first_name, last_name [100]
-  short: 150, // city, school, major, organization, role, travel region, suggested food/activity [200]
+  short: 150, // city, school, major, minor, organization, role, travel region, suggested food/activity [200]
   link: 400, // every *_url [500]
   essay: 3000, // essays, travel note [4000]
   bio: 1500, // mentor blurb [4000]
@@ -246,6 +246,7 @@ export type HackerAnswers = {
   level_of_study: string;
   school: string;
   major: string;
+  minor?: string;
   graduation_year: string;
   hackathon_experience: string;
   attended_before: boolean;
@@ -332,6 +333,7 @@ export function checkHacker(a: HackerAnswers, now = new Date(), mlh = false): Ch
     city_of_residence: line(MAX_LENGTH.short),
     school: line(MAX_LENGTH.short),
     major: line(MAX_LENGTH.short),
+    minor: line(MAX_LENGTH.short, false),
     essay_proudest_project: prose(MAX_LENGTH.essay),
     essay_unique_thing: prose(MAX_LENGTH.essay),
     essay_goal: prose(MAX_LENGTH.essay),
@@ -418,6 +420,7 @@ export function checkHacker(a: HackerAnswers, now = new Date(), mlh = false): Ch
       level_of_study: levelOfStudy,
       school: t.school,
       major: t.major,
+      minor: t.minor || null,
       graduation_year: graduationYear,
       hackathon_experience: hackathonExperience,
       attended_before: a.attended_before === true,

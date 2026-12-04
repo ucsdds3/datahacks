@@ -47,6 +47,12 @@
 .og-st-bar > span { display: block; min-width: 2px; height: 100%; background: var(--sp-accent); }
 .og-st-bars li.other .og-st-label { color: var(--sp-muted); }
 .og-st-bars li.other .og-st-bar > span { background: var(--sp-muted); }
+/* "Other" opens: the answers it holds follow it, indented, in its grey. */
+.og-st-more { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.og-st-more:hover small { color: var(--sp-accent); text-decoration: underline; }
+.og-st-bars li.rest { padding-left: 14px; font-size: 13px; }
+.og-st-bars li.rest .og-st-bar { height: 4px; }
+.og-st-bars li.rest .og-st-bar > span { background: var(--sp-muted); }
 /* An option nobody has picked yet (every judging track is listed): no sliver of bar. */
 .og-st-bars li.zero .og-st-label { color: var(--sp-muted); }
 .og-st-bars li.zero .og-st-bar > span { display: none; }

@@ -22,6 +22,7 @@ export type Application = {
   school: string | null;
   level_of_study: string | null;
   major: string | null;
+  minor: string | null;
   graduation_year: string | null;
   organization: string | null;
   role_title: string | null;

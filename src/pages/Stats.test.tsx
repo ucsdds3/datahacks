@@ -10,7 +10,10 @@ const SAMPLE = {
   accounts: 250, accounts_submitted: 190,
   top_schools: [{ label: "University of California, San Diego", count: 96 }, { label: "San Diego State University", count: 11 }, { label: "Other", count: 73 }],
   levels: [{ label: "Undergraduate (3+ year: bachelor's)", count: 150 }, { label: "Other", count: 30 }],
-  majors: [],
+  majors: [
+    { label: "Data Science", count: 70 }, { label: "Computer Science", count: 60 },
+    { label: "Other", count: 50, more: [{ label: "Cognitive Science", count: 9 }, { label: "Economics", count: 6 }], rest: 35 },
+  ],
   graduation_years: [{ label: "2028", count: 70 }, { label: "2027", count: 60 }, { label: "Other", count: 50 }],
   food: [{ label: "Boba", count: 40 }, { label: "Pizza", count: 12 }, { label: "Other", count: 90 }],
   activities: [{ label: "Smash Bros", count: 15 }, { label: "Poker", count: 9 }],
@@ -71,7 +74,7 @@ describe("live stats page", () => {
     const years = screen.getByRole("region", { name: "Graduation year" });
     expect(within(years).getAllByRole("listitem").map(li => li.textContent)).toEqual(["202760", "202870", "Other50"]);
     // A list with nothing big enough to name says so.
-    expect(within(screen.getByRole("region", { name: "Majors" })).getByText(/Not enough applications yet/)).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Level of study" })).queryByText(/Not enough applications yet/)).not.toBeInTheDocument();
 
     // The chart's table, for screen readers.
     expect(screen.getByRole("table", { name: "Hacker applications by day" })).toBeInTheDocument();
@@ -137,6 +140,23 @@ describe("live stats page", () => {
     expect(within(within(wants).getByRole("region", { name: "Activities & mini games" })).getAllByRole("listitem").map(li => li.textContent))
       .toEqual(["Smash Bros15", "Poker9"]);
     expect(within(wants).getByRole("button", { name: "About what hackers want" })).toHaveAccessibleDescription(/grouped by keyword/);
+  });
+
+  it("Other opens to the groups of 5+ past the top, then everything else", async () => {
+    renderPage();
+    const majors = await screen.findByRole("region", { name: "Majors" });
+    const labels = () => within(majors).getAllByRole("listitem").map(li => li.textContent);
+    expect(labels()).toEqual(["Data Science70", "Computer Science60", "Other · show 2 more50"]);
+    const other = within(majors).getByRole("button", { name: "Other · show 2 more" });
+    expect(other).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(other);
+    expect(other).toHaveAttribute("aria-expanded", "true");
+    expect(labels()).toEqual(["Data Science70", "Computer Science60", "Other · hide50", "Cognitive Science9", "Economics6", "Everything else35"]);
+    fireEvent.click(other);
+    expect(labels()).toHaveLength(3);
+    // An Other with nothing named inside it stays a plain row.
+    const schools = screen.getByRole("region", { name: "Top schools" });
+    expect(within(schools).queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("before the database sends food and activities, that section stays out", async () => {
