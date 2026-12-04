@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import * as mcp from "../../supabase/functions/mcp/application";
 import * as form from "@/staff-portal/formOptions";
 import * as input from "@/lib/applicantInput";
+import { formatPhone, isValidPhone, storedPhone } from "@/staff-portal/formFields";
 import { EVENT_CODE, closedTitle } from "./event";
 import { MENTOR_HOURS, MENTOR_ONSITE_ACKNOWLEDGEMENT, MLH_ENABLED, SCHEDULE } from "@/staff-portal/config";
 import { MLH_LINKS, MLH_TEXT } from "@/staff-portal/mlh";
@@ -89,6 +90,15 @@ describe("MCP application server matches the portal", () => {
     }
   });
 
+  it("reads phone numbers like the portal's phone field", () => {
+    const phones = ["8583702478", "(858) 370-2478", "858-370-2478", "+1 858 370 2478", "1-858-370-2478", "+90 507 101 36 40",
+      "+44 20 7946 0958", "+52 (664) 123-4567", "+91 98765 43210", "+44 1234", "0507 101 36 40", "(158) 370-2478", "+0 123 456 789", "555"];
+    for (const p of phones) {
+      const typed = formatPhone(p);
+      expect(mcp.toPhone(p), p).toBe(isValidPhone(typed) ? storedPhone(typed) : null);
+    }
+  });
+
   it("has the same 18+ birthdate range", () => {
     for (const day of ["2026-10-23T12:00:00", "2028-02-29T09:00:00", "2027-01-01T00:30:00", "2026-12-31T23:30:00"]) {
       expect(mcp.birthdateBounds(new Date(day)), day).toEqual(input.birthdateBounds(new Date(day)));
@@ -161,6 +171,15 @@ describe("MCP application server matches the database", () => {
     expect(allowed("application_shirt_size_check")).toEqual([...mcp.SHIRT_SIZES]);
     expect(allowed("application_overnight_stay_check")).toEqual(Object.values(mcp.OVERNIGHT_STAY));
     expect(allowed("application_team_matching_check")).toEqual(Object.values(mcp.TEAM_MATCHING));
+  });
+
+  it("sends phone numbers, from the US or abroad, that the phone checks accept", () => {
+    for (const constraint of ["application_phone_check", "application_emergency_contact_phone_check"]) {
+      const pattern = new RegExp(allowed(constraint)[0]);
+      for (const p of ["(858) 370-2478", "+1 858 370 2478", "+90 507 101 36 40", "+44 20 7946 0958"]) {
+        expect(pattern.test(mcp.toPhone(p)!), `${constraint} ${p}`).toBe(true);
+      }
+    }
   });
 
   // Needs 20261110060000_staff_heard_about.sql, which gives mentors and judges their own list.
@@ -242,6 +261,11 @@ describe("checkHacker", () => {
   it("lists every problem at once", () => {
     const result = mcp.checkHacker({ ...hacker, phone: "555", birthdate: "2099-01-01", agreed_to_terms: false, wants_travel_stipend: true });
     expect(problemFields(result)).toEqual(["travel_region", "phone", "birthdate", "travel_method", "travel_distance", "agreed_to_terms"]);
+  });
+
+  it("takes phone numbers from abroad, as + and the digits", () => {
+    const result = mcp.checkHacker({ ...hacker, phone: "+90 507 101 36 40", emergency_contact_phone: "+44 20 7946 0958" });
+    expect("row" in result && result.row).toMatchObject({ phone: "+905071013640", emergency_contact_phone: "+442079460958" });
   });
 
   it("is for people 18 and over", () => {

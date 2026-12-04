@@ -10,7 +10,7 @@ import { requestReceivedEmail } from '@/portal/receivedEmail'
 import { ensureProfile } from '@/portal/profile'
 import { errorKind, friendlyError } from '@/lib/friendlyError'
 import { MAX_LENGTH, applicationErrorMessage, cleanLine, cleanText, isHttpsLink, isValidEmail } from '@/lib/applicantInput'
-import { LimitedTextarea, MultiSelect, PhoneInput, Req, isValidPhone, phoneProblem } from './formFields'
+import { LimitedTextarea, MultiSelect, PhoneInput, Req, isValidPhone, phoneProblem, storedPhone } from './formFields'
 import { ApplyWithAiNote, DraftNote, SignedOutNotice, focusField } from './formDraftUi'
 import { MENTOR_ONSITE_ACKNOWLEDGEMENT } from './config'
 import { STAFF_HEARD_ABOUT } from './formOptions'
@@ -162,7 +162,7 @@ export default function StaffApplication() {
       first_name: cleanLine(form.first_name),
       last_name: cleanLine(form.last_name),
       email: form.email.trim().toLowerCase(),
-      phone: form.phone.trim(),
+      phone: storedPhone(form.phone),
       applicant_type: form.applicant_type,
       organization: cleanLine(form.organization),
       role_title: cleanLine(form.role_title),

@@ -6,13 +6,12 @@ import { GENERAL_CONTACT_EMAIL } from "./config";
 export const Req = () => <span className="sp-req" aria-hidden="true">*</span>;
 
 /**
- * Whether the database accepts international numbers yet. Its application_phone_check
- * only allows "(858) 370-2478", so this stays false until a migration widens that
- * check (and the MCP server's toPhone matches). Until then a "+44 …" or "+91 …"
- * number is kept as typed, never reshaped into a fake US one, and the form asks
- * for a +1 number instead.
+ * Whether the form takes international numbers. The database's application_phone_check
+ * allows them since migration *_international_phones.sql, as "+" and the digits with
+ * no spaces (storedPhone), and the MCP server's toPhone matches. A "+44 …" or "+91 …"
+ * number is kept as typed, never reshaped into a fake US one.
  */
-export const INTERNATIONAL_PHONES = false;
+export const INTERNATIONAL_PHONES = true;
 
 /**
  * US and Canadian numbers: exactly 10 digits, shown and saved as (858) 370-2478. A
@@ -23,7 +22,9 @@ export const phoneDigits = (value: string) => {
   const digits = value.replace(/\D/g, "");
   return (digits.length > 10 && digits.startsWith("1") ? digits.slice(1) : digits).slice(0, 10);
 };
-const US_PHONE = /^\(\d{3}\) \d{3}-\d{4}$/;
+// No US or Canadian area code starts with 0 or 1, so a number from abroad typed
+// without its "+" (a Turkish "0507 101 36 40") is pointed at, not saved as "(050) 710-1364".
+const US_PHONE = /^\([2-9]\d{2}\) \d{3}-\d{4}$/;
 
 /** Typed with a "+" and a country code other than 1: an international number. */
 export const isInternationalInput = (value: string) => /^\s*\+/.test(value) && !value.replace(/\D/g, "").startsWith("1");
@@ -36,6 +37,9 @@ export const isInternationalPhone = (value: string) => {
 
 export const isValidPhone = (value: string) => US_PHONE.test(value) || (INTERNATIONAL_PHONES && isInternationalPhone(value));
 
+/** What the database stores: "(858) 370-2478" as shown, "+44 20 7946 0958" as "+442079460958". */
+export const storedPhone = (value: string) => isInternationalPhone(value) ? value.replace(/\s/g, "") : value.trim();
+
 /** What's wrong with a phone number, in words, or null if it's fine. */
 export function phoneProblem(value: string): string | null {
   if (isValidPhone(value)) return null;
@@ -44,7 +48,9 @@ export function phoneProblem(value: string): string | null {
       ? "Enter your full international number: + and the country code, then the number (8 to 15 digits), like +44 20 7946 0958."
       : `For now we can only take a US or Canadian (+1) phone number. If you don't have one, email ${GENERAL_CONTACT_EMAIL} and we'll help you apply.`;
   }
-  return "Enter a 10-digit phone number.";
+  return INTERNATIONAL_PHONES
+    ? "Enter a 10-digit phone number, or + and the country code for a number outside the US and Canada."
+    : "Enter a 10-digit phone number.";
 }
 
 /** "+44 20 7946 0958": the digits as typed, with any run of spaces, dashes, dots or brackets as one space. */

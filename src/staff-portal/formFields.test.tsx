@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { INTERNATIONAL_PHONES, LimitedTextarea, formatPhone, isInternationalPhone, isValidPhone, phoneProblem } from "./formFields";
+import { LimitedTextarea, formatPhone, isInternationalPhone, isValidPhone, phoneProblem, storedPhone } from "./formFields";
 
 describe("phone numbers", () => {
   it("formats 10 digits as (858) 370-2478", () => {
@@ -32,6 +32,13 @@ describe("phone numbers", () => {
     expect(isValidPhone("(858) 370-247")).toBe(false);
     expect(isValidPhone("858-370-2478")).toBe(false);
   });
+
+  it("refuses an area code starting with 0 or 1 (a number from abroad typed without its +)", () => {
+    expect(formatPhone("0507 101 36 40")).toBe("(050) 710-1364");
+    expect(isValidPhone("(050) 710-1364")).toBe(false);
+    expect(isValidPhone("(158) 370-2478")).toBe(false);
+    expect(phoneProblem("(050) 710-1364")).toMatch(/\+ and the country code/);
+  });
 });
 
 describe("international phone numbers", () => {
@@ -60,12 +67,22 @@ describe("international phone numbers", () => {
     expect(isInternationalPhone("+1 858 555 0123")).toBe(false);
   });
 
+  it("accepts a number from abroad", () => {
+    expect(isValidPhone("+44 20 7946 0958")).toBe(true);
+    expect(isValidPhone(formatPhone("+90 507 101 36 40"))).toBe(true);
+    expect(phoneProblem("+90 507 101 36 40")).toBeNull();
+  });
+
   it("explains what's wrong instead of accepting a mangled number", () => {
     expect(phoneProblem("(858) 555-0123")).toBeNull();
-    expect(phoneProblem("(858) 555")).toBe("Enter a 10-digit phone number.");
-    // The database only stores US-format numbers until its check is widened (INTERNATIONAL_PHONES).
-    expect(isValidPhone("+44 20 7946 0958")).toBe(INTERNATIONAL_PHONES);
-    expect(phoneProblem("+44 20 7946 0958")).toEqual(INTERNATIONAL_PHONES ? null : expect.stringMatching(/US or Canadian \(\+1\)/));
+    expect(phoneProblem("(858) 555")).toMatch(/^Enter a 10-digit phone number, or \+ and the country code/);
+    expect(phoneProblem("+44 1234")).toMatch(/full international number/);
+  });
+
+  it("stores a number from abroad as + and its digits, and a US one as shown", () => {
+    expect(storedPhone("+90 507 101 36 40")).toBe("+905071013640");
+    expect(storedPhone("+44 20 7946 0958")).toBe("+442079460958");
+    expect(storedPhone("(858) 370-2478")).toBe("(858) 370-2478");
   });
 });
 
