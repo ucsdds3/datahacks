@@ -99,10 +99,13 @@ select pg_temp.expect('draft unchanged: no submitted_at, own email, created_at k
   (select coalesce(submitted_at::text, 'null') || '/' || email || '/' || (created_at > '2001-01-01')::text from applications where user_id = :drafter),
   'null/drafter@example.com/true');
 
--- An organizer can still fix a row by hand (and the SQL editor too).
-select pg_temp.expect('organizer can correct an email',
-  pg_temp.as_req(:org1, 'authenticated', format($q$update applications set email = 'hal.work@example.com' where user_id = %L$q$, :hacker)), 'ok');
-select pg_temp.expect('organizer''s correction kept', (select email from applications where user_id = :hacker), 'hal.work@example.com');
+-- An organizer can't change the email through the API (*_withdraw_and_edit.sql:
+-- accepting would link whoever has that address); the SQL editor still can.
+select pg_temp.expect('organizer can''t change an email',
+  pg_temp.as_req(:org1, 'authenticated', format($q$update applications set email = 'hal.work@example.com' where user_id = %L$q$, :hacker)), '42501: %');
+select pg_temp.expect('email unchanged', (select email from applications where user_id = :hacker), 'hacker@example.com');
+update applications set email = 'hal.work@example.com' where user_id = :hacker;
+select pg_temp.expect('the SQL editor can', (select email from applications where user_id = :hacker), 'hal.work@example.com');
 update applications set email = 'hacker@example.com' where user_id = :hacker;
 
 
@@ -128,11 +131,11 @@ select pg_temp.expect('applicant cannot call staged_decisions',
 select pg_temp.expect('anon cannot read decisions',
   pg_temp.as_req(null, 'anon', $q$select decision from applications$q$), '42501: %');
 -- Every other column is still readable, so the portal and the console's lists work.
-select pg_temp.expect('authenticated can read every column except the review ones',
+select pg_temp.expect('authenticated can read every column except the organizer-only ones (review, withdraw and edit)',
   (select string_agg(attname, ',' order by attname) from pg_attribute
     where attrelid = 'public.applications'::regclass and attnum > 0 and not attisdropped
       and not has_column_privilege('authenticated', 'public.applications', attname, 'SELECT')),
-  'decided_at,decided_by,decision,decision_version');
+  'decided_at,decided_by,decision,decision_version,edited_by,withdraw_reason,withdrawn_by,withdrawn_from_status');
 select pg_temp.expect('the console''s list columns are readable by an organizer',
   pg_temp.as_req(:org1, 'authenticated', format($q$select id, applicant_type, status, submitted_at, first_name, last_name, email, phone, school, level_of_study, organization, decision_released_at, decision_emailed_at from applications where event_id = %L$q$, :'ev')), 'ok');
 select pg_temp.expect('organizer reads decisions through staged_decisions',
@@ -159,8 +162,11 @@ select pg_temp.expect('org1''s stale reject comes back as a conflict naming org2
 select pg_temp.expect('the accept stands', (select decision from applications where user_id = :hacker), 'accepted');
 select pg_temp.expect('same decision again is a no-op (version unchanged)',
   pg_temp.val_as(:org1, 'authenticated', format($q$select (stage_decisions(%L, array[%L]::uuid[], 'accepted', array[2]) -> 'updated' -> 0 ->> 'version')$q$, :'ev', pg_temp.app(:hacker))), '2');
-select pg_temp.expect('a plain update also stamps the audit trail',
-  pg_temp.as_req(:org1, 'authenticated', format($q$update applications set decision = 'waitlisted' where id = %L$q$, pg_temp.app(:hacker))), 'ok');
+-- Decisions change only through stage_decisions (*_withdraw_and_edit.sql).
+select pg_temp.expect('a plain update of the decision is refused',
+  pg_temp.as_req(:org1, 'authenticated', format($q$update applications set decision = 'waitlisted' where id = %L$q$, pg_temp.app(:hacker))), '42501: %');
+select pg_temp.expect('staging stamps the audit trail',
+  pg_temp.as_req(:org1, 'authenticated', format($q$select stage_decisions(%L, array[%L]::uuid[], 'waitlisted', array[2])$q$, :'ev', pg_temp.app(:hacker))), 'ok');
 select pg_temp.expect('stamped org1, version 3', (select decided_by::text || '/' || decision_version || '/' || (decided_at is not null)::text from applications where user_id = :hacker),
   '44444444-0000-0000-0000-000000000001/3/true');
 select pg_temp.expect('unknown decision refused',

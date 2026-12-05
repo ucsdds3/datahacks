@@ -21,7 +21,7 @@ bring their own, e.g. `20261110090000_suggested_food_activity.sql`):
 | resume_path | at most 500, no `..` segment, not absolute |
 | email | one plain address (letters, digits, `. _ + ' -`, a dotted domain), at most 254 |
 | phone | `(858) 555-0123` |
-| status | draft, submitted, accepted, waitlisted, rejected |
+| status | draft, submitted, accepted, waitlisted, rejected, withdrawn (only through `withdraw_application`) |
 | gender, level_of_study, hackathon_experience, travel_method, travel_distance, race_ethnicity (each `; ` piece), heard_about (each element) | one of the options in `src/staff-portal/formOptions.ts` (heard_about: `HEARD_ABOUT` from hackers, `STAFF_HEARD_ABOUT` from mentors and judges) |
 | graduation_year | a year 1900–2099, "Already graduated" or "Not applicable" |
 | birthdate | 1900-01-01 to 18 years before today |
@@ -30,6 +30,12 @@ The forms stop earlier (`MAX_LENGTH` in `src/lib/applicantInput.ts`), so a
 person sees the limit before the database rejects anything. **Changing an
 option list in formOptions.ts needs a migration that changes the matching
 constraint**, or new answers will be rejected.
+
+Organizers editing an application in the console get the same checks
+(`src/organizer/applicationEdit.ts`), and the database won't let them change
+its email, account, event, resume, status or decision through the API
+(`*_withdraw_and_edit.sql`): accepting an unclaimed application links whoever
+has its email address, so that address has to stay the one it was filed under.
 
 ## Showing it back
 
