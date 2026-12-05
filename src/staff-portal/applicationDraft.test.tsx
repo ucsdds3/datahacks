@@ -4,10 +4,13 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-// The hacker and mentor/judge forms keep a draft of what's typed (localStorage, per
-// account and event), restore it, delete it after submitting (signing out keeps it),
-// and keep the answers on screen when the session ends mid-form. Before saving an
-// application they make sure the account's profiles row exists (portal/profile.ts).
+// The hacker and mentor/judge forms save a draft of what's typed to the account
+// (application_drafts, per event and form), restore it on any device, keep
+// nothing in the browser after signing out, and keep the answers on screen (and
+// in this tab) when the session ends mid-form. Before saving an application they
+// make sure the account's profiles row exists (portal/profile.ts).
+
+type DraftRow = { answers: Record<string, unknown>; updated_at: string };
 
 const db = vi.hoisted(() => ({
   session: { user: { id: "u1", email: "ada@example.com" } } as null | { user: { id: string; email: string } },
@@ -15,10 +18,16 @@ const db = vi.hoisted(() => ({
   insertError: null as null | { code?: string; message: string },
   inserts: [] as Record<string, unknown>[],
   profileError: null as null | { code?: string; message: string },
-  /** Writes in order: "profiles upsert" / "applications insert". */
+  /** Writes in order: "profiles upsert" / "applications insert" / "application_drafts upsert" / "application_drafts delete". */
   writes: [] as string[],
   upserts: [] as { row: Record<string, unknown>; options: unknown }[],
   invokes: [] as { name: string; body: unknown }[],
+  /** The accounts' drafts, by "user/event/form". */
+  drafts: new Map<string, { answers: Record<string, unknown>; updated_at: string }>(),
+  /** Every request to application_drafts fails with this. */
+  draftError: null as null | { code?: string; message: string },
+  /** Draft requests wait for this first (to catch the page in between). */
+  draftGate: null as null | Promise<void>,
 }));
 
 vi.mock("@/lib/supabaseClient", () => ({
@@ -33,6 +42,40 @@ vi.mock("@/lib/supabaseClient", () => ({
       signInWithOAuth: async () => ({ error: null }),
     },
     from: (table: string) => {
+      if (table === "application_drafts") {
+        // Like RLS: only the signed-in account's own rows.
+        const filters: Record<string, unknown> = {};
+        const id = () => `${filters.user_id}/${filters.event_id}/${filters.form}`;
+        const mine = () => filters.user_id === db.session?.user.id;
+        const run = async <V,>(f: () => V) => {
+          await db.draftGate;
+          return db.draftError ? { data: null, error: db.draftError } : { data: f(), error: null };
+        };
+        const query = {
+          select: () => query,
+          eq: (column: string, value: unknown) => { filters[column] = value; return query; },
+          maybeSingle: () => run(() => (mine() ? db.drafts.get(id()) ?? null : null)),
+          upsert: (row: Record<string, unknown>) => {
+            db.writes.push("application_drafts upsert");
+            return run(() => {
+              if (row.user_id === db.session?.user.id) {
+                db.drafts.set(`${row.user_id}/${row.event_id}/${row.form}`, { answers: row.answers as Record<string, unknown>, updated_at: new Date().toISOString() });
+              }
+              return null;
+            });
+          },
+          delete: () => {
+            db.writes.push("application_drafts delete");
+            const del = {
+              eq: (column: string, value: unknown) => { filters[column] = value; return del; },
+              then: (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) =>
+                run(() => { if (mine()) db.drafts.delete(id()); return null; }).then(resolve, reject),
+            };
+            return del;
+          },
+        };
+        return query;
+      }
       const result = async () => (table === "events" ? { data: { id: "event-1" }, error: null } : { data: [], error: null });
       const query = {
         select: () => query, eq: () => query, in: () => query, order: () => query, limit: result, maybeSingle: result,
@@ -69,6 +112,7 @@ import StaffApplication from "./StaffApplication";
 import { rememberSponsorJudge, sponsorJudge } from "./sponsorJudge";
 import { GENDERS, GRADUATION_YEARS, HACKATHON_EXPERIENCE, HEARD_ABOUT, LEVELS_OF_STUDY, RACES, STAFF_HEARD_ABOUT } from "./formOptions";
 
+/** This tab's copy (sessionStorage) and an older version's copy (localStorage) of u1's hacker draft. */
 const HACKER_KEY = draftKey("hacker", EVENT_CODE, "u1");
 const STAFF_KEY = draftKey("staff", EVENT_CODE, "u1");
 
@@ -94,12 +138,18 @@ const staffDraft = {
   judging_track: "finance", heard_about: ["DataHacks Industry Sponsor"], acknowledged_in_person_judging: true, acknowledged_in_person: true,
 };
 
-const saveDraft = (form: object, key = HACKER_KEY) =>
-  localStorage.setItem(key, JSON.stringify({ v: 1, savedAt: "2026-11-09T18:00:00Z", form }));
-const savedForm = (key = HACKER_KEY) => {
-  const raw = localStorage.getItem(key);
+/** A draft saved on the account (from this or another device). */
+const saveDraft = (form: object, which: "hacker" | "staff" = "hacker", user = "u1", savedAt = "2026-11-09T18:00:00Z") =>
+  db.drafts.set(`${user}/event-1/${which}`, { answers: form as Record<string, unknown>, updated_at: savedAt } satisfies DraftRow);
+const savedForm = (which: "hacker" | "staff" = "hacker", user = "u1") => db.drafts.get(`${user}/event-1/${which}`)?.answers ?? null;
+/** A copy in this browser: this tab's (sessionStorage) or an older version of the site's (localStorage). */
+const putCopy = (storage: Storage, key: string, form: object, savedAt = "2026-11-09T18:00:00Z") =>
+  storage.setItem(key, JSON.stringify({ v: 1, savedAt, form }));
+const copyOf = (storage: Storage, key = HACKER_KEY) => {
+  const raw = storage.getItem(key);
   return raw ? (JSON.parse(raw).form as Record<string, unknown>) : null;
 };
+const draftKeys = (storage: Storage) => Object.keys(storage).filter(k => k.startsWith("datahacks.draft."));
 
 /** Like ApplyLayout: the form opens once there's a session, and stays open if it ends. */
 function Gate({ children }: { children: React.ReactNode }) {
@@ -128,6 +178,7 @@ function renderForm(form: "hacker" | "staff" = "hacker") {
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   resetLeaving();
   db.session = { user: { id: "u1", email: "ada@example.com" } };
   db.listeners = [];
@@ -137,6 +188,9 @@ beforeEach(() => {
   db.writes = [];
   db.upserts = [];
   db.invokes = [];
+  db.drafts = new Map();
+  db.draftError = null;
+  db.draftGate = null;
   forgetReceivedEmailRequests();
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -148,61 +202,139 @@ async function mountWithSession(form: "hacker" | "staff" = "hacker") {
   return view;
 }
 
+const signInEvent = (event: string, session: typeof db.session) => {
+  db.session = session;
+  act(() => db.listeners.forEach(cb => cb(event, session)));
+};
+
 describe("application drafts", () => {
-  it("saves what's typed, per account and event, after a short pause", async () => {
+  it("saves what's typed to the account, per event and form, after a short pause, and keeps no copy in the browser", async () => {
     await mountWithSession();
+    expect(screen.getByText("Your answers are saved to your DataHacks account as you type, until you submit.")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/First name/), { target: { value: "Ada" } });
-    await waitFor(() => expect(savedForm(draftKey("hacker", EVENT_CODE, "u1"))?.first_name).toBe("Ada"), { timeout: 2000 });
-    expect(HACKER_KEY.startsWith("datahacks.draft.")).toBe(true); // signOutEverywhere keeps datahacks.draft.*
+    await waitFor(() => expect(savedForm()?.first_name).toBe("Ada"), { timeout: 2000 });
+    expect(savedForm("staff")).toBeNull();
+    await waitFor(() => expect(draftKeys(sessionStorage)).toEqual([]));
+    expect(draftKeys(localStorage)).toEqual([]);
   });
 
-  it("restores a saved draft when the form opens again", async () => {
+  it("restores the account's draft when the form opens, on any device", async () => {
     saveDraft({ ...valid, essay_goal: "Ship something." });
     await mountWithSession();
     expect(screen.getByLabelText(/First name/)).toHaveValue("Ada");
     expect(screen.getByLabelText(/get out of this event/)).toHaveValue("Ship something.");
     expect(screen.getByText(/We restored the answers you saved/)).toBeInTheDocument();
+    expect(db.writes).toEqual([]);
+  });
+
+  it("shows a loading line, not the form, until the account's draft is in", async () => {
+    saveDraft(valid);
+    let open = () => {};
+    db.draftGate = new Promise<void>(resolve => { open = resolve; });
+    renderForm();
+    expect(await screen.findByText("Loading your saved answers…")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/First name/)).toBeNull();
+    open();
+    expect(await screen.findByLabelText(/First name/)).toHaveValue("Ada");
+    expect(screen.queryByText("Loading your saved answers…")).toBeNull();
   });
 
   it("ignores another account's draft and answers of the wrong shape", async () => {
-    saveDraft({ ...valid, first_name: "Someone else" }, draftKey("hacker", EVENT_CODE, "u2"));
+    saveDraft({ ...valid, first_name: "Someone else" }, "hacker", "u2");
     saveDraft({ last_name: 42, race_ethnicity: "not a list" });
     await mountWithSession();
     expect(screen.getByLabelText(/First name/)).toHaveValue("");
     expect(screen.getByLabelText(/Last name/)).toHaveValue("");
   });
 
-  it("deletes the draft after a successful submit", async () => {
-    saveDraft(valid);
+  it("moves an older version's draft from this browser's localStorage to the account, and deletes it here", async () => {
+    putCopy(localStorage, HACKER_KEY, { ...valid, essay_goal: "From the old site." });
     await mountWithSession();
+    expect(screen.getByLabelText(/get out of this event/)).toHaveValue("From the old site.");
+    await waitFor(() => expect(savedForm()?.essay_goal).toBe("From the old site."), { timeout: 2000 });
+    await waitFor(() => expect(localStorage.getItem(HACKER_KEY)).toBeNull());
+  });
+
+  it("prefers the account's newer draft to an older copy in this browser, which is deleted", async () => {
+    saveDraft({ ...valid, essay_goal: "From my phone." }, "hacker", "u1", "2026-12-01T10:00:00Z");
+    putCopy(localStorage, HACKER_KEY, { ...valid, essay_goal: "From the old site." }, "2026-11-20T10:00:00Z");
+    await mountWithSession();
+    expect(screen.getByLabelText(/get out of this event/)).toHaveValue("From my phone.");
+    await waitFor(() => expect(localStorage.getItem(HACKER_KEY)).toBeNull());
+    expect(db.writes).toEqual([]);
+  });
+
+  it("deletes this browser's copies after a successful submit, with no draft saved after the application", async () => {
+    saveDraft(valid);
+    putCopy(sessionStorage, HACKER_KEY, valid, "2026-11-01T00:00:00Z");
+    await mountWithSession();
+    fireEvent.change(screen.getByLabelText(/First name/), { target: { value: "Ada B." } });
     fireEvent.submit(screen.getByRole("button", { name: /Submit application/ }).closest("form")!);
     expect(await screen.findByText("portal home")).toBeInTheDocument();
     expect(db.inserts).toHaveLength(1);
-    expect(db.inserts[0]).toMatchObject({ first_name: "Ada", user_id: "u1", email: "ada@example.com" });
-    expect(localStorage.getItem(HACKER_KEY)).toBeNull();
+    expect(db.inserts[0]).toMatchObject({ first_name: "Ada B.", user_id: "u1", email: "ada@example.com" });
+    expect(db.writes.slice(db.writes.indexOf("applications insert") + 1)).toEqual([]);
+    expect(draftKeys(sessionStorage)).toEqual([]);
+    expect(draftKeys(localStorage)).toEqual([]);
   });
 
-  it("signing out with no form open keeps every saved draft, and clears the rest", async () => {
+  it("waits for a save under way before submitting, so it can't land after the application", async () => {
     saveDraft(valid);
-    saveDraft(staffDraft, STAFF_KEY);
+    await mountWithSession();
+    let open = () => {};
+    db.draftGate = new Promise<void>(resolve => { open = resolve; });
+    fireEvent.change(screen.getByLabelText(/First name/), { target: { value: "Ada B." } });
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    await waitFor(() => expect(db.writes).toEqual(["application_drafts upsert"]));
+    fireEvent.submit(screen.getByRole("button", { name: /Submit application/ }).closest("form")!);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(db.inserts).toHaveLength(0);
+    open();
+    expect(await screen.findByText("portal home")).toBeInTheDocument();
+    expect(db.writes).toEqual(["application_drafts upsert", "profiles upsert", "applications insert"]);
+  });
+
+  it("signing out with no form open moves this account's older drafts to it, then leaves no drafts in the browser", async () => {
+    putCopy(localStorage, HACKER_KEY, valid);
+    putCopy(localStorage, STAFF_KEY, staffDraft);
+    putCopy(localStorage, draftKey("hacker", EVENT_CODE, "u2"), { ...valid, first_name: "Someone else" });
     localStorage.setItem("datahacks.waiverSigned", "1");
     await signOutEverywhere();
     expect(savedForm()?.first_name).toBe("Ada");
-    expect(savedForm(STAFF_KEY)?.first_name).toBe("Grace");
+    expect(savedForm("staff")?.first_name).toBe("Grace");
+    expect(savedForm("hacker", "u2")).toBeNull();
+    expect(draftKeys(localStorage)).toEqual([]);
     expect(localStorage.getItem("datahacks.waiverSigned")).toBeNull();
   });
 
-  it("survives signing out, with the latest answers, while the rest of the portal's settings go", async () => {
+  it("signing out with the form open saves the latest answers to the account, then nothing is left in the browser", async () => {
     saveDraft(valid);
     localStorage.setItem("datahacks.waiverSigned", "1");
     localStorage.setItem("sb-auth-auth-token", "{}");
     await mountWithSession();
     fireEvent.change(screen.getByLabelText(/First name/), { target: { value: "Ada B." } });
     await act(async () => { await signOutEverywhere(); });
+    expect(savedForm()?.first_name).toBe("Ada B.");
+    expect(savedForm()?.essay_goal).toBe(valid.essay_goal);
     expect(localStorage.getItem("datahacks.waiverSigned")).toBeNull();
     expect(localStorage.getItem("sb-auth-auth-token")).toBeNull();
-    await waitFor(() => expect(savedForm()?.first_name).toBe("Ada B."), { timeout: 2000 });
-    expect(savedForm()?.essay_goal).toBe(valid.essay_goal);
+    // The form hears about the sign-out afterwards, and is still typed in before the page goes: nothing is kept here.
+    signInEvent("SIGNED_OUT", null);
+    expect(await screen.findByText(/You were signed out\./)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/First name/), { target: { value: "Ada C." } });
+    act(() => { window.dispatchEvent(new Event("pagehide")); });
+    expect(draftKeys(sessionStorage)).toEqual([]);
+    expect(draftKeys(localStorage)).toEqual([]);
+  });
+
+  it("signing out keeps nothing in the browser even when the account can't be reached", async () => {
+    saveDraft(valid);
+    await mountWithSession();
+    fireEvent.change(screen.getByLabelText(/First name/), { target: { value: "Ada B." } });
+    db.draftError = { code: "", message: "TypeError: Failed to fetch" };
+    await act(async () => { await signOutEverywhere(); });
+    expect(draftKeys(sessionStorage)).toEqual([]);
+    expect(draftKeys(localStorage)).toEqual([]);
   });
 
   it("asks before leaving the page while there are unsubmitted answers", async () => {
@@ -215,23 +347,59 @@ describe("application drafts", () => {
     expect(leave()).toBe(false);
     fireEvent.change(screen.getByLabelText(/First name/), { target: { value: "Ada" } });
     expect(leave()).toBe(true);
-    // ...and saves first, so even leaving right away keeps the answer.
-    expect(savedForm()?.first_name).toBe("Ada");
+    // ...and saves first: this tab keeps them right away (a reload brings them back), and the account gets them.
+    expect(copyOf(sessionStorage)?.first_name).toBe("Ada");
+    await waitFor(() => expect(savedForm()?.first_name).toBe("Ada"));
+    await waitFor(() => expect(draftKeys(sessionStorage)).toEqual([]));
   });
 
-  it("start over clears the restored answers", async () => {
+  it("start over clears the restored answers and deletes the account's draft", async () => {
     saveDraft(valid);
     await mountWithSession();
     fireEvent.click(screen.getByRole("button", { name: "Start over" }));
     expect(screen.getByLabelText(/First name/)).toHaveValue("");
-    expect(localStorage.getItem(HACKER_KEY)).toBeNull();
+    await waitFor(() => expect(savedForm()).toBeNull());
+    expect(db.writes).toEqual(["application_drafts delete"]);
   });
 
   it("keeps the mentor/judge form's answers too, with the email from the account", async () => {
-    saveDraft({ first_name: "Grace", email: "spoof@example.com" }, draftKey("staff", EVENT_CODE, "u1"));
+    saveDraft({ first_name: "Grace", email: "spoof@example.com" }, "staff");
     await mountWithSession("staff");
     expect(screen.getByLabelText(/First name/)).toHaveValue("Grace");
     expect(screen.getByLabelText(/^Email/)).toHaveValue("ada@example.com");
+  });
+});
+
+describe("when the account can't be reached", () => {
+  it("the form opens anyway, says so, and keeps the answers in this tab until it can save them", async () => {
+    db.draftError = { code: "", message: "TypeError: Failed to fetch" };
+    const view = await mountWithSession();
+    expect(screen.getByText(/couldn't save your answers to your DataHacks account just now, so they're only kept in this tab/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/First name/), { target: { value: "Ada" } });
+    await waitFor(() => expect(copyOf(sessionStorage)?.first_name).toBe("Ada"), { timeout: 2000 });
+    expect(db.writes).toEqual([]);
+
+    // Reloading once it's back: the answers come back from this tab and go to the account.
+    view.unmount();
+    db.draftError = null;
+    await mountWithSession();
+    expect(screen.getByLabelText(/First name/)).toHaveValue("Ada");
+    await waitFor(() => expect(savedForm()?.first_name).toBe("Ada"), { timeout: 2000 });
+    await waitFor(() => expect(draftKeys(sessionStorage)).toEqual([]));
+    expect(screen.queryByText(/only kept in this tab/)).toBeNull();
+  });
+
+  it("a save that fails says so, and the next one that works clears it", async () => {
+    await mountWithSession();
+    db.draftError = { code: "", message: "TypeError: Failed to fetch" };
+    fireEvent.change(screen.getByLabelText(/First name/), { target: { value: "Ada" } });
+    expect(await screen.findByText(/only kept in this tab/, {}, { timeout: 2000 })).toBeInTheDocument();
+    expect(copyOf(sessionStorage)?.first_name).toBe("Ada");
+    db.draftError = null;
+    fireEvent.change(screen.getByLabelText(/Last name/), { target: { value: "Lovelace" } });
+    await waitFor(() => expect(savedForm()?.last_name).toBe("Lovelace"), { timeout: 2000 });
+    expect(screen.queryByText(/only kept in this tab/)).toBeNull();
+    expect(draftKeys(sessionStorage)).toEqual([]);
   });
 });
 
@@ -245,7 +413,7 @@ describe("the \"we've received your application\" email", () => {
   });
 
   it("so does the mentor/judge form", async () => {
-    saveDraft(staffDraft, STAFF_KEY);
+    saveDraft(staffDraft, "staff");
     await mountWithSession("staff");
     fireEvent.submit(screen.getByRole("button", { name: /Submit Application/ }).closest("form")!);
     expect(await screen.findByText("portal home")).toBeInTheDocument();
@@ -276,7 +444,7 @@ describe("the mentor/judge form's \"How did you hear about DataHacks?\"", () => 
   });
 
   it("is required, and every answer picked goes in with the application", async () => {
-    saveDraft({ ...staffDraft, heard_about: [] }, STAFF_KEY);
+    saveDraft({ ...staffDraft, heard_about: [] }, "staff");
     await mountWithSession("staff");
     submit();
     expect(await screen.findByRole("alert")).toHaveTextContent("Tell us how you heard about DataHacks.");
@@ -295,7 +463,7 @@ describe("the mentor/judge form's \"How did you hear about DataHacks?\"", () => 
     const view = await mountWithSession("staff");
     fireEvent.click(question());
     fireEvent.click(screen.getByLabelText("IEEE Member"));
-    await waitFor(() => expect(savedForm(STAFF_KEY)?.heard_about).toEqual(["IEEE Member"]), { timeout: 2000 });
+    await waitFor(() => expect(savedForm("staff")?.heard_about).toEqual(["IEEE Member"]), { timeout: 2000 });
     view.unmount();
     await mountWithSession("staff");
     expect(question()).toHaveTextContent("IEEE Member");
@@ -346,7 +514,7 @@ describe("a sponsor's judge link (/apply/mentor-judge/?sponsor=Name)", () => {
 
   it("goes in with the application, and the device forgets the link once it's sent", async () => {
     const rest = Object.fromEntries(Object.entries(staffDraft).filter(([k]) => !["judging_track", "heard_about", "organization"].includes(k)));
-    saveDraft(rest, STAFF_KEY);
+    saveDraft(rest, "staff");
     rememberSponsorJudge(new URLSearchParams("sponsor=Pax Historia"));
     await mountWithSession("staff");
     submit();
@@ -373,7 +541,7 @@ describe("a sponsor's judge link (/apply/mentor-judge/?sponsor=Name)", () => {
   });
 
   it("anyone can pick Sponsor challenge themselves", async () => {
-    saveDraft({ ...staffDraft, judging_track: "" }, STAFF_KEY);
+    saveDraft({ ...staffDraft, judging_track: "" }, "staff");
     await mountWithSession("staff");
     fireEvent.click(screen.getByLabelText("Sponsor challenge"));
     submit();
@@ -383,19 +551,55 @@ describe("a sponsor's judge link (/apply/mentor-judge/?sponsor=Name)", () => {
 });
 
 describe("signed out mid-form", () => {
-  it("keeps the answers on screen, says so, and saves the draft again", async () => {
+  it("keeps the answers on screen and in this tab, says so, and saves them to the account once it's back", async () => {
     saveDraft(valid);
     await mountWithSession();
-    // Another tab's sign-out cleared storage, then this tab heard about it.
-    localStorage.removeItem(HACKER_KEY);
-    db.session = null;
-    act(() => db.listeners.forEach(cb => cb("SIGNED_OUT", null)));
+    // Another tab signed out, then this tab heard about it.
+    signInEvent("SIGNED_OUT", null);
     expect(await screen.findByText(/You were signed out\./)).toBeInTheDocument();
-    expect(screen.getByText(/your answers are saved on this device/i)).toBeInTheDocument();
+    expect(screen.getByText("Sign in again to continue. Your answers are kept in this tab until you do.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign in again" })).toBeInTheDocument();
     expect(screen.getByLabelText(/First name/)).toHaveValue("Ada");
     expect(screen.getByRole("button", { name: /Submit application/ })).toBeDisabled();
-    await waitFor(() => expect(savedForm()?.first_name).toBe("Ada"));
+    fireEvent.change(screen.getByLabelText(/First name/), { target: { value: "Ada B." } });
+    await waitFor(() => expect(copyOf(sessionStorage)?.first_name).toBe("Ada B."), { timeout: 2000 });
+    expect(savedForm()?.first_name).toBe("Ada");
+
+    signInEvent("SIGNED_IN", { user: { id: "u1", email: "ada@example.com" } });
+    await waitFor(() => expect(savedForm()?.first_name).toBe("Ada B."));
+    await waitFor(() => expect(draftKeys(sessionStorage)).toEqual([]));
+  });
+
+  it("\"Sign in again\" comes back to the form with the answers from this tab, and saves them to the account", async () => {
+    saveDraft(valid);
+    const view = await mountWithSession();
+    signInEvent("SIGNED_OUT", null);
+    fireEvent.change(await screen.findByLabelText(/First name/), { target: { value: "Ada B." } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in again" }));
+    expect(copyOf(sessionStorage)?.first_name).toBe("Ada B.");
+    // Google sends this tab back signed in, and the form opens again.
+    view.unmount();
+    db.session = { user: { id: "u1", email: "ada@example.com" } };
+    await mountWithSession();
+    expect(screen.getByLabelText(/First name/)).toHaveValue("Ada B.");
+    await waitFor(() => expect(savedForm()?.first_name).toBe("Ada B."), { timeout: 2000 });
+    await waitFor(() => expect(draftKeys(sessionStorage)).toEqual([]));
+  });
+
+  it("never saves one account's answers to another: another tab's account gets nothing", async () => {
+    saveDraft(valid);
+    const view = await mountWithSession();
+    signInEvent("SIGNED_IN", { user: { id: "u2", email: "bea@example.com" } });
+    expect(await screen.findByText("This browser is now signed in as bea@example.com.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/First name/), { target: { value: "Ada B." } });
+    await waitFor(() => expect(copyOf(sessionStorage)?.first_name).toBe("Ada B."), { timeout: 2000 });
+    expect(savedForm("hacker", "u2")).toBeNull();
+    expect(savedForm()?.first_name).toBe("Ada");
+    expect(db.writes).toEqual([]);
+    // And the form for that other account doesn't pick up the first one's answers.
+    view.unmount();
+    await mountWithSession();
+    expect(screen.getByLabelText(/First name/)).toHaveValue("");
   });
 
   it("an expired sign-in found on submit shows the same notice, not the raw error", async () => {
@@ -420,7 +624,7 @@ describe("the account's profile row (applications.user_id references profiles)",
   });
 
   it("so does the mentor/judge form", async () => {
-    saveDraft(staffDraft, STAFF_KEY);
+    saveDraft(staffDraft, "staff");
     await mountWithSession("staff");
     fireEvent.submit(screen.getByRole("button", { name: /Submit Application/ }).closest("form")!);
     expect(await screen.findByText("portal home")).toBeInTheDocument();
@@ -443,7 +647,7 @@ describe("the account's profile row (applications.user_id references profiles)",
     await mountWithSession();
     fireEvent.submit(screen.getByRole("button", { name: /Submit application/ }).closest("form")!);
     const alert = await screen.findByText(/couldn't finish setting up your DataHacks account/);
-    expect(alert).toHaveTextContent("Your answers are saved on this device.");
+    expect(alert).toHaveTextContent("Your answers are still saved.");
     expect(screen.queryByText(/Something went wrong on our side/)).toBeNull();
     expect(screen.getByLabelText(/First name/)).toHaveValue("Ada");
   });
@@ -456,8 +660,10 @@ describe("submit errors", () => {
     await mountWithSession();
     fireEvent.submit(screen.getByRole("button", { name: /Submit application/ }).closest("form")!);
     const alert = await screen.findByText(/Applications for DataHacks 2027 aren't open right now\./);
-    expect(alert).toHaveTextContent("Your answers are saved on this device.");
+    expect(alert).toHaveTextContent("Your answers are still saved.");
     expect(screen.queryByText(/missing or in a format/)).toBeNull();
+    // A draft can't get around it: the submit is the same insert, and the draft stays for later.
+    expect(savedForm()?.first_name).toBe("Ada");
   });
 
   it("a network failure is plain English, and the answers stay", async () => {
@@ -468,6 +674,7 @@ describe("submit errors", () => {
     expect(await screen.findByText(/couldn't reach DataHacks/)).toBeInTheDocument();
     expect(screen.queryByText(/TypeError/)).toBeNull();
     expect(screen.getByLabelText(/First name/)).toHaveValue("Ada");
+    expect(savedForm()?.first_name).toBe("Ada");
   });
 
   it("focuses and marks the field a form-level problem is about", async () => {

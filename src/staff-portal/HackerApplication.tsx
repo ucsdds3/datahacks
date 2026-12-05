@@ -15,7 +15,7 @@ import { MLH_REQUIRED_KEY, MLH_REQUIRED_MESSAGE, MlhCheckboxes, PrivacyNotice, i
 import { indexSchools, searchSchools } from './schoolSearch'
 import { MAX_LENGTH, applicationErrorMessage, birthdateBounds, cleanLine, cleanText, isHttpsLink } from '@/lib/applicantInput'
 import { Combobox, DateInput, LimitedTextarea, MultiSelect, PhoneInput, Req, Select, YesNo, phoneProblem, storedPhone } from './formFields'
-import { ApplyWithAiNote, DraftNote, SignedOutNotice, focusField } from './formDraftUi'
+import { ApplyWithAiNote, DraftLoading, DraftNote, SignedOutNotice, focusField } from './formDraftUi'
 import {
   COUNTRIES, GENDERS, GRADUATION_YEARS, HACKATHON_EXPERIENCE, HEARD_ABOUT, LEVELS_OF_STUDY, OVERNIGHT_STAY, RACES, SCHOOLS,
   SHIRT_SIZES, TEAM_MATCHING, TRAVEL_DISTANCES, TRAVEL_METHODS,
@@ -150,7 +150,7 @@ export default function HackerApplication() {
     try {
       eventId = await currentEventId()
     } catch (err) {
-      setError(`${friendlyError(err)} Your answers are saved on this device.`)
+      setError(`${friendlyError(err)} Your answers are still saved.`)
       setSubmitting(false)
       return
     }
@@ -161,6 +161,8 @@ export default function HackerApplication() {
     const travel = form.wants_travel_stipend
     // MLH's answers only go in while it's on (a database from before the switch has no such columns).
     const { mlh_code_of_conduct, mlh_data_sharing, mlh_emails_opt_in, ...answers } = form
+    // No draft save racing the application: the database deletes the draft when the application goes in.
+    await draft.hold()
     const { error: insertError } = await supabase.from('applications').insert({
       applicant_type: 'hacker',
       event_id: eventId,
@@ -207,6 +209,7 @@ export default function HackerApplication() {
 
     setSubmitting(false)
     if (insertError) {
+      draft.release()
       if (errorKind(insertError) === 'session') return setExpired(true)
       // The event needs MLH's boxes but this page didn't know yet: show them and point at the first.
       if (isMlhRefusal(insertError)) {
@@ -218,7 +221,7 @@ export default function HackerApplication() {
         return
       }
       const message = applicationErrorMessage(insertError)
-      setError(insertError.code === '23505' ? message : `${message} Your answers are saved on this device.`)
+      setError(insertError.code === '23505' ? message : `${message} Your answers are still saved.`)
       return
     }
 
@@ -240,10 +243,10 @@ export default function HackerApplication() {
           Applications close {REGULAR_LABEL} at 11:59 PM Pacific.
         </p>
       </header>
-      <form className="sp-card sp-form" onSubmit={handleSubmit}>
+      {draft.loading ? <DraftLoading /> : <form className="sp-card sp-form" onSubmit={handleSubmit}>
         {signedOut && <SignedOutNotice as="hacker" otherAccount={session && session.user.id !== draft.owner ? session.user.email ?? '' : null} onLeave={save} />}
         <p className="sp-form-note">Fields marked <Req /> are required. You can't change your answers after submitting.</p>
-        <DraftNote restoredAt={draft.restoredAt} onReset={draft.reset} />
+        <DraftNote restoredAt={draft.restoredAt} offline={draft.offline && !signedOut} onReset={draft.reset} />
         <ApplyWithAiNote />
 
         <div className="sp-form-fields">
@@ -440,7 +443,7 @@ export default function HackerApplication() {
             {submitting ? 'Submitting…' : 'Submit application'}
           </button>
         </div>
-      </form>
+      </form>}
     </div>
   )
 }

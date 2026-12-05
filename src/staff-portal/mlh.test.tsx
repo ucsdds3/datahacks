@@ -113,6 +113,7 @@ const submitButton = () => screen.findByRole("button", { name: /Submit/i });
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   resetLeaving();
   db.session = { user: { id: "u1", email: "ada@example.com" } };
   db.listeners = [];

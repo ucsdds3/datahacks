@@ -62,7 +62,7 @@ export class PortalBoundary extends Component<{ children: ReactNode }, { failed:
       <div style={{ maxWidth: 460 }}>
         <h1 style={{ fontSize: 24, margin: "0 0 12px" }}>Something went wrong loading the portal</h1>
         <p style={{ margin: "0 0 20px", color: "#B8C0C4", lineHeight: 1.5 }}>
-          Reloading the page usually fixes it. If you were filling in an application, your answers are saved on this device.
+          Reloading the page usually fixes it. If you were filling in an application, your answers are saved to your DataHacks account.
         </p>
         <button type="button" style={button} onClick={() => window.location.reload()}>Reload the page</button>
         <p style={{ margin: "20px 0 0", color: "#B8C0C4" }}>
