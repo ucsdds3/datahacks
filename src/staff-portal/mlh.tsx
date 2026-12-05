@@ -270,7 +270,7 @@ export function PrivacyNotice({ mlh = false }: { mlh?: boolean }) {
     <section className="sp-privacy" aria-labelledby="sp-privacy-heading">
       <h2 id="sp-privacy-heading">Your privacy</h2>
       <ul>
-        <li><strong>What we collect:</strong> your answers on this form and your sign-in email.</li>
+        <li><strong>What we collect:</strong> your answers on this form and your sign-in email. Until you submit, your answers are saved to your account, and organizers can't see them.</li>
         <li><strong>Why:</strong> to review applications, run DataHacks and contact you about it.</li>
         <li>
           <strong>Who sees it:</strong> DS3 organizers, and UC San Diego if it needs it to approve the event

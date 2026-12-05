@@ -8,8 +8,8 @@ import { formatPacificDate } from "@/lib/pacificTime";
 /**
  * Shown on an application form when the person was signed out (here, in another
  * tab, or because the sign-in expired) or another tab switched this browser to a
- * different account. The form and its answers stay on screen and in the draft;
- * signing in again comes back to the form with them restored.
+ * different account. The answers stay on screen and in this tab; signing in again
+ * as the same account comes back to the form with them and saves them to it.
  */
 export function SignedOutNotice({ as, otherAccount, onLeave }: { as: Exclude<SignInAs, "organizer">; otherAccount?: string | null; onLeave: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -31,8 +31,8 @@ export function SignedOutNotice({ as, otherAccount, onLeave }: { as: Exclude<Sig
       <p>
         <strong>{otherAccount ? `This browser is now signed in as ${otherAccount}.` : "You were signed out."}</strong>{" "}
         {otherAccount
-          ? "Sign in again with the account you started this application with to send it. Your answers are saved on this device."
-          : "Sign in again to continue. Your answers are saved on this device."}
+          ? "Sign in again with the account you started this application with to send it. Your answers are kept in this tab until you do."
+          : "Sign in again to continue. Your answers are kept in this tab until you do."}
       </p>
       <button type="button" className="sp-button primary" onClick={signIn} disabled={busy}>
         {busy ? "Opening Google…" : "Sign in again"}
@@ -42,18 +42,36 @@ export function SignedOutNotice({ as, otherAccount, onLeave }: { as: Exclude<Sig
   );
 }
 
-/** Under the form's intro: answers are kept on this device, and a way to start over after a restore. */
-export function DraftNote({ restoredAt, onReset }: { restoredAt: string | null; onReset: () => void }) {
-  if (!restoredAt) return <p className="sp-form-note">Your answers are saved on this device as you type, until you submit.</p>;
+/** In place of the form while the account's saved answers load. */
+export function DraftLoading() {
+  return (
+    <div className="sp-card sp-form" role="status">
+      <p className="sp-form-note">Loading your saved answers…</p>
+    </div>
+  );
+}
+
+/**
+ * Under the form's intro: answers are saved to the account as they're typed (or
+ * only in this tab while it can't be reached), and a way to start over after a restore.
+ */
+export function DraftNote({ restoredAt, offline = false, onReset }: { restoredAt: string | null; offline?: boolean; onReset: () => void }) {
+  const saving = offline
+    ? <p className="sp-form-note" role="status">We couldn't save your answers to your DataHacks account just now, so they're only kept in this tab. Reload the page to try again.</p>
+    : <p className="sp-form-note">Your answers are saved to your DataHacks account as you type, until you submit.</p>;
+  if (!restoredAt) return saving;
   const when = new Date(restoredAt);
   const label = Number.isNaN(when.getTime())
     ? ""
     : ` from ${formatPacificDate(when, { month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" })}`;
   return (
-    <p className="sp-form-note sp-draft-restored" role="status">
-      We restored the answers you saved{label}.{" "}
-      <button type="button" className="sp-link-button" onClick={onReset}>Start over</button>
-    </p>
+    <>
+      {offline && saving}
+      <p className="sp-form-note sp-draft-restored" role="status">
+        We restored the answers you saved{label}.{" "}
+        <button type="button" className="sp-link-button" onClick={onReset}>Start over</button>
+      </p>
+    </>
   );
 }
 

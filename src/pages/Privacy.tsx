@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { DATA_RETENTION, GENERAL_CONTACT_EMAIL } from "@/staff-portal/config";
 import "./privacy.css";
 
-const UPDATED = "November 9, 2026";
+const UPDATED = "December 4, 2026";
 const mail = <a href={`mailto:${GENERAL_CONTACT_EMAIL}`}>{GENERAL_CONTACT_EMAIL}</a>;
 
 /**
@@ -38,6 +38,11 @@ export default function Privacy() {
           <strong>Your application:</strong> the answers you give on the hacker or mentor/judge application, such as contact details,
           school or organization, experience, the links you share, your short answers, travel needs, how you heard about us, and
           the agreements you tick. Demographic questions are used only in aggregate.
+        </li>
+        <li>
+          <strong>Answers you haven't sent yet:</strong> while you fill in an application, your answers are saved to your DataHacks
+          account as you type, so you can finish on any device. Organizers can't see them. They're deleted when you submit or
+          press Start over, and signing out removes them from the browser you used.
         </li>
         <li>
           <strong>If you're accepted:</strong> your liability waiver status, event check-in and meal scans, and your event pass.
@@ -92,8 +97,8 @@ export default function Privacy() {
 
       <h2>Security</h2>
       <p>
-        Your application can be read only by you and by DataHacks organizers. Data is encrypted in transit, and access is checked by
-        the database itself, not just the website.
+        Your application can be read only by you and by DataHacks organizers, and organizers can't see answers you haven't sent
+        yet. Data is encrypted in transit, and access is checked by the database itself, not just the website.
       </p>
 
       <h2>Age</h2>

@@ -20,6 +20,7 @@ event's id.
 | `organizer/data.ts` | Reads filter on `event_id`; staging a decision filters on `event_id` too; release, email and passes take the event id. |
 | `organizer/OrganizersPanel.tsx` | `list/add/remove_organizer` take the event id. |
 | Waiver flag (localStorage) | Key includes `EVENT_CODE` and the user id. |
+| `portal/formDraft.ts` (unsent answers) | `application_drafts` rows keyed by user, `currentEventId()` and form; the tab's short-lived copy (sessionStorage) is keyed by `EVENT_CODE` and the user id. |
 
 **Database**
 
@@ -36,6 +37,9 @@ event's id.
 - Check-in codes are `<EVENT CODE>-<letter><n>` and unique per event; a DH27BETA
   code scanned at the DH27 desk is "unknown".
 - An application can't move to another event (`applications_event_fixed`).
+- `application_drafts` (unsent answers) is readable only by its owner: no
+  organizer of any event sees it. An application deletes its account's drafts
+  for that event only.
 - Resumes in storage are readable only by organizers of an event the resume
   was submitted to.
 

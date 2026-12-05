@@ -113,6 +113,7 @@ const submitButton = () => screen.findByRole("button", { name: /Submit/i });
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   resetLeaving();
   db.session = { user: { id: "u1", email: "ada@example.com" } };
   db.listeners = [];
@@ -233,6 +234,8 @@ describe("the privacy notice above Submit", () => {
     await submitButton();
     const text = notice().textContent!;
     expect(text).toMatch(/What we collect:.*your answers on this form and your sign-in email/);
+    expect(text).toContain("Until you submit, your answers are saved to your account, and organizers can't see them.");
+    expect(text).not.toMatch(/only you can see/i);
     expect(text).toMatch(/Who sees it:.*DS3 organizers, and UC San Diego/);
     expect(text).toContain(DATA_RETENTION);
     expect(text).not.toMatch(/Major League Hacking/);

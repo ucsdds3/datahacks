@@ -26,6 +26,11 @@ bring their own, e.g. `20261110090000_suggested_food_activity.sql`):
 | graduation_year | a year 1900–2099, "Already graduated" or "Not applicable" |
 | birthdate | 1900-01-01 to 18 years before today |
 
+Unsent answers (`application_drafts.answers`, `20261205030000_account_drafts.sql`)
+are only checked for being a JSON object under 64 KB. They go back only to
+their owner, through the form's own fields (`src/portal/formDraft.ts` keeps
+known fields of the right type), and never to organizers, emails or a model.
+
 The forms stop earlier (`MAX_LENGTH` in `src/lib/applicantInput.ts`), so a
 person sees the limit before the database rejects anything. **Changing an
 option list in formOptions.ts needs a migration that changes the matching

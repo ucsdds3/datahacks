@@ -72,7 +72,7 @@ function ApplicationsClosed({ opensAt }: { opensAt: string | null }) {
         <p>
           {opensAt && new Date(opensAt) > new Date()
             ? "The application form will be here as soon as they open. You're signed in, so just come back to this page."
-            : "We're not taking applications at the moment. If you'd started one on this device, your answers are still saved here."}
+            : "We're not taking applications at the moment. If you'd started one, your answers are still saved to your DataHacks account."}
         </p>
       </header>
       <section className="sp-card">

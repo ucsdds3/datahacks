@@ -11,7 +11,7 @@ import { ensureProfile } from '@/portal/profile'
 import { errorKind, friendlyError } from '@/lib/friendlyError'
 import { MAX_LENGTH, applicationErrorMessage, cleanLine, cleanText, isHttpsLink, isValidEmail } from '@/lib/applicantInput'
 import { LimitedTextarea, MultiSelect, PhoneInput, Req, isValidPhone, phoneProblem, storedPhone } from './formFields'
-import { ApplyWithAiNote, DraftNote, SignedOutNotice, focusField } from './formDraftUi'
+import { ApplyWithAiNote, DraftLoading, DraftNote, SignedOutNotice, focusField } from './formDraftUi'
 import { MENTOR_ONSITE_ACKNOWLEDGEMENT } from './config'
 import { STAFF_HEARD_ABOUT } from './formOptions'
 import { PrivacyNotice } from './mlh'
@@ -150,7 +150,7 @@ export default function StaffApplication() {
     try {
       eventId = await currentEventId()
     } catch (e) {
-      setError(`${friendlyError(e)} Your answers are saved on this device.`)
+      setError(`${friendlyError(e)} Your answers are still saved.`)
       setSubmitting(false)
       return
     }
@@ -158,6 +158,8 @@ export default function StaffApplication() {
     // applications.user_id needs the account's profiles row; a sign-in that never finished leaves none.
     await ensureProfile(session.user.id, session.user.email)
 
+    // No draft save racing the application: the database deletes the draft when the application goes in.
+    await draft.hold()
     const { error: insertError } = await supabase.from('applications').insert({
       user_id: session.user.id,
       event_id: eventId,
@@ -183,9 +185,10 @@ export default function StaffApplication() {
     setSubmitting(false)
 
     if (insertError) {
+      draft.release()
       if (errorKind(insertError) === 'session') return setExpired(true)
       const message = applicationErrorMessage(insertError)
-      setError(insertError.code === '23505' ? message : `${message} Your answers are saved on this device.`)
+      setError(insertError.code === '23505' ? message : `${message} Your answers are still saved.`)
       return
     }
 
@@ -205,13 +208,13 @@ export default function StaffApplication() {
         <h1>Mentor / judge application</h1>
         <p>Apply to mentor, judge, or both. Every question is required except the blurb.</p>
       </header>
-          <form className="sp-card sp-form" onSubmit={handleSubmit} noValidate>
+          {draft.loading ? <DraftLoading /> : <form className="sp-card sp-form" onSubmit={handleSubmit} noValidate>
             {signedOut && <SignedOutNotice as="staff" otherAccount={session && session.user.id !== draft.owner ? session.user.email ?? '' : null} onLeave={save} />}
             <p className="sp-form-note">
               <strong>In person only.</strong> Mentoring and judging happen on site at UC San Diego, with no online option, so please
               apply only if you can be there in person. As of now, we don't provide travel support or reimbursement for mentors and judges.
             </p>
-            <DraftNote restoredAt={draft.restoredAt} onReset={draft.reset} />
+            <DraftNote restoredAt={draft.restoredAt} offline={draft.offline && !signedOut} onReset={draft.reset} />
             <ApplyWithAiNote />
 
             <div className="sp-form-fields">
@@ -370,7 +373,7 @@ export default function StaffApplication() {
                 {submitting ? 'Submitting...' : 'Submit Application'}
               </button>
             </div>
-          </form>
+          </form>}
     </div>
   )
 }
