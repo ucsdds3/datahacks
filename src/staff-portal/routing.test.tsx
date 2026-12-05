@@ -238,11 +238,12 @@ describe("the handbook has the 2027 details", () => {
     expect(main().textContent).not.toContain("student ID");
   });
 
-  it("hackers bring both IDs", async () => {
+  it("hackers: who can attend and both IDs, with recent graduates", async () => {
     signedIn("hacker");
     renderAt("/portal/hacker/overview");
+    await shows("Hackers must be 18 or older by January 16, 2027, and be college students (undergraduate or graduate) or recent graduates.");
     await shows("Bring a student ID and a government-issued ID. You need both to check in.");
-    await shows("18 or older");
+    await shows("Recent graduates can bring their student ID or other proof of their university.");
   });
 
   // What the 2026 demo handbook had and 2027 doesn't: dates, venue, links, rules and contacts.

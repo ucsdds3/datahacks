@@ -61,7 +61,7 @@ export const HACKER_GUIDE: Record<HackerGuideSlug, GuidePage> = {
       {
         id: "eligibility",
         title: "Who can attend",
-        content: <p>Hackers must be 18 or older and current college students, undergraduate or graduate. High school students aren't eligible.</p>,
+        content: <p>Hackers must be 18 or older by January 16, 2027, and be college students (undergraduate or graduate) or recent graduates. High school students aren't eligible.</p>,
       },
       {
         id: "check-in",
@@ -70,7 +70,7 @@ export const HACKER_GUIDE: Record<HackerGuideSlug, GuidePage> = {
           {CHECK_IN && <p>Check-in starts at {CHECK_IN.start} on {SATURDAY.date}.</p>}
           {QR_CODE}
           {WAIVER}
-          <p>Bring a student ID and a government-issued ID. You need both to check in.</p>
+          <p>Bring a student ID and a government-issued ID. You need both to check in. Recent graduates can bring their student ID or other proof of their university.</p>
         </>,
       },
       {
