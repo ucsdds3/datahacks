@@ -252,6 +252,8 @@ export type StageOutcome = {
   conflicts: StageConflict[];
   /** Not submitted, so they can't get a decision. */
   drafts: string[];
+  /** Withdrawn, so they can't get a decision until restored (missing from a database before withdrawals). */
+  withdrawn?: string[];
   missing: string[];
 };
 
@@ -263,7 +265,7 @@ export type StageOutcome = {
  * of several events can't touch another's.
  */
 export async function stageDecision(items: { id: string; decision_version?: number }[], decision: Decision | null): Promise<StageOutcome> {
-  const outcome: StageOutcome = { updated: [], conflicts: [], drafts: [], missing: [] };
+  const outcome: StageOutcome = { updated: [], conflicts: [], drafts: [], withdrawn: [], missing: [] };
   if (items.length === 0) return outcome;
   if (isPreview()) return previewStage(items, decision);
   const eventId = await currentEventId();
@@ -280,6 +282,7 @@ export async function stageDecision(items: { id: string; decision_version?: numb
     outcome.updated.push(...(part.updated ?? []));
     outcome.conflicts.push(...(part.conflicts ?? []));
     outcome.drafts.push(...(part.drafts ?? []));
+    outcome.withdrawn!.push(...(part.withdrawn ?? []));
     outcome.missing.push(...(part.missing ?? []));
   }
   return outcome;
@@ -300,6 +303,8 @@ export function stageProblems(outcome: StageOutcome, nameOf: (id: string) => str
     parts.push(`Someone else changed ${outcome.conflicts.length === 1 ? "this application" : `${outcome.conflicts.length} of these`} since your page loaded, so ${outcome.conflicts.length === 1 ? "it wasn't" : "they weren't"} changed: ${who}${outcome.conflicts.length > 3 ? "; …" : ""}. The list is reloaded; check and try again.`);
   }
   if (outcome.drafts.length) parts.push(`${outcome.drafts.length === 1 ? "1 hasn't" : `${outcome.drafts.length} haven't`} submitted yet (Draft), so can't get a decision.`);
+  const withdrawn = outcome.withdrawn?.length ?? 0;
+  if (withdrawn) parts.push(`${withdrawn === 1 ? "1 is" : `${withdrawn} are`} withdrawn, so can't get a decision. Restore ${withdrawn === 1 ? "it" : "them"} first.`);
   if (outcome.missing.length) parts.push(`${outcome.missing.length} ${outcome.missing.length === 1 ? "wasn't" : "weren't"} found at this event.`);
   return parts.length ? parts.join(" ") : null;
 }

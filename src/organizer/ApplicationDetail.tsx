@@ -3,9 +3,10 @@ import { ExternalLink, X } from "lucide-react";
 import { safeHref, safeMailto } from "@/lib/applicantInput";
 import { applicationBatch } from "@/staff-portal/config";
 import { OVERNIGHT_STAY, TEAM_MATCHING } from "@/staff-portal/formOptions";
+import ApplicationTools from "./ApplicationTools";
 import { stageDecision, stageProblems, useApplication, useEventId } from "./data";
 import { errorText } from "./errors";
-import { DECISION_LABEL, TAB_LABEL, TYPE_LABEL, fullName, isDraft, isStaged, placeOf, tabOf, type Decision, type Row } from "./types";
+import { DECISION_LABEL, TAB_LABEL, TYPE_LABEL, fullName, isDraft, isStaged, isWithdrawn, placeOf, tabOf, type Decision, type Row } from "./types";
 
 const formatDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "—");
 
@@ -48,6 +49,8 @@ export default function ApplicationDetail({ row, onClose, onChanged }: { row: Ro
   const app = full.data;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Which application the edit form is open for, so opening another row never edits it by mistake.
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const stage = async (decision: Decision | null) => {
     setBusy(true);
@@ -64,6 +67,8 @@ export default function ApplicationDetail({ row, onClose, onChanged }: { row: Ro
     }
   };
   const draft = isDraft(row);
+  const withdrawn = isWithdrawn(row);
+  const editing = editingId === row.id;
 
   const hacker = row.applicant_type === "hacker";
   return (
@@ -72,7 +77,7 @@ export default function ApplicationDetail({ row, onClose, onChanged }: { row: Ro
         <div>
           <h2>{fullName(row)}</h2>
           <p>
-            {TYPE_LABEL[row.applicant_type]} · {draft ? "Draft (not submitted)" : TAB_LABEL[placeOf(row)]}
+            {TYPE_LABEL[row.applicant_type]} · {draft ? "Draft (not submitted)" : withdrawn ? "Withdrawn" : TAB_LABEL[placeOf(row)]}
             {isStaged(row) && <span className={`og-badge ${row.decision}`}>Not released{tabOf(row.status) !== "applied" ? ` · they still see ${TAB_LABEL[tabOf(row.status)].toLowerCase()}` : ""}</span>}
           </p>
         </div>
@@ -81,14 +86,16 @@ export default function ApplicationDetail({ row, onClose, onChanged }: { row: Ro
 
       <div className="og-decide">
         {(["accepted", "waitlisted", "rejected"] as const).map(d => (
-          <button key={d} className={`sp-button og-decide-${d}${row.decision === d ? " selected" : ""}`} disabled={busy || draft} onClick={() => stage(d)}>
+          <button key={d} className={`sp-button og-decide-${d}${row.decision === d ? " selected" : ""}`} disabled={busy || draft || withdrawn} onClick={() => stage(d)}>
             {DECISION_LABEL[d]}
           </button>
         ))}
-        <button className="sp-button" disabled={busy || row.decision === null} onClick={() => stage(null)}>Clear</button>
+        <button className="sp-button" disabled={busy || row.decision === null || withdrawn} onClick={() => stage(null)}>Clear</button>
       </div>
       {draft
         ? <p className="og-hint">They haven't submitted yet, so this can't be decided. It moves to Applied once they submit.</p>
+        : withdrawn
+        ? <p className="og-hint">Withdrawn, so this can't be decided. Restore it first.</p>
         : <p className="og-hint">The row moves to that tab now. The applicant isn't told, and nothing changes for them, until you release decisions.</p>}
       {row.decision && row.decided_at && (
         <p className="og-decided">
@@ -97,7 +104,10 @@ export default function ApplicationDetail({ row, onClose, onChanged }: { row: Ro
       )}
       {error && <p className="sp-error" role="alert">{error}</p>}
 
-      <dl className="og-fields">
+      <ApplicationTools key={row.id} row={row} app={app} eventId={event.data} editing={editing}
+        onEditing={on => setEditingId(on ? row.id : null)} onChanged={onChanged} />
+
+      <dl className="og-fields" hidden={editing}>
         <Field label="Email" value={row.email && <Email email={row.email} />} />
         <Field label="Phone" value={row.phone} />
         <Field label="Submitted" value={formatDate(row.submitted_at)} />
