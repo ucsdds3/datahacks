@@ -57,6 +57,7 @@
 .sp-root.sp-nether .sp-status.accepted .sp-dot { background: var(--nether-warped); }
 .sp-root.sp-nether .sp-status.waitlisted .sp-dot { background: var(--nether-lava); }
 .sp-root.sp-nether .sp-status.rejected .sp-dot { background: var(--nether-error); }
+.sp-root.sp-nether .sp-status.withdrawn .sp-dot { background: #6a6170; }
 
 .sp-root.sp-nether .sp-waiver-line { color: var(--ns-text-soft); font: 600 15px/1.5 var(--nether-font-body); }
 /* "Not signed yet" with an empty box in front, "Signed" with a filled one ("Waiver – Ready"). */

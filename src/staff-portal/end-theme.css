@@ -230,6 +230,7 @@
 .sp-root.sp-end .sp-status.accepted .sp-dot { background: #2fa58f; }
 .sp-root.sp-end .sp-status.waitlisted .sp-dot { background: #d08a2c; }
 .sp-root.sp-end .sp-status.rejected .sp-dot { background: #c24a3c; }
+.sp-root.sp-end .sp-status.withdrawn .sp-dot { background: #8a8f93; }
 
 /* Buttons: end-stone blocks; the main action is ender-pearl teal */
 .sp-root.sp-end .sp-button {
