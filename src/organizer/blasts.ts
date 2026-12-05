@@ -68,7 +68,8 @@ export const BLASTS: Blast[] = [
       "By transit, take a bus or rideshare to Old Town or downtown, then the Blue Line trolley to UC San Diego Central Campus.\n" +
       "[[Travel stipend recipients: how to submit receipts.]]\n\n" +
       "Bring a laptop and charger, your check-in QR code (we'll send it separately) and your ID. " +
-      "Hackers need both a student ID and a government-issued ID to check in. Mentors and judges need a government-issued ID. " +
+      "Hackers need both a student ID and a government-issued ID to check in. Recent graduates can bring their student ID or other proof of their university. " +
+      "Mentors and judges need a government-issued ID. " +
       "If you haven't signed the liability waiver yet, please do it on the portal before you come: https://datahacks.ds3ucsd.com/portal" +
       SIGN_OFF,
   },
