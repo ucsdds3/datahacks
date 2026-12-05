@@ -62,7 +62,7 @@ end $$;
 \set orgother '''44444444-0000-0000-0000-000000000003'''
 
 -- The event started 30 days ago at 9:00 Pacific, so "18 on the day" can be
--- tested on both sides with birthdates the application rules allow (18+ today).
+-- tested on both sides with birthdates that are 18+ today.
 insert into public.events (id, name, code, starts_at) values
   (:'ev', 'Check-in Test', 'CLS', ((current_date - 30)::text || ' 09:00')::timestamp at time zone 'America/Los_Angeles'),
   (:'other', 'Other Event', 'OTH', now() - interval '1 year');
@@ -91,6 +91,10 @@ create function pg_temp.event_day() returns date language sql as $$
 --   h02 18th birthday the day after the event       -> under 18
 --   h03 no birthdate                                -> unknown
 --   h04-h08 20 years old                            -> 18+
+-- Applications now need 18 by the event's first day (20261205040000_age_by_event_date.sql),
+-- so h02 couldn't apply: the flag is for rows from before that, or an event whose start
+-- moved earlier. The rule is off for this insert.
+alter table public.applications disable trigger applications_require_18_by_event;
 insert into public.applications (user_id, event_id, applicant_type, status, decision, first_name, last_name, school, birthdate)
 select pg_temp.u(n), case when n = 9 then :'other'::uuid else :'ev'::uuid end, 'hacker', 'accepted', 'accepted',
        'H' || lpad(n::text, 2, '0'), 'Test', '  UC San Diego  ',
@@ -99,6 +103,7 @@ select pg_temp.u(n), case when n = 9 then :'other'::uuid else :'ev'::uuid end, '
               when 3 then null
               else (current_date - interval '20 years')::date end
   from generate_series(1, 9) n;
+alter table public.applications enable trigger applications_require_18_by_event;
 -- A mentor (staff form: no birthdate), with an organization.
 insert into public.applications (event_id, applicant_type, status, decision, first_name, last_name, email, organization, role_title,
                                  linkedin_url, ucsd_affiliation, acknowledged_onsite_mentoring, school)

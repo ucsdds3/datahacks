@@ -18,6 +18,9 @@ export { COUNTRIES };
 /** The event applications go to. Must match EVENT_CODE in src/portal/event.ts. */
 export const EVENT_CODE = "DH27";
 
+/** Doors open on day 1: hackers must be 18 by this day (Pacific). Must match TIMELINE.eventStart in src/staff-portal/config.ts. */
+export const EVENT_START = new Date("2027-01-16T08:00:00-08:00");
+
 // ---------------------------------------------------------------------------
 // MLH Member Event checkboxes (docs/mlh.md). Copies of MLH_ENABLED in
 // src/staff-portal/config.ts and of MLH_TEXT / MLH_LINKS in src/staff-portal/mlh.tsx:
@@ -81,14 +84,28 @@ export const cleanText = (value: string) => value.replace(CONTROL_EXCEPT_LINE_BR
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** 1900-01-01 to 18 years before today (DataHacks is 18+), as the database checks. Feb 29 counts back to Feb 28. */
-export function birthdateBounds(today = new Date()) {
-  const year = today.getFullYear() - 18;
-  const month = today.getMonth();
-  const lastDay = new Date(year, month + 1, 0).getDate();
-  const day = Math.min(today.getDate(), lastDay);
-  return { min: "1900-01-01", max: `${year}-${pad(month + 1)}-${pad(day)}` };
+/** Days in a month (1-12) of a year. */
+const daysIn = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+/**
+ * 1900-01-01 to 18 years before the event's first day in Pacific time (hackers must be 18 by then),
+ * as the database checks. Someone born Feb 29 turns 18 on Feb 28, as Postgres counts.
+ */
+export function birthdateBounds(eventStart = EVENT_START) {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", year: "numeric", month: "numeric", day: "numeric" })
+    .formatToParts(eventStart);
+  const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find(p => p.type === type)?.value);
+  const [year, month, day] = [part("year"), part("month"), part("day")];
+  // On the last day of a month, everyone born by that month's last day 18 years earlier is 18.
+  const maxDay = day === daysIn(year, month) ? daysIn(year - 18, month) : day;
+  return { min: "1900-01-01", max: `${year - 18}-${pad(month)}-${pad(maxDay)}` };
 }
+
+/** The event's first day as people read it: "January 16, 2027". */
+export const EVENT_DAY = EVENT_START.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/Los_Angeles" });
+
+/** What the form says about a later birthdate; the database says the same. */
+export const UNDER_18_MESSAGE = `You need to be 18 or older by ${EVENT_DAY}.`;
 
 // ---------------------------------------------------------------------------
 // Copied from src/staff-portal/formOptions.ts. The database accepts only these
@@ -365,9 +382,9 @@ export function checkHacker(a: HackerAnswers, now = new Date(), mlh = false): Ch
   if (races.length === 0) {
     problems.push(`race_ethnicity needs at least one of, and only: ${RACES.join(", ")}.`);
   }
-  const { min, max } = birthdateBounds(now);
+  const { min, max } = birthdateBounds();
   if (!isDate(a.birthdate ?? "")) problems.push("birthdate must be a real date written YYYY-MM-DD.");
-  else if (a.birthdate < min || a.birthdate > max) problems.push(`birthdate: DataHacks is for people 18 and over (born on or before ${max}).`);
+  else if (a.birthdate < min || a.birthdate > max) problems.push(`birthdate: ${UNDER_18_MESSAGE} That means born on or before ${max}.`);
   const country = matchOption(COUNTRIES, cleanLine(a.country_of_residence ?? ""));
   if (!country) {
     problems.push("country_of_residence must be the country's English name as the form lists it, e.g. United States, United Kingdom, South Korea, Türkiye.");
@@ -584,6 +601,8 @@ export function insertErrorMessage(error: { code?: string; message: string }): s
   if (error.code === "23514") {
     // The applications-open trigger raises a check violation with a message meant for people.
     if (error.message.startsWith("Applications for ")) return `Not submitted: ${error.message}`;
+    // So does the age one (applications_require_18_by_event).
+    if (error.message.startsWith("You need to be 18 or older by ")) return `Not submitted: ${error.message}`;
     // So does the MLH one (applications_mlh_consent): the event needs MLH's checkboxes.
     if (error.message.includes("MLH")) {
       return `Not submitted: ${error.message} Ask them about mlh_code_of_conduct and mlh_data_sharing (MLH's exact wording is in those fields' descriptions) and try again.`;

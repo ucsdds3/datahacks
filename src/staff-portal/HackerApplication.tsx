@@ -13,7 +13,7 @@ import { formatPacificDate } from '@/lib/pacificTime'
 import { TIMELINE } from './config'
 import { MLH_REQUIRED_KEY, MLH_REQUIRED_MESSAGE, MlhCheckboxes, PrivacyNotice, isMlhRefusal, mlhInputId, mlhProblem, useMlhOn, type MlhField } from './mlh'
 import { indexSchools, searchSchools } from './schoolSearch'
-import { MAX_LENGTH, applicationErrorMessage, birthdateBounds, cleanLine, cleanText, isHttpsLink } from '@/lib/applicantInput'
+import { MAX_LENGTH, UNDER_18_MESSAGE, applicationErrorMessage, birthdateBounds, cleanLine, cleanText, isHttpsLink } from '@/lib/applicantInput'
 import { Combobox, DateInput, LimitedTextarea, MultiSelect, PhoneInput, Req, Select, YesNo, phoneProblem, storedPhone } from './formFields'
 import { ApplyWithAiNote, DraftNote, SignedOutNotice, focusField } from './formDraftUi'
 import {
@@ -65,8 +65,8 @@ export function formProblem(form: Form, today = new Date(), mlh = false): Proble
   if (phone) return { field: 'phone', message: phone }
   if (form.race_ethnicity.length === 0) return { field: 'race_ethnicity', message: 'Choose at least one option for race/ethnicity.' }
   if (form.attended_before === null) return { field: 'attended_before', message: 'Tell us whether you have attended DataHacks before.' }
-  const { min, max } = birthdateBounds(today)
-  if (form.birthdate < min || form.birthdate > max) return { field: 'birthdate', message: 'Check your birthdate: DataHacks is for people 18 and over.' }
+  const { min, max } = birthdateBounds()
+  if (form.birthdate < min || form.birthdate > max) return { field: 'birthdate', message: UNDER_18_MESSAGE }
   if (!isHttpsLink(form.linkedin_url.trim())) return { field: 'linkedin_url', message: 'Enter a link to your LinkedIn profile, starting with https://.' }
   if (!isHttpsLink(form.github_url.trim())) return { field: 'github_url', message: 'Enter a link to your GitHub profile, starting with https://.' }
   if (form.devpost_url.trim() && !isHttpsLink(form.devpost_url.trim())) return { field: 'devpost_url', message: 'Your Devpost link should start with https://.' }
@@ -267,7 +267,7 @@ export default function HackerApplication() {
             {fieldError('race_ethnicity')}
           </div>
           <label className={errorClass('birthdate')}>Birthdate <Req />
-            <DateInput id="hk-birthdate" min={birthdateBounds().min} max={birthdateBounds().max} value={form.birthdate} onChange={v => update('birthdate', v)} {...mark('birthdate')} />
+            <DateInput id="hk-birthdate" min={birthdateBounds().min} max={birthdateBounds().max} tooLate={UNDER_18_MESSAGE} value={form.birthdate} onChange={v => update('birthdate', v)} {...mark('birthdate')} />
             {fieldError('birthdate')}
           </label>
           <label>Country of residence <Req />

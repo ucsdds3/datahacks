@@ -6,7 +6,7 @@ import * as form from "@/staff-portal/formOptions";
 import * as input from "@/lib/applicantInput";
 import { formatPhone, isValidPhone, storedPhone } from "@/staff-portal/formFields";
 import { EVENT_CODE, closedTitle } from "./event";
-import { MENTOR_HOURS, MENTOR_ONSITE_ACKNOWLEDGEMENT, MLH_ENABLED, SCHEDULE } from "@/staff-portal/config";
+import { MENTOR_HOURS, MENTOR_ONSITE_ACKNOWLEDGEMENT, MLH_ENABLED, SCHEDULE, TIMELINE } from "@/staff-portal/config";
 import { MLH_LINKS, MLH_TEXT } from "@/staff-portal/mlh";
 
 // event.ts imports the Supabase client; nothing here talks to Supabase.
@@ -99,8 +99,11 @@ describe("MCP application server matches the portal", () => {
     }
   });
 
-  it("has the same 18+ birthdate range", () => {
-    for (const day of ["2026-10-23T12:00:00", "2028-02-29T09:00:00", "2027-01-01T00:30:00", "2026-12-31T23:30:00"]) {
+  it("has the same 18+ birthdate range, by the same event start", () => {
+    expect(mcp.EVENT_START.getTime()).toBe(TIMELINE.eventStart.getTime());
+    expect(mcp.birthdateBounds()).toEqual(input.birthdateBounds());
+    expect(mcp.UNDER_18_MESSAGE).toBe(input.UNDER_18_MESSAGE);
+    for (const day of ["2027-01-16T01:00:00Z", "2026-02-28T09:00:00-08:00", "2028-02-29T09:00:00-08:00", "2026-12-31T23:30:00-08:00"]) {
       expect(mcp.birthdateBounds(new Date(day)), day).toEqual(input.birthdateBounds(new Date(day)));
     }
   });
@@ -268,10 +271,13 @@ describe("checkHacker", () => {
     expect("row" in result && result.row).toMatchObject({ phone: "+905071013640", emergency_contact_phone: "+442079460958" });
   });
 
-  it("is for people 18 and over", () => {
-    const now = new Date("2026-10-23T12:00:00");
-    expect("row" in mcp.checkHacker({ ...hacker, birthdate: "2008-10-23" }, now)).toBe(true);
-    expect(problemFields(mcp.checkHacker({ ...hacker, birthdate: "2008-10-24" }, now))).toEqual(["birthdate"]);
+  it("is for people 18 or older by the event", () => {
+    const now = new Date("2026-12-04T12:00:00-08:00");
+    expect("row" in mcp.checkHacker({ ...hacker, birthdate: "2009-01-16" }, now)).toBe(true);
+    expect("row" in mcp.checkHacker({ ...hacker, birthdate: "2008-12-20" }, now), "17 today, 18 by January 16").toBe(true);
+    const late = mcp.checkHacker({ ...hacker, birthdate: "2009-01-17" }, now);
+    expect("problems" in late && late.problems)
+      .toEqual(["birthdate: You need to be 18 or older by January 16, 2027. That means born on or before 2009-01-16."]);
     expect(problemFields(mcp.checkHacker({ ...hacker, birthdate: "1899-12-31" }, now))).toEqual(["birthdate"]);
     expect(problemFields(mcp.checkHacker({ ...hacker, birthdate: "2004-02-30" }, now))).toEqual(["birthdate"]);
   });
@@ -399,6 +405,11 @@ describe("insertErrorMessage", () => {
   it("passes the applications-open trigger's words through", () => {
     expect(mcp.insertErrorMessage({ code: "23514", message: "Applications for DH26 aren't open right now." }))
       .toBe("Not submitted: Applications for DH26 aren't open right now.");
+  });
+
+  it("passes the age trigger's words through", () => {
+    expect(mcp.insertErrorMessage({ code: "23514", message: "You need to be 18 or older by January 16, 2027." }))
+      .toBe("Not submitted: You need to be 18 or older by January 16, 2027.");
   });
 
   it("names the column a CHECK constraint refused", () => {
