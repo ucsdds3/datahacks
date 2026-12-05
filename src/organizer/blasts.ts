@@ -67,7 +67,8 @@ export const BLASTS: Blast[] = [
       "Fly into San Diego International Airport (SAN). Campus is about 25 minutes away by rideshare. " +
       "By transit, take a bus or rideshare to Old Town or downtown, then the Blue Line trolley to UC San Diego Central Campus.\n" +
       "[[Travel stipend recipients: how to submit receipts.]]\n\n" +
-      "Bring your student ID, a laptop and charger, and your check-in QR code (we'll send it separately). " +
+      "Bring a laptop and charger, your check-in QR code (we'll send it separately) and your ID. " +
+      "Hackers need both a student ID and a government-issued ID to check in. Mentors and judges need a government-issued ID. " +
       "If you haven't signed the liability waiver yet, please do it on the portal before you come: https://datahacks.ds3ucsd.com/portal" +
       SIGN_OFF,
   },
