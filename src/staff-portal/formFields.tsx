@@ -14,16 +14,16 @@ export const Req = () => <span className="sp-req" aria-hidden="true">*</span>;
 export const INTERNATIONAL_PHONES = true;
 
 /**
- * US and Canadian numbers: exactly 10 digits, shown and saved as (858) 370-2478. A
+ * US and Canadian numbers: exactly 10 digits, shown and saved as (858) 555-0142. A
  * leading country code 1 is dropped once there are 11 digits, so pasting
- * "+1 858 370 2478" keeps the right number (no US area code starts with 1).
+ * "+1 858 555 0142" keeps the right number (no US area code starts with 1).
  */
 export const phoneDigits = (value: string) => {
   const digits = value.replace(/\D/g, "");
   return (digits.length > 10 && digits.startsWith("1") ? digits.slice(1) : digits).slice(0, 10);
 };
 // No US or Canadian area code starts with 0 or 1, so a number from abroad typed
-// without its "+" (a Turkish "0507 101 36 40") is pointed at, not saved as "(050) 710-1364".
+// without its "+" (a UK "07700 900123") is pointed at, not saved as "(077) 009-0012".
 const US_PHONE = /^\([2-9]\d{2}\) \d{3}-\d{4}$/;
 
 /** Typed with a "+" and a country code other than 1: an international number. */
@@ -37,7 +37,7 @@ export const isInternationalPhone = (value: string) => {
 
 export const isValidPhone = (value: string) => US_PHONE.test(value) || (INTERNATIONAL_PHONES && isInternationalPhone(value));
 
-/** What the database stores: "(858) 370-2478" as shown, "+44 20 7946 0958" as "+442079460958". */
+/** What the database stores: "(858) 555-0142" as shown, "+44 20 7946 0958" as "+442079460958". */
 export const storedPhone = (value: string) => isInternationalPhone(value) ? value.replace(/\s/g, "") : value.trim();
 
 /** What's wrong with a phone number, in words, or null if it's fine. */
