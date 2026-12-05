@@ -66,6 +66,7 @@ import { forgetReceivedEmailRequests } from "@/portal/receivedEmail";
 import { signOutEverywhere } from "@/portal/signIn";
 import HackerApplication from "./HackerApplication";
 import StaffApplication from "./StaffApplication";
+import { rememberSponsorJudge, sponsorJudge } from "./sponsorJudge";
 import { GENDERS, GRADUATION_YEARS, HACKATHON_EXPERIENCE, HEARD_ABOUT, LEVELS_OF_STUDY, RACES, STAFF_HEARD_ABOUT } from "./formOptions";
 
 const HACKER_KEY = draftKey("hacker", EVENT_CODE, "u1");
@@ -302,7 +303,7 @@ describe("the mentor/judge form's \"How did you hear about DataHacks?\"", () => 
 });
 
 describe("the mentor/judge form's note for judges", () => {
-  const note = /Judges from a DataHacks industry sponsor judge that sponsor's challenge\. Everyone else judges one of the five tracks\./;
+  const note = /Judging for a DataHacks sponsor\? Pick Sponsor challenge and you'll judge only that sponsor's challenge\. Everyone else judges one of the five tracks\./;
 
   it("shows with the judging-track question for judges and for both, not for mentors", async () => {
     await mountWithSession("staff");
@@ -313,6 +314,71 @@ describe("the mentor/judge form's note for judges", () => {
     expect(screen.getByText(note).closest("fieldset")).toHaveAttribute("id", "field-judging_track");
     fireEvent.click(screen.getByLabelText("Both"));
     expect(screen.getByText(note)).toBeInTheDocument();
+  });
+});
+
+describe("a sponsor's judge link (/apply/mentor-judge/?sponsor=Name)", () => {
+  const TRACKS = ["Social Good", "Biotech & Life Sciences", "Defense & Cybersecurity", "Finance", "Entertainment"];
+  const submit = () => fireEvent.submit(screen.getByRole("button", { name: /Submit Application/ }).closest("form")!);
+  const company = () => screen.getByLabelText(/Company \/ lab you work for/) as HTMLInputElement;
+  const heardAbout = () => screen.getByRole("button", { name: /How did you hear about DataHacks/ });
+
+  it("starts the form with Sponsor challenge picked, the sponsor ticked and the company filled in", async () => {
+    rememberSponsorJudge(new URLSearchParams("sponsor=Pax Historia"));
+    await mountWithSession("staff");
+    expect(company().value).toBe("Pax Historia");
+    expect(heardAbout()).toHaveTextContent("DataHacks Industry Sponsor");
+    fireEvent.click(screen.getByLabelText("Judge"));
+    expect(screen.getByLabelText("Sponsor challenge")).toBeChecked();
+  });
+
+  it("hides nothing: the five tracks stay, and any answer can be changed", async () => {
+    rememberSponsorJudge(new URLSearchParams("sponsor=Pax Historia"));
+    await mountWithSession("staff");
+    fireEvent.click(screen.getByLabelText("Both"));
+    for (const track of TRACKS) expect(screen.getByLabelText(track)).not.toBeChecked();
+    fireEvent.click(screen.getByLabelText("Entertainment"));
+    expect(screen.getByLabelText("Entertainment")).toBeChecked();
+    expect(screen.getByLabelText("Sponsor challenge")).not.toBeChecked();
+    fireEvent.change(company(), { target: { value: "Pax Historia Inc." } });
+    expect(company().value).toBe("Pax Historia Inc.");
+  });
+
+  it("goes in with the application, and the device forgets the link once it's sent", async () => {
+    const rest = Object.fromEntries(Object.entries(staffDraft).filter(([k]) => !["judging_track", "heard_about", "organization"].includes(k)));
+    saveDraft(rest, STAFF_KEY);
+    rememberSponsorJudge(new URLSearchParams("sponsor=Pax Historia"));
+    await mountWithSession("staff");
+    submit();
+    expect(await screen.findByText("portal home")).toBeInTheDocument();
+    expect(db.inserts[0]).toMatchObject({
+      applicant_type: "judge", judging_track: "sponsor_challenge", organization: "Pax Historia", heard_about: ["DataHacks Industry Sponsor"],
+    });
+    expect(sponsorJudge()).toBeNull();
+  });
+
+  it("works without a name (?sponsor alone), leaving the company to them", async () => {
+    rememberSponsorJudge(new URLSearchParams("sponsor"));
+    await mountWithSession("staff");
+    expect(company().value).toBe("");
+    fireEvent.click(screen.getByLabelText("Judge"));
+    expect(screen.getByLabelText("Sponsor challenge")).toBeChecked();
+  });
+
+  it("doesn't touch the form without one", async () => {
+    await mountWithSession("staff");
+    expect(company().value).toBe("");
+    fireEvent.click(screen.getByLabelText("Judge"));
+    for (const track of [...TRACKS, "Sponsor challenge"]) expect(screen.getByLabelText(track)).not.toBeChecked();
+  });
+
+  it("anyone can pick Sponsor challenge themselves", async () => {
+    saveDraft({ ...staffDraft, judging_track: "" }, STAFF_KEY);
+    await mountWithSession("staff");
+    fireEvent.click(screen.getByLabelText("Sponsor challenge"));
+    submit();
+    expect(await screen.findByText("portal home")).toBeInTheDocument();
+    expect(db.inserts[0]).toMatchObject({ judging_track: "sponsor_challenge", organization: "Navy" });
   });
 });
 

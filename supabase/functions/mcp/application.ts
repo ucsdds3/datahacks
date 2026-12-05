@@ -166,6 +166,7 @@ export const JUDGING_TRACKS = [
   "defense_cybersecurity",
   "finance",
   "entertainment",
+  "sponsor_challenge",
 ] as const;
 
 /** The mentor/judge form's own "How did you hear about DataHacks?" list (STAFF_HEARD_ABOUT in formOptions.ts). */

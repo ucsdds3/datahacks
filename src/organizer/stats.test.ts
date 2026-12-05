@@ -336,9 +336,9 @@ describe("computeStats", () => {
   it("breaks mentors and judges down by role, decision, track and affiliation, with the form's labels", () => {
     expect(bars(stats.staff.byRole.items)).toEqual([["Mentor", 1], ["Judge", 1], ["Mentor & judge", 1]]);
     expect(stats.staff.decisions.find(d => d.key === "accepted")).toMatchObject({ count: 1, staged: 1 });
-    // Every 2027 track, 0 where no judge has picked it yet.
+    // Every 2027 track and the sponsor-challenge answer, 0 where no judge has picked it yet.
     expect(bars(stats.staff.tracks.items)).toEqual([
-      ["Biotech & Life Sciences", 1], ["Social Good", 1], ["Defense & Cybersecurity", 0], ["Entertainment", 0], ["Finance", 0],
+      ["Biotech & Life Sciences", 1], ["Social Good", 1], ["Defense & Cybersecurity", 0], ["Entertainment", 0], ["Finance", 0], ["Sponsor challenge", 0],
     ]);
     expect(stats.staff.tracks).toMatchObject({ answered: 2, distinct: 2 });
     expect(bars(stats.staff.affiliation.items)).toEqual([["UCSD alumni", 1], ["Not affiliated with UCSD", 2]]);
@@ -364,7 +364,7 @@ describe("judging tracks", () => {
     const latest = sql.slice(sql.lastIndexOf("add constraint applications_judging_track_check"));
     const allowed = [...latest.slice(0, latest.indexOf(";")).matchAll(/'([^']*)'/g)].map(m => m[1]);
     expect(Object.keys(JUDGING_TRACK_LABEL)).toEqual(allowed);
-    expect(Object.values(JUDGING_TRACK_LABEL)).toEqual(["Social Good", "Biotech & Life Sciences", "Defense & Cybersecurity", "Finance", "Entertainment"]);
+    expect(Object.values(JUDGING_TRACK_LABEL)).toEqual(["Social Good", "Biotech & Life Sciences", "Defense & Cybersecurity", "Finance", "Entertainment", "Sponsor challenge"]);
   });
 });
 

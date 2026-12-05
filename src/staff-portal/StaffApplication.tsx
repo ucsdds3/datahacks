@@ -15,6 +15,7 @@ import { ApplyWithAiNote, DraftNote, SignedOutNotice, focusField } from './formD
 import { MENTOR_ONSITE_ACKNOWLEDGEMENT } from './config'
 import { STAFF_HEARD_ABOUT } from './formOptions'
 import { PrivacyNotice } from './mlh'
+import { SPONSOR_CHALLENGE, forgetSponsorJudge, sponsorJudge, withSponsorJudge } from './sponsorJudge'
 
 type ApplicantType = 'mentor' | 'judge' | 'hybrid'
 
@@ -37,6 +38,7 @@ const trackOptions = [
   { value: 'defense_cybersecurity', label: 'Defense & Cybersecurity' },
   { value: 'finance', label: 'Finance' },
   { value: 'entertainment', label: 'Entertainment' },
+  { value: SPONSOR_CHALLENGE, label: 'Sponsor challenge' },
 ]
 
 
@@ -65,7 +67,9 @@ export default function StaffApplication() {
   const [error, setError] = useState<string | null>(null)
   const [showErrors, setShowErrors] = useState(false)
   const [expired, setExpired] = useState(false)
-  const draft = useFormDraft({ form: 'staff', eventCode: EVENT_CODE, userId: session?.user.id, blank })
+  // A sponsor's judge link (?sponsor=) starts the form with its answers picked.
+  const [start] = useState(() => withSponsorJudge(blank, sponsorJudge()))
+  const draft = useFormDraft({ form: 'staff', eventCode: EVENT_CODE, userId: session?.user.id, blank: start })
   // The Google account they signed in with (the one the form was opened with). The
   // database records this one whatever is sent, so the field is read-only.
   const [email] = useState(session?.user.email ?? '')
@@ -189,6 +193,7 @@ export default function StaffApplication() {
     // sends it once. Not awaited; if this tab closes first, the portal asks again on its next visit.
     void requestReceivedEmail(session.user.id)
     draft.clear()
+    forgetSponsorJudge()
     await queryClient.invalidateQueries({ queryKey: ['staff-application'] })
     navigate(portal.home, { replace: true, state: { justSubmitted: true } })
   }
@@ -271,7 +276,7 @@ export default function StaffApplication() {
                 <fieldset id="field-judging_track" className={cls('judging_track')}>
                   <legend>Which track would you be interested in judging? (select one) <Req /></legend>
                   <p className="sp-form-note">
-                    Judges from a DataHacks industry sponsor judge that sponsor's challenge. Everyone else judges one of the five tracks.
+                    Judging for a DataHacks sponsor? Pick Sponsor challenge and you'll judge only that sponsor's challenge. Everyone else judges one of the five tracks.
                   </p>
                   {trackOptions.map(option => (
                     <label className="sp-check" key={option.value} htmlFor={`track_${option.value}`} style={{ marginBottom: '8px' }}>

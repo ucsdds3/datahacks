@@ -219,7 +219,7 @@ export function byGraduationYear(a: Item, b: Item) {
 }
 
 /**
- * DataHacks 2027's judging tracks, in the staff form's order (StaffApplication.tsx; the database's
+ * DataHacks 2027's judging tracks, plus a sponsor's challenge for its own judges, in the staff form's order (StaffApplication.tsx; the database's
  * applications_judging_track_check, which stats.test.ts checks this against). Hackers don't pick a track.
  */
 export const JUDGING_TRACK_LABEL: Record<string, string> = {
@@ -228,6 +228,7 @@ export const JUDGING_TRACK_LABEL: Record<string, string> = {
   defense_cybersecurity: "Defense & Cybersecurity",
   finance: "Finance",
   entertainment: "Entertainment",
+  sponsor_challenge: "Sponsor challenge",
 };
 
 /** The staff form's UCSD affiliation choices (StaffApplication.tsx). */
