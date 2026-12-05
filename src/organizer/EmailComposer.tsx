@@ -5,7 +5,7 @@ import { errorText } from "./errors";
 import QuotaNote from "./QuotaNote";
 import ReceivedEmailsCard from "./ReceivedEmailsCard";
 import { PLACEHOLDERS, fillTemplate, varsFor } from "./templates";
-import { TAB_LABEL, fullName, isDraft, kindOf, tabOf, type Row, type Tab } from "./types";
+import { TAB_LABEL, fullName, isDraft, isWithdrawn, kindOf, tabOf, type Row, type Tab } from "./types";
 import { BLASTS, hasBlanks, type Audience } from "./blasts";
 const AUDIENCE_LABEL: Record<Audience, string> = { all: "Everyone", hacker: "Hackers", staff: "Mentors & judges" };
 
@@ -24,9 +24,9 @@ export default function EmailComposer({ eventId, rows }: { eventId: string; rows
   const quota = useEmailQuota(eventId);
   const refreshQuota = useRefreshQuota();
 
-  // Never drafts: they haven't applied yet.
+  // Never drafts (they haven't applied yet) or withdrawn applications.
   const recipients = useMemo(
-    () => rows.filter(r => !isDraft(r) && (audience === "all" || kindOf(r.applicant_type) === audience) && (status === "any" || tabOf(r.status) === status)),
+    () => rows.filter(r => !isDraft(r) && !isWithdrawn(r) && (audience === "all" || kindOf(r.applicant_type) === audience) && (status === "any" || tabOf(r.status) === status)),
     [rows, audience, status],
   );
   const sample = recipients[0];

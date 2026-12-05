@@ -59,9 +59,9 @@ const MLH_FIELDS = {
 const text = (value: unknown) => ({ content: [{ type: "text" as const, text: typeof value === "string" ? value : JSON.stringify(value, null, 2) }] });
 const failure = (message: string) => ({ ...text(message), isError: true });
 
-/** As the portal's Status page shows it: anything that isn't a released decision is still under review. */
+/** As the portal's Status page shows it: anything that isn't a released decision (or a withdrawal) is still under review. */
 const statusLabel = (status: string) =>
-  status === "accepted" || status === "waitlisted" || status === "rejected" ? status : "under review";
+  status === "accepted" || status === "waitlisted" || status === "rejected" || status === "withdrawn" ? status : "under review";
 
 const TYPE_LABEL: Record<string, string> = { hacker: "hacker", mentor: "mentor", judge: "judge", hybrid: "mentor and judge" };
 
@@ -176,7 +176,7 @@ Deno.serve(
               const application = await myApplication(event.id);
               const closed = closedMessage(event);
               // Applied before MLH was on and hasn't agreed yet: that's done on the portal.
-              const needsMlh = mlh && application?.applicant_type === "hacker" && application.status !== "rejected"
+              const needsMlh = mlh && application?.applicant_type === "hacker" && application.status !== "rejected" && application.status !== "withdrawn"
                 && (await mlhAgreed(event.id)) === false;
               return text({
                 signed_in_as: email,

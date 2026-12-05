@@ -26,11 +26,11 @@ export type StaffAccess =
   | { state: "ready"; application: StaffApplication; preview: boolean };
 
 const PORTALS: PortalRole[] = ["hacker", "mentor", "judge", "hybrid"];
-const STATUSES: ApplicationStatus[] = ["pending", "accepted", "waitlisted", "rejected"];
+const STATUSES: ApplicationStatus[] = ["pending", "accepted", "waitlisted", "rejected", "withdrawn"];
 
-// Anything that isn't a decision yet ("submitted", etc.) shows as pending.
-const toStatus = (value: string | null): ApplicationStatus =>
-  value === "accepted" || value === "waitlisted" || value === "rejected" ? value : "pending";
+// Anything that isn't a decision yet ("submitted", etc.) shows as pending; an organizer's withdrawal as withdrawn.
+export const toStatus = (value: string | null): ApplicationStatus =>
+  value === "accepted" || value === "waitlisted" || value === "rejected" || value === "withdrawn" ? value : "pending";
 
 type ApplicationRow = { id: string; email: string | null; first_name: string | null; last_name: string | null; applicant_type: string; status: string | null; submitted_at: string | null };
 
@@ -63,7 +63,7 @@ async function fetchApplication(userId: string): Promise<StaffApplication | null
  * The signed-in person's application for the current event (hacker, mentor, judge or
  * hybrid), which decides which portal they see. In `npm run dev`, adding `?preview`
  * skips sign-in and shows mock data for the portal in the URL
- * (`&status=pending|accepted|waitlisted|rejected` picks the status).
+ * (`&status=pending|accepted|waitlisted|rejected|withdrawn` picks the status).
  */
 export function useStaffAccess(portal?: PortalRole): StaffAccess {
   const { session, loading } = useAuth();

@@ -13,6 +13,7 @@ vi.mock("./data", async importOriginal => ({
   ...(await importOriginal<object>()),
   fetchMlhExport: async (eventId: string) => { fetched.eventIds.push(eventId); return fetched.apps; },
 }));
+vi.mock("./logistics", async importOriginal => ({ ...(await importOriginal<object>()), fetchLogistics: async () => new Map() }));
 vi.mock("@/lib/supabaseClient", () => ({ supabase: {} }));
 vi.mock("@/portal/event", () => ({ currentEventId: async () => "event-1" }));
 
@@ -70,9 +71,11 @@ describe("the hackers table", () => {
     expect(screen.getByText("cy Test")).toBeTruthy();
   });
 
-  it("MLH on: the CSV has the agreements", () => {
+  it("MLH on: the CSV has the agreements", async () => {
     render(<ApplicationsTable kind="hacker" rows={rows} onChanged={() => {}} mlhOn eventId="event-1" />);
     fireEvent.click(screen.getByRole("button", { name: /^CSV/ }));
+    // With an event, the hackers CSV loads their event details first (logistics.ts).
+    await waitFor(() => expect(csv.files).toHaveLength(1));
     const [header, ada, bea] = csv.files[0].rows as string[][];
     const col = (name: string) => header.indexOf(name);
     expect(ada[col("MLH consent")]).toBe("Agreed");

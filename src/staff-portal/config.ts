@@ -44,7 +44,8 @@ export const DOCUSIGN: DocuSignConfig = {
  */
 export const PREVIEW_WAIVER_PDF = "/dev/waiver-test.pdf";
 
-export type ApplicationStatus = "pending" | "accepted" | "waitlisted" | "rejected";
+/** "withdrawn": an organizer withdrew the application (it isn't decided or emailed). */
+export type ApplicationStatus = "pending" | "accepted" | "waitlisted" | "rejected" | "withdrawn";
 /** Which portal someone gets: their application's applicant_type. Hybrids get everything mentors and judges get. */
 export type PortalRole = "hacker" | "mentor" | "judge" | "hybrid";
 

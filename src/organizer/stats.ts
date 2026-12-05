@@ -1,14 +1,15 @@
 import { HACKER_GOAL, TIMELINE, applicationBatch } from "@/staff-portal/config";
-import { HACKATHON_EXPERIENCE, LEVELS_OF_STUDY, TRAVEL_DISTANCES } from "@/staff-portal/formOptions";
+import { HACKATHON_EXPERIENCE, LEVELS_OF_STUDY, OVERNIGHT_STAY, SHIRT_SIZES, TRAVEL_DISTANCES } from "@/staff-portal/formOptions";
 import { NICKNAMES, normalize } from "@/staff-portal/schoolSearch";
-import { isDraft, isStaged, placeOf, type ApplicantType, type Decision, type Status } from "./types";
+import { isDraft, isStaged, isWithdrawn, placeOf, type ApplicantType, type Decision, type Status } from "./types";
 
 /**
  * The console's Stats page: who's applying, worked out from the application
  * rows organizers can read (row-level security). Everything here is a pure
  * function of the rows, so it's tested on its own (stats.test.ts).
  *
- * Drafts never count, except as "drafts in progress".
+ * Drafts never count, except as "drafts in progress", and withdrawn
+ * applications only as "withdrawn".
  */
 
 /** What the Stats page loads for every application: answers to count, no names, emails or essays. */
@@ -39,6 +40,10 @@ export type StatsRow = {
   /** Mentors' and judges' company or lab, and their job title: one-line answers, as typed (null for hackers). */
   organization: string | null;
   role_title: string | null;
+  /** Hackers' event details (*_hacker_logistics.sql), for the organizers-only totals; null until answered. */
+  shirt_size: string | null;
+  dietary_restrictions: string | null;
+  overnight_stay: string | null;
   /** The decision an organizer picked (staged or released), from staged_decisions. */
   decision: Decision | null;
   /** On the check-in roster and checked in. */
@@ -52,6 +57,7 @@ export const STATS_FIELDS = [
   "country_of_residence", "heard_about", "suggested_food", "suggested_activity",
   "wants_travel_stipend", "travel_region", "travel_distance",
   "gender", "race_ethnicity", "judging_track", "ucsd_affiliation", "organization", "role_title",
+  "shirt_size", "dietary_restrictions", "overnight_stay",
 ] as const satisfies readonly (keyof StatsRow)[];
 
 /**
@@ -392,12 +398,40 @@ export function recentSubmissions(rows: readonly Pick<StatsRow, "submitted_at">[
   return { today: day, week };
 }
 
+/** A dietary answer that means "nothing" ("None", "N/A", "no"): counted as without. */
+const NO_DIET = /^(none|no|nope|nothing|n\/?a|not applicable|no (dietary )?restrictions?|-+)\.?$/i;
+export const hasDiet = (answer: string | null) => !!clean(answer) && !NO_DIET.test(clean(answer)!);
+
+/**
+ * Hackers' event details, counted: shirt sizes and overnight stays (every
+ * option, 0 where nobody picked it), and how many have a dietary restriction,
+ * with the answers grouped like other free text. `missing` is everyone who
+ * hasn't answered the event details (they applied before it was asked).
+ */
+export function logisticsTally(rows: readonly Pick<StatsRow, "shirt_size" | "dietary_restrictions" | "overnight_stay">[]) {
+  const answered = rows.filter(r => r.shirt_size || r.overnight_stay || clean(r.dietary_restrictions));
+  const withDiet = answered.filter(r => hasDiet(r.dietary_restrictions));
+  const overnight = Object.fromEntries(Object.entries(OVERNIGHT_STAY).map(([label, code]) => [code, label]));
+  return {
+    people: rows.length,
+    missing: rows.length - answered.length,
+    shirts: withEvery(tally(answered, r => r.shirt_size, { sort: byOptions(SHIRT_SIZES) }),
+      Object.fromEntries(SHIRT_SIZES.map(size => [size, size])), byOptions(SHIRT_SIZES)),
+    overnight: withEvery(tally(answered, r => r.overnight_stay, { label: v => overnight[v] ?? v, sort: byOptions(Object.keys(overnight)) }),
+      overnight, byOptions(Object.keys(overnight))),
+    diet: { with: withDiet.length, without: answered.length - withDiet.length, answers: topN(tally(withDiet, r => r.dietary_restrictions), 15) },
+  };
+}
+
+export type LogisticsTally = ReturnType<typeof logisticsTally>;
+
 /** Everything on the Stats page. */
 export function computeStats(rows: readonly StatsRow[], { goal = HACKER_GOAL, now = new Date() }: { goal?: number; now?: Date } = {}) {
-  const hackerRows = rows.filter(r => r.applicant_type === "hacker");
+  const hackerRows = rows.filter(r => r.applicant_type === "hacker" && !isWithdrawn(r));
   const hackers = hackerRows.filter(r => !isDraft(r));
-  const staffRows = rows.filter(r => r.applicant_type !== "hacker");
+  const staffRows = rows.filter(r => r.applicant_type !== "hacker" && !isWithdrawn(r));
   const staff = staffRows.filter(r => !isDraft(r));
+  const withdrawn = rows.filter(isWithdrawn);
   const travelers = hackers.filter(r => r.wants_travel_stipend === true);
   const judges = staff.filter(r => r.applicant_type === "judge" || r.applicant_type === "hybrid");
   const schools = tally(hackers, r => r.school, { key: schoolKey, label: schoolLabel });
@@ -406,6 +440,8 @@ export function computeStats(rows: readonly StatsRow[], { goal = HACKER_GOAL, no
     goal,
     hackers: hackers.length,
     hackerDrafts: hackerRows.length - hackers.length,
+    /** Withdrawn by an organizer: in no other count. */
+    hackerWithdrawn: withdrawn.filter(r => r.applicant_type === "hacker").length,
     /** Of the goal; can go past 1. */
     progress: goal > 0 ? hackers.length / goal : 0,
     batch: batchSplit(hackers),
@@ -431,10 +467,16 @@ export function computeStats(rows: readonly StatsRow[], { goal = HACKER_GOAL, no
       travelRegion: topN(tally(travelers, r => r.travel_region), 10),
       gender: tally(hackers, r => r.gender),
       race: tally(hackers, r => r.race_ethnicity?.split(";")),
+      /** Event details: of everyone picked to accept (released or not), and of every applicant. */
+      logistics: {
+        accepted: logisticsTally(hackers.filter(r => placeOf(r) === "accepted")),
+        all: logisticsTally(hackers),
+      },
     },
     staff: {
       total: staff.length,
       drafts: staffRows.length - staff.length,
+      withdrawn: withdrawn.length - withdrawn.filter(r => r.applicant_type === "hacker").length,
       byRole: tally(staff, r => r.applicant_type, { label: v => ROLE_LABEL[v] ?? humanize(v), sort: byOptions(["mentor", "judge", "hybrid"]) }),
       decisions: decisionTally(staff),
       checkin: checkinTally(staff),
