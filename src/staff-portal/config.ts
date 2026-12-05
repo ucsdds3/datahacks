@@ -60,17 +60,10 @@ export const HANDBOOK_TITLE: Record<PortalRole, string> = {
  * "schedule" is the run of show. Content is in handbookContent.tsx.
  */
 export const HACKER_GUIDE_PAGES = [
-  { slug: "resources", label: "Resources" },
-  { slug: "transportation", label: "Transportation" },
+  { slug: "overview", label: "Overview" },
   { slug: "travel", label: "Travel" },
-  { slug: "reimbursement", label: "Reimbursement" },
   { slug: "schedule", label: "Run of show" },
-  { slug: "food", label: "Food" },
-  { slug: "mentorship", label: "Mentorship" },
-  { slug: "prizes", label: "Prizes" },
-  { slug: "tracks", label: "Tracks & challenges" },
-  { slug: "hardware", label: "Hardware" },
-  { slug: "devpost", label: "Devpost" },
+  { slug: "tracks", label: "Tracks & judging" },
 ] as const;
 export type HackerGuideSlug = Exclude<(typeof HACKER_GUIDE_PAGES)[number]["slug"], "schedule">;
 /** The hacker pages drawn from handbookContent (everything but the run of show). */
@@ -147,7 +140,7 @@ export const SCHEDULE: ScheduleDay[] = [
 ];
 
 /** The mentor office-hours block in the run of show: the one time mentors have to be there. */
-const MENTOR_BLOCK = SCHEDULE[0].events.find(e => e.audience === "mentor" && e.required)!;
+export const MENTOR_BLOCK = SCHEDULE[0].events.find(e => e.audience === "mentor" && e.required)!;
 
 /**
  * What mentors tick on the application, from the run of show above so the two can't
@@ -157,6 +150,12 @@ const MENTOR_BLOCK = SCHEDULE[0].events.find(e => e.audience === "mentor" && e.r
 export const MENTOR_HOURS = `${MENTOR_BLOCK.start.replace(" PM", "")}–${MENTOR_BLOCK.end}`;
 export const MENTOR_ONSITE_ACKNOWLEDGEMENT =
   `I understand that mentors must be onsite from ${MENTOR_HOURS} on ${SCHEDULE[0].date}th, checking in at ${MENTOR_BLOCK.start}.`;
+
+/**
+ * When judges are needed on Sunday, per Mohak (2026-12-04). Shown in the judge handbook.
+ * The run of show above still has judges arriving at 1:00 PM and judging from 2:00 PM.
+ */
+export const JUDGING_HOURS = { start: "12:00 PM", end: "4:00 PM" };
 
 export type Contact = { initials: string; name: string; role: string; email: string; phone?: string };
 

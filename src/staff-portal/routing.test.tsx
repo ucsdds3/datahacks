@@ -184,37 +184,82 @@ describe("the hacker handbook is a page per topic", () => {
     renderAt("/portal/hacker");
     await screen.findByText("Hello, Jane Doe!");
     expect(links()).toEqual([
-      "Status", "Application", "Resources", "Transportation", "Travel", "Reimbursement", "Run of show", "Food",
-      "Mentorship", "Prizes", "Tracks & challenges", "Hardware", "Devpost", "Mentors", "Liability Waiver",
+      "Status", "Application", "Overview", "Travel", "Run of show", "Tracks & judging", "Mentors", "Liability Waiver",
     ]);
     expect(screen.queryByText("Hacker Handbook")).not.toBeInTheDocument();
   });
 
   it("the pages stay closed until they're accepted", async () => {
     signedIn("hacker", "pending");
-    renderAt("/portal/hacker/food");
+    renderAt("/portal/hacker/tracks");
     await waitFor(() => expect(at()).toBe("/portal/hacker"));
-    expect(screen.queryByRole("link", { name: /Food|Mentors/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Tracks|Mentors/ })).not.toBeInTheDocument();
   });
 
   it("opens a page", async () => {
     signedIn("hacker");
-    renderAt("/portal/hacker/hardware");
-    expect(await screen.findByRole("heading", { level: 1, name: "Hardware" })).toBeInTheDocument();
-    expect(screen.getByText("Draft — details coming soon")).toBeInTheDocument();
+    renderAt("/portal/hacker/travel");
+    expect(await screen.findByRole("heading", { level: 1, name: "Travel" })).toBeInTheDocument();
+    expect(screen.getByText(/isn't guaranteed/)).toBeInTheDocument();
   });
 
-  it("old handbook links open Resources", async () => {
+  it("old handbook links open Overview", async () => {
     signedIn("hacker");
     renderAt("/portal/hacker/handbook");
-    await waitFor(() => expect(at()).toBe("/portal/hacker/resources"));
+    await waitFor(() => expect(at()).toBe("/portal/hacker/overview"));
   });
+
 
   it("mentors keep their handbook", async () => {
     signedIn("mentor");
     renderAt("/portal/mentor/handbook");
     expect(await screen.findByRole("heading", { level: 1, name: "Mentor Handbook" })).toBeInTheDocument();
-    expect(nav().queryByRole("link", { name: "Resources" })).not.toBeInTheDocument();
+    expect(nav().queryByRole("link", { name: "Overview" })).not.toBeInTheDocument();
+  });
+});
+
+describe("the handbook has the 2027 details", () => {
+  const main = () => document.querySelector("main")!;
+  const shows = async (text: string) => waitFor(() => expect(main().textContent).toContain(text));
+  const MENTORING = "Mentoring is on Saturday, January 16, from 11:00 AM to 4:00 PM.";
+  const JUDGING = "Judging is on Sunday, January 17, from 12:00 PM to 4:00 PM.";
+  const CRITERIA = "innovation, technical depth, impact and presentation";
+
+  it.each([
+    ["mentor", "Mentor Handbook", [MENTORING], [JUDGING, CRITERIA]],
+    ["judge", "Judge Handbook", [JUDGING, CRITERIA], [MENTORING]],
+    ["hybrid", "Mentor & Judge Handbook", [MENTORING, JUDGING, CRITERIA], []],
+  ])("%s: their own part, plus venue, ID, in person and contact", async (type, title, has, hasNot) => {
+    signedIn(type);
+    renderAt(`/portal/${type}/handbook`);
+    expect(await screen.findByRole("heading", { level: 1, name: title })).toBeInTheDocument();
+    for (const text of [...has, "Price Center West Ballroom", "in person only", "Bring a government-issued ID.", "info@ds3.club"]) await shows(text);
+    for (const text of hasNot) expect(main().textContent).not.toContain(text);
+    expect(main().textContent).not.toContain("student ID");
+  });
+
+  it("hackers bring both IDs", async () => {
+    signedIn("hacker");
+    renderAt("/portal/hacker/overview");
+    await shows("Bring a student ID and a government-issued ID. You need both to check in.");
+    await shows("18 or older");
+  });
+
+  // What the 2026 demo handbook had and 2027 doesn't: dates, venue, links, rules and contacts.
+  const LEFTOVERS = /2026|April|Rec Gym|Demo content|datahacks@ucsd\.edu|TWO tracks|own judges|dataset|menu|Devpost|Discord|Instagram/i;
+  const PAGES = [
+    ...HACKER_GUIDE_SLUGS.map(slug => ["hacker", slug]),
+    ["mentor", "handbook"], ["judge", "handbook"], ["hybrid", "handbook"],
+  ];
+
+  it.each(PAGES)("%s /%s: nothing left from 2026, and only portal and email links", async (type, page) => {
+    signedIn(type);
+    renderAt(`/portal/${type}/${page}`);
+    await waitFor(() => expect(main().querySelector("h1")).not.toBeNull());
+    expect(main().textContent).not.toMatch(LEFTOVERS);
+    for (const a of main().querySelectorAll("a[href]")) {
+      expect(a.getAttribute("href")).toMatch(new RegExp(`^(#|/portal/${type}/|mailto:info@ds3\\.club$)`));
+    }
   });
 });
 
@@ -240,7 +285,7 @@ describe("people who can't open a portal", () => {
     signedIn("hacker");
     renderAt("/portal");
     await waitFor(() => expect(at()).toBe("/portal/hacker"));
-    expect(await screen.findByRole("link", { name: /Resources/ })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /Overview/ })).toBeInTheDocument();
   });
 
   it("Supabase error", async () => {
