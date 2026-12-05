@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { formatPacificDate } from "./pacificTime";
-import { TIMELINE } from "@/staff-portal/config";
+import { RSVP_DEADLINE_DAY, TIMELINE } from "@/staff-portal/config";
 
 // Run as if the applicant is in India, far east of San Diego.
 const originalTz = process.env.TZ;
@@ -17,6 +17,12 @@ describe("dates applicants see are in Pacific time", () => {
 
   it("the regular deadline is December 21", () => {
     expect(formatPacificDate(TIMELINE.regularDeadline)).toBe("December 21, 2026");
+  });
+
+  it("the RSVP deadline is Sunday, January 3 (11:59 PM Pacific), not Monday", () => {
+    expect(new Date(TIMELINE.rsvpDeadline).toLocaleDateString("en-US", { weekday: "long" })).toBe("Monday");
+    expect(RSVP_DEADLINE_DAY).toBe("Sunday, January 3");
+    expect(TIMELINE.rsvpDeadline.toISOString()).toBe("2027-01-04T07:59:59.000Z");
   });
 
   it("takes ISO strings (a submitted_at)", () => {

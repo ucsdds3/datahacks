@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabaseClient";
 import { currentEventId } from "@/portal/event";
-import { GENERAL_CONTACT_EMAIL } from "./config";
+import { GENERAL_CONTACT_EMAIL, RSVP_DEADLINE_DAY } from "./config";
 
 /**
  * On an accepted hacker's dashboard: "Are you coming to DataHacks?", so
@@ -13,7 +13,8 @@ import { GENERAL_CONTACT_EMAIL } from "./config";
  * (applications.attendance, through set_attendance). After "I'll be there" they
  * can still say they can't make it; that's final here (it asks first), and
  * changing it back means emailing us. Nothing is emailed and nothing else
- * about their spot changes.
+ * about their spot changes. It asks for an answer by TIMELINE.rsvpDeadline, a
+ * soft deadline: answers are still taken after it.
  */
 
 export type Attendance = "confirmed" | "declined";
@@ -107,7 +108,7 @@ export default function AttendanceCard({ preview = false }: { preview?: boolean 
         </>
       ) : (
         <>
-          <p>Let us know so we can plan for you.</p>
+          <p>Please let us know by {RSVP_DEADLINE_DAY}.</p>
           <div className="sp-attendance-actions">
             <button type="button" className="sp-button primary" disabled={saving} onClick={() => mutation.mutate("confirmed")}>
               {saving ? "Saving…" : "I'll be there"}

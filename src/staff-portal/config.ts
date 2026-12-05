@@ -1,6 +1,8 @@
 // Portal content that isn't stored in Supabase (schedule, contacts, DocuSign setup).
 // Swap the values here; no component needs to change.
 
+import { formatPacificDate } from "@/lib/pacificTime";
+
 export type DocuSignConfig = {
   /**
    * "powerform": the waiver page links to a PowerForm on UC San Diego's DocuSign
@@ -214,7 +216,16 @@ export const TIMELINE = {
    * applied while organizers test the tab; re-enable it in StaffPortalLayout's navItems.
    */
   mentorsTabOpens: new Date("2027-01-16T08:00:00-08:00"),
+  /**
+   * Accepted hackers are asked to say whether they're coming by then (Mohak,
+   * 2026-12-04): the first Sunday of January, 11:59 PM Pacific. A soft
+   * deadline: the portal shows it, and answers are still taken after it.
+   */
+  rsvpDeadline: new Date("2027-01-03T23:59:59-08:00"),
 };
+
+/** "Sunday, January 3": the RSVP deadline as the portal and the console show it. */
+export const RSVP_DEADLINE_DAY = formatPacificDate(TIMELINE.rsvpDeadline, { weekday: "long", month: "long", day: "numeric" });
 
 /**
  * DataHacks 2027 applicant goal: submitted hacker applications (drafts don't

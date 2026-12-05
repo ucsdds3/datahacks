@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Check, Download, Search, Ticket } from "lucide-react";
-import { applicationBatch } from "@/staff-portal/config";
+import { RSVP_DEADLINE_DAY, applicationBatch } from "@/staff-portal/config";
 import ApplicationDetail from "./ApplicationDetail";
 import { csvFilename, downloadCsv } from "./csv";
 import { fetchMlhExport, stageDecision, stageProblems } from "./data";
@@ -275,7 +275,7 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
       {attendanceOn && tab === "accepted" && (
         <p className="og-hint og-attendance-counts">
           Coming? Of {coming.accepted} released as accepted: <strong>{coming.confirmed}</strong> confirmed,{" "}
-          <strong>{coming.declined}</strong> declined, <strong>{coming.none}</strong> no answer yet.
+          <strong>{coming.declined}</strong> declined, <strong>{coming.none}</strong> no answer yet. Deadline: {RSVP_DEADLINE_DAY}.
         </p>
       )}
       {tab === "draft" && visible.length > 0 && (

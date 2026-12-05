@@ -66,7 +66,7 @@ describe("the hackers table", () => {
     expect(screen.queryByRole("combobox", { name: "Coming?" })).toBeNull();
 
     accepted();
-    expect(screen.getByText(/released as accepted/).textContent).toBe("Coming? Of 4 released as accepted: 1 confirmed, 1 declined, 2 no answer yet.");
+    expect(screen.getByText(/released as accepted/).textContent).toBe("Coming? Of 4 released as accepted: 1 confirmed, 1 declined, 2 no answer yet. Deadline: Sunday, January 3.");
     const headers = screen.getAllByRole("columnheader").map(h => h.textContent);
     expect(headers.indexOf("Coming?")).toBe(headers.indexOf("Waiver") - 1);
     const coming = (name: string) => {
@@ -108,7 +108,7 @@ describe("the hackers table", () => {
     render(<ApplicationsTable kind="hacker" rows={rows} onChanged={() => {}} />);
     accepted();
     fireEvent.click(screen.getByRole("button", { name: "UCSD" }));
-    expect(screen.getByText(/released as accepted/).textContent).toBe("Coming? Of 3 released as accepted: 1 confirmed, 0 declined, 2 no answer yet.");
+    expect(screen.getByText(/released as accepted/).textContent).toBe("Coming? Of 3 released as accepted: 1 confirmed, 0 declined, 2 no answer yet. Deadline: Sunday, January 3.");
   });
 
   it("puts the answer and when it was given in the CSV", () => {
