@@ -16,7 +16,7 @@
 }
 
 /* Shared: a Silkscreen heading, as Figma's H2 (Silkscreen 20). */
-.sp-root.sp-nether :is(.sp-waitlist-optin h2, .sp-steps h2, .sp-done h2, .sp-coming-soon h2) {
+.sp-root.sp-nether :is(.sp-waitlist-optin h2, .sp-attendance h2, .sp-steps h2, .sp-done h2, .sp-coming-soon h2) {
   font: 400 20px/1.3 var(--nether-font-display);
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -27,7 +27,7 @@
   text-underline-offset: 3px;
 }
 .sp-root.sp-nether :is(.sp-steps, .sp-done, .sp-mock-actions) .sp-link-button:hover { color: var(--nether-text); }
-.sp-root.sp-nether :is(.sp-steps, .sp-waitlist-optin) .sp-error { font-weight: 700; }
+.sp-root.sp-nether :is(.sp-steps, .sp-waitlist-optin, .sp-attendance) .sp-error { font-weight: 700; }
 
 /* The status and waiver pages sit straight on the board, as in their frames; their panels go. */
 .sp-root.sp-nether .sp-card:is(.sp-status-card, .sp-waiver-card) {
@@ -205,6 +205,16 @@
   box-shadow: inset 0 2px #23877c;
 }
 .sp-root.sp-nether .sp-waitlist-toggle input:disabled { opacity: 0.6; cursor: progress; }
+
+/* ---------------------------------------------------------------------------
+   Are you coming? (accepted hackers): the same message card, with the two
+   answers as buttons. Its edge turns teal once they've said they're coming.
+   --------------------------------------------------------------------------- */
+.sp-root.sp-nether .sp-card.sp-attendance { padding: 26px 30px 28px; }
+.sp-root.sp-nether .sp-card.sp-attendance[data-attendance="confirmed"] { border-color: var(--nether-warped); }
+.sp-root.sp-nether .sp-attendance h2 { margin: 0; color: var(--nether-glowstone); font-size: 18px; }
+.sp-root.sp-nether .sp-attendance p { margin: 10px 0 0; color: var(--nether-text); font: 400 16px/1.55 var(--nether-font-body); }
+.sp-root.sp-nether .sp-attendance-actions { gap: 12px; margin-top: 18px; }
 
 /* ---------------------------------------------------------------------------
    Liability waiver: numbered steps on a rail, the DocuSign panel ("Docusign
@@ -544,9 +554,9 @@
   50% { box-shadow: inset 2px 0 #f9c46d, 0 0 18px rgb(242 134 47 / 0.85); }
 }
 @media (max-width: 520px) {
-  .sp-root.sp-nether .sp-card.sp-waitlist-optin { padding: 20px 18px 22px; }
-  .sp-root.sp-nether :is(.sp-waitlist-optin h2, .sp-steps h2, .sp-done h2, .sp-coming-soon h2) { font-size: 17px; letter-spacing: 0.06em; }
-  .sp-root.sp-nether .sp-waitlist-optin h2 { font-size: 16px; }
+  .sp-root.sp-nether .sp-card:is(.sp-waitlist-optin, .sp-attendance) { padding: 20px 18px 22px; }
+  .sp-root.sp-nether :is(.sp-waitlist-optin h2, .sp-attendance h2, .sp-steps h2, .sp-done h2, .sp-coming-soon h2) { font-size: 17px; letter-spacing: 0.06em; }
+  .sp-root.sp-nether :is(.sp-waitlist-optin, .sp-attendance) h2 { font-size: 16px; }
   .sp-root.sp-nether .sp-steps li { padding-left: 48px; }
   .sp-root.sp-nether ol.sp-steps > li::before { width: 32px; height: 32px; font-size: 15px; }
   .sp-root.sp-nether .sp-steps li:not(:last-child)::after { top: 34px; left: 15px; }

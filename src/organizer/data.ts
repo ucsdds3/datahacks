@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabaseClient";
 import { currentEventId } from "@/portal/event";
 import { errorText, functionErrorMessage } from "./errors";
-import { LIST_FIELDS, NO_REVIEW, type Application, type Decision, type ListApplication, type MlhConsent, type Review, type Row } from "./types";
+import { LIST_FIELDS, NO_REVIEW, type Application, type Attendance, type Decision, type ListApplication, type MlhConsent, type Review, type Row } from "./types";
 import { MLH_EXPORT_COLUMNS, type MlhExportApp } from "./mlhExport";
 import { STATS_FIELDS, type StatsRow } from "./stats";
 import {
@@ -110,6 +110,30 @@ async function fetchMlhConsent(eventId: string): Promise<Map<string, MlhConsent>
   }
 }
 
+type AttendanceRow = { id: string; attendance: string | null; attendance_at: string | null };
+
+/**
+ * Hackers' answers to "Are you coming to DataHacks?" (*_hacker_rsvp.sql), by
+ * application id; only people who answered. Null on a database from before
+ * the columns (or if the read fails): the console then shows no answers rather
+ * than "No answer" for everyone.
+ */
+async function fetchAttendance(eventId: string): Promise<Map<string, { answer: Attendance; at: string }> | null> {
+  try {
+    const rows = await fetchAllPages<AttendanceRow>((from, to) =>
+      supabase.from("applications").select("id, attendance, attendance_at")
+        .eq("event_id", eventId).eq("applicant_type", "hacker").not("attendance", "is", null)
+        .order("created_at", { ascending: true }).order("id", { ascending: true }).range(from, to) as unknown as Page<AttendanceRow>);
+    const answers = new Map<string, { answer: Attendance; at: string }>();
+    for (const r of rows) {
+      if ((r.attendance === "confirmed" || r.attendance === "declined") && r.attendance_at) answers.set(r.id, { answer: r.attendance, at: r.attendance_at });
+    }
+    return answers;
+  } catch {
+    return null;
+  }
+}
+
 /** What the MLH export needs for every hacker who agreed to share their data with MLH. */
 export async function fetchMlhExport(eventId: string): Promise<MlhExportApp[]> {
   if (isPreview()) return previewMlhExport();
@@ -136,7 +160,7 @@ const bySubmitted = (a: ListApplication, b: ListApplication) => {
  */
 export async function fetchApplicationRows(eventId: string): Promise<Row[]> {
   if (isPreview()) return previewRows();
-  const [apps, reviews, attendees, mlh] = await Promise.all([
+  const [apps, reviews, attendees, mlh, attendance] = await Promise.all([
     fetchAllPages<Omit<ListApplication, keyof Review>>((from, to) =>
       supabase.from("applications").select(LIST_COLUMNS).eq("event_id", eventId)
         .order("created_at", { ascending: true }).order("id", { ascending: true }).range(from, to) as unknown as Page<Omit<ListApplication, keyof Review>>),
@@ -147,6 +171,7 @@ export async function fetchApplicationRows(eventId: string): Promise<Row[]> {
       .catch(() => fetchRoster(eventId, false))
       .catch(() => [] as RosterEntry[]),
     fetchMlhConsent(eventId),
+    fetchAttendance(eventId),
   ]);
   const roster = new Map(attendees.filter(a => a.application_id).map(a => [a.application_id!, a]));
   return apps.map(app => ({ ...app, ...(reviews.get(app.id) ?? NO_REVIEW) }) as ListApplication).sort(bySubmitted).map(app => {
@@ -155,6 +180,7 @@ export async function fetchApplicationRows(eventId: string): Promise<Row[]> {
     return {
       ...app, code: entry?.code ?? null, checkedIn: !!entry?.checked_in_at, passSentAt: entry?.emailed_at ?? null, waiverSignedAt: entry?.waiver_signed_at ?? null,
       ...(consent ? { mlh: consent } : {}),
+      ...(attendance && app.applicant_type === "hacker" ? { attendance: attendance.get(app.id) ?? null } : {}),
     };
   });
 }

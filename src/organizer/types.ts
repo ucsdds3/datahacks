@@ -101,6 +101,12 @@ export type Row = ListApplication & {
   code: string | null; checkedIn: boolean; passSentAt: string | null; waiverSignedAt: string | null;
   /** Hackers' MLH agreements (docs/mlh.md). Missing when they couldn't be read (a database from before MLH). */
   mlh?: MlhConsent;
+  /**
+   * Hackers' answer to "Are you coming to DataHacks?" on the portal, and when
+   * they gave it (*_hacker_rsvp.sql); null if they haven't answered. Missing for
+   * mentors and judges, and when it couldn't be read (a database from before it).
+   */
+  attendance?: { answer: Attendance; at: string } | null;
 };
 
 /** A hacker's answers to MLH's checkboxes, with when each was given (null: not given). */
@@ -112,6 +118,38 @@ export type MlhConsent = {
 
 /** Agreed to both of MLH's required checkboxes. */
 export const mlhAgreed = (r: Pick<Row, "mlh">) => !!r.mlh?.codeOfConductAt && !!r.mlh?.dataSharingAt;
+
+/** What an accepted hacker told us on the portal: coming, or can't make it. */
+export type Attendance = "confirmed" | "declined";
+/** Their answer, or "none" for someone released as accepted who hasn't answered yet. */
+export type AttendanceState = Attendance | "none";
+
+export const ATTENDANCE_LABEL: Record<AttendanceState, string> = {
+  confirmed: "Confirmed",
+  declined: "Declined",
+  none: "No answer",
+};
+
+/**
+ * Where a hacker stands on coming. Null when there's nothing to say: not
+ * accepted (released) and no answer, or the answers couldn't be read. Only a
+ * released acceptance can be answered, so a staged one is null too.
+ */
+export function attendanceOf(r: Pick<Row, "status" | "attendance">): AttendanceState | null {
+  if (r.attendance === undefined) return null;
+  return r.attendance?.answer ?? (r.status === "accepted" ? "none" : null);
+}
+
+/** Of the hackers released as accepted: how many are coming, can't make it, or haven't answered. */
+export function attendanceTally(rows: readonly Pick<Row, "status" | "attendance">[]) {
+  const tally = { accepted: 0, confirmed: 0, declined: 0, none: 0 };
+  for (const r of rows) {
+    if (r.status !== "accepted") continue;
+    tally.accepted++;
+    tally[r.attendance?.answer ?? "none"]++;
+  }
+  return tally;
+}
 
 export const kindOf = (type: ApplicantType): Kind => (type === "hacker" ? "hacker" : "staff");
 
