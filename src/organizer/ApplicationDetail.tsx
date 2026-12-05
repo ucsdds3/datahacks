@@ -5,7 +5,7 @@ import { applicationBatch } from "@/staff-portal/config";
 import { OVERNIGHT_STAY, TEAM_MATCHING } from "@/staff-portal/formOptions";
 import { stageDecision, stageProblems, useApplication, useEventId } from "./data";
 import { errorText } from "./errors";
-import { DECISION_LABEL, TAB_LABEL, TYPE_LABEL, fullName, isDraft, isStaged, placeOf, tabOf, type Decision, type Row } from "./types";
+import { ATTENDANCE_LABEL, DECISION_LABEL, TAB_LABEL, TYPE_LABEL, attendanceOf, fullName, isDraft, isStaged, placeOf, tabOf, type Decision, type Row } from "./types";
 
 const formatDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "—");
 
@@ -64,6 +64,8 @@ export default function ApplicationDetail({ row, onClose, onChanged }: { row: Ro
     }
   };
   const draft = isDraft(row);
+  // "Are you coming?" from the portal, with when they answered.
+  const coming = attendanceOf(row);
 
   const hacker = row.applicant_type === "hacker";
   return (
@@ -104,6 +106,7 @@ export default function ApplicationDetail({ row, onClose, onChanged }: { row: Ro
         <Field label="Batch" value={draft ? "Draft" : applicationBatch(row.submitted_at) === "priority" ? "Priority" : "Regular"} />
         <Field label="Check-in code" value={row.code} />
         <Field label="Checked in" value={row.code ? (row.checkedIn ? "Yes" : "No") : null} />
+        <Field label="Coming?" value={coming && `${ATTENDANCE_LABEL[coming]}${row.attendance ? ` (${formatDate(row.attendance.at)})` : ""}`} />
         {app && (hacker ? (
           <>
             <Field label="School" value={app.school} />

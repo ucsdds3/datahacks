@@ -7,7 +7,10 @@ import { fetchMlhExport, stageDecision, stageProblems } from "./data";
 import { mlhExportRows } from "./mlhExport";
 import { isUcsd, type SchoolScope } from "./stats";
 import { errorText } from "./errors";
-import { DECISION_LABEL, TAB_LABEL, TYPE_LABEL, acceptedNotReleased, canGetPass, fullName, isDraft, isStaged, mlhAgreed, passOnHold, placeOf, tabOf, type Decision, type Kind, type Row, type Tab } from "./types";
+import {
+  ATTENDANCE_LABEL, DECISION_LABEL, TAB_LABEL, TYPE_LABEL, acceptedNotReleased, attendanceOf, attendanceTally, canGetPass, fullName, isDraft, isStaged,
+  mlhAgreed, passOnHold, placeOf, tabOf, type AttendanceState, type Decision, type Kind, type Row, type Tab,
+} from "./types";
 
 /** The table's tabs: the four decision tabs, plus drafts (started, never submitted) on their own. */
 type View = Tab | "draft";
@@ -76,6 +79,16 @@ const MLH_CSV: Column[] = [
 ];
 type MlhFilter = "all" | "agreed" | "not-yet";
 
+/**
+ * Hackers' answers to "Are you coming to DataHacks?" from the portal
+ * (AttendanceCard): a column, a filter and counts on the Accepted tab, and the
+ * answer with its time in the CSV. Only shown once the answers have loaded.
+ */
+const ATTENDANCE_COLUMN: Column = { header: "Coming?", value: r => { const a = attendanceOf(r); return a ? ATTENDANCE_LABEL[a] : ""; } };
+const ATTENDANCE_CSV: Column[] = [{ header: "Coming? (answered at)", value: r => r.attendance?.at ?? "" }];
+type AttendanceFilter = "all" | AttendanceState;
+const ATTENDANCE_FILTERS: AttendanceFilter[] = ["all", "confirmed", "declined", "none"];
+
 const TABLE_SLUG: Record<Kind, string> = { hacker: "hackers", staff: "mentors-judges" };
 
 export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses, mlhOn = false, eventId }: {
@@ -96,6 +109,10 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
   const [error, setError] = useState<string | null>(null);
   const mlh = mlhOn && kind === "hacker";
   const [mlhFilter, setMlhFilter] = useState<MlhFilter>("all");
+  const attendanceOn = kind === "hacker" && rows.some(r => r.attendance !== undefined);
+  const [attendanceFilter, setAttendanceFilter] = useState<AttendanceFilter>("all");
+  // The filter is on the Accepted tab only: nobody else can answer.
+  const attendanceFiltered = attendanceOn && tab === "accepted" && attendanceFilter !== "all";
   // Hackers only: show everyone, UCSD students, or students from other schools. The tab counts follow it.
   const schoolOn = kind === "hacker";
   const [school, setSchool] = useState<SchoolScope>("all");
@@ -105,11 +122,11 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
   );
 
   const columns = useMemo(() => {
-    if (!mlh) return COLUMNS[kind];
     const cols = [...COLUMNS[kind]];
-    cols.splice(cols.findIndex(c => c.header === "Batch"), 0, MLH_COLUMN);
+    if (attendanceOn) cols.splice(cols.findIndex(c => c.header === "Waiver"), 0, ATTENDANCE_COLUMN);
+    if (mlh) cols.splice(cols.findIndex(c => c.header === "Batch"), 0, MLH_COLUMN);
     return cols;
-  }, [kind, mlh]);
+  }, [kind, mlh, attendanceOn]);
   const [counts, unreleased] = useMemo(() => {
     const c: Record<View, number> = { applied: 0, accepted: 0, waitlisted: 0, rejected: 0, draft: 0 };
     const u: Record<View, number> = { applied: 0, accepted: 0, waitlisted: 0, rejected: 0, draft: 0 };
@@ -120,13 +137,16 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
     return [c, u];
   }, [scoped]);
   const views: View[] = counts.draft > 0 || tab === "draft" ? [...TABS, "draft"] : TABS;
+  // Follows the school toggle, like the tab counts.
+  const coming = useMemo(() => attendanceTally(scoped), [scoped]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return scoped.filter(r => viewOf(r) === tab
       && (!mlh || mlhFilter === "all" || (mlhFilter === "agreed") === mlhAgreed(r))
+      && (!attendanceFiltered || attendanceOf(r) === attendanceFilter)
       && (!q || [fullName(r), r.email, r.phone, r.school, r.organization].some(v => v?.toLowerCase().includes(q))));
-  }, [scoped, tab, query, mlh, mlhFilter]);
+  }, [scoped, tab, query, mlh, mlhFilter, attendanceFiltered, attendanceFilter]);
   // Drafts can't be decided, so they're never selectable (select all included).
   const selectable = useMemo(() => visible.filter(r => !isDraft(r)), [visible]);
 
@@ -156,7 +176,7 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
   };
 
   const exportCsv = () => {
-    const cols = [...columns, ...CSV_EXTRA, ...CSV_KIND[kind], ...(mlh ? MLH_CSV : [])];
+    const cols = [...columns, ...CSV_EXTRA, ...CSV_KIND[kind], ...(mlh ? MLH_CSV : []), ...(attendanceOn ? ATTENDANCE_CSV : [])];
     downloadCsv(csvFilename(TABLE_SLUG[kind], tab), [cols.map(c => c.header), ...visible.map(r => cols.map(c => c.value(r)))]);
   };
 
@@ -208,6 +228,14 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
               ))}
             </div>
           )}
+          {attendanceOn && tab === "accepted" && (
+            <label className="og-attendance-filter">
+              <span>Coming?</span>
+              <select value={attendanceFilter} onChange={e => setAttendanceFilter(e.target.value as AttendanceFilter)}>
+                {ATTENDANCE_FILTERS.map(f => <option key={f} value={f}>{f === "all" ? "All" : ATTENDANCE_LABEL[f]}</option>)}
+              </select>
+            </label>
+          )}
           {mlh && (
             <label className="og-mlh-filter">
               <span>MLH consent</span>
@@ -244,12 +272,18 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
         </div>
       )}
       {error && <p className="sp-error" role="alert">{error}</p>}
+      {attendanceOn && tab === "accepted" && (
+        <p className="og-hint og-attendance-counts">
+          Coming? Of {coming.accepted} released as accepted: <strong>{coming.confirmed}</strong> confirmed,{" "}
+          <strong>{coming.declined}</strong> declined, <strong>{coming.none}</strong> no answer yet.
+        </p>
+      )}
       {tab === "draft" && visible.length > 0 && (
         <p className="og-hint">Started but never submitted. Drafts can't be decided, released or emailed; they move to Applied once submitted.</p>
       )}
 
       {visible.length === 0 ? (
-        <p className="og-empty">{query || (mlh && mlhFilter !== "all") || school !== "all" ? "Nobody matches that search." : tab === "draft" ? "No drafts." : `No ${TAB_LABEL[tab].toLowerCase()} applications yet.`}</p>
+        <p className="og-empty">{query || (mlh && mlhFilter !== "all") || attendanceFiltered || school !== "all" ? "Nobody matches that search." : tab === "draft" ? "No drafts." : `No ${TAB_LABEL[tab].toLowerCase()} applications yet.`}</p>
       ) : (
         <div className="sp-table-wrap">
           <table className="sp-table og-table">

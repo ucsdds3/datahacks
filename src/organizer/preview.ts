@@ -39,7 +39,7 @@ const base: Omit<Application, "id" | "applicant_type" | "status" | "first_name" 
 };
 
 /** A whole sample application plus its roster fields; the tables only get the list columns of it. */
-type Sample = Application & Pick<Row, "code" | "checkedIn" | "passSentAt" | "waiverSignedAt" | "mlh">;
+type Sample = Application & Pick<Row, "code" | "checkedIn" | "passSentAt" | "waiverSignedAt" | "mlh" | "attendance">;
 
 const hacker = (id: number, first: string, last: string, school: string, extra: Partial<Sample> = {}): Sample => ({
   ...base, id: `h${id}`, applicant_type: "hacker", status: "submitted", first_name: first, last_name: last,
@@ -51,6 +51,7 @@ const hacker = (id: number, first: string, last: string, school: string, extra: 
   mlh: id % 2 === 0
     ? { codeOfConductAt: "2026-11-12T10:00:00-08:00", dataSharingAt: "2026-11-12T10:00:00-08:00", emailsOptIn: id % 4 === 0 }
     : { codeOfConductAt: null, dataSharingAt: null, emailsOptIn: false },
+  attendance: null,
   ...extra,
 });
 
@@ -66,11 +67,12 @@ let rows: Sample[] = [
   hacker(1, "Ava", "Chen", "UC San Diego", { submitted_at: "2026-11-02T10:00:00-08:00" }),
   hacker(2, "Ben", "Ortiz", "UC Irvine", { decision: "accepted", decided_by: "tijil@ds3.club", decided_at: "2026-12-04T15:04:00-08:00", decision_version: 1 }),
   hacker(3, "Chloe", "Nguyen", "UC San Diego", { submitted_at: "2026-12-05T09:00:00-08:00", decision: "waitlisted" }),
-  hacker(4, "Dev", "Patel", "SDSU", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z", code: "DH27-H001", checkedIn: true, passSentAt: "2026-12-01T00:05:00Z", waiverSignedAt: "2026-12-02T18:00:00Z" }),
+  hacker(4, "Dev", "Patel", "SDSU", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z", code: "DH27-H001", checkedIn: true, passSentAt: "2026-12-01T00:05:00Z", waiverSignedAt: "2026-12-02T18:00:00Z", attendance: { answer: "confirmed", at: "2026-12-01T09:00:00Z" } }),
   hacker(5, "Ema", "Rossi", "UCLA", { status: "rejected", decision: "rejected", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z" }),
   hacker(6, "Farah", "Haddad", "UC San Diego", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z", code: "DH27-H002" }),
   hacker(7, "Gus", "Kim", "UC Davis", { status: "draft", submitted_at: null }),
   hacker(8, "Hana", "Sato", "UC San Diego", { decision: "rejected", decision_version: 1 }),
+  hacker(9, "Ivan", "Reyes", "UC Riverside", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z", code: "DH27-H003", attendance: { answer: "declined", at: "2026-12-03T17:30:00Z" } }),
   staff(1, "Jane", "Doe", "mentor", "Qualcomm", { heard_about: ["Word of Mouth"] }),
   staff(2, "Raj", "Iyer", "hybrid", "Intuit", { decision: "accepted", heard_about: ["DataHacks Industry Sponsor", "MLH email"] }),
   staff(3, "Mia", "Lopez", "judge", "UC San Diego", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", code: "DH27-J001" }),
@@ -80,6 +82,7 @@ export const previewRows = (): Row[] => rows.map(r => ({
   ...(Object.fromEntries([...LIST_FIELDS, ...REVIEW_FIELDS].map(f => [f, r[f]])) as ListApplication),
   code: r.code, checkedIn: r.checkedIn, passSentAt: r.passSentAt, waiverSignedAt: r.waiverSignedAt,
   ...(r.mlh ? { mlh: r.mlh } : {}),
+  ...(r.applicant_type === "hacker" ? { attendance: r.attendance ?? null } : {}),
 }));
 
 /** The MLH export's columns for the sample hackers who agreed to share their data. */
@@ -95,7 +98,7 @@ export const previewMlhExport = (): MlhExportApp[] =>
 export function previewApplication(id: string): Application | null {
   const found = rows.find(r => r.id === id);
   if (!found) return null;
-  const { code, checkedIn, passSentAt, waiverSignedAt, mlh, ...app } = found;
+  const { code, checkedIn, passSentAt, waiverSignedAt, mlh, attendance, ...app } = found;
   return app;
 }
 

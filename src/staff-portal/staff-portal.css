@@ -700,6 +700,12 @@
 .sp-waitlist-toggle input { width: 20px; height: 20px; margin: 0; accent-color: #59744b; cursor: pointer; }
 .sp-waitlist-note { color: var(--sp-muted); font-size: 14px; }
 
+/* Accepted hackers: are you coming? (AttendanceCard.tsx) */
+
+.sp-attendance p { margin: 8px 0 0; }
+.sp-attendance p:focus { outline: none; }
+.sp-attendance-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+
 /* ---------------------------------------------------------------------------
    Application forms: character counts, a problem under its field, the draft
    note and the signed-out notice. Colours come from each theme's variables. */
