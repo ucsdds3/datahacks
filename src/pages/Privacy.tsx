@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { DATA_RETENTION, GENERAL_CONTACT_EMAIL } from "@/staff-portal/config";
 import "./privacy.css";
 
-const UPDATED = "November 9, 2026";
+const UPDATED = "December 4, 2026";
 const mail = <a href={`mailto:${GENERAL_CONTACT_EMAIL}`}>{GENERAL_CONTACT_EMAIL}</a>;
 
 /**
@@ -97,7 +97,7 @@ export default function Privacy() {
       </p>
 
       <h2>Age</h2>
-      <p>DataHacks is for people 18 and over. We don't knowingly collect information from anyone younger.</p>
+      <p>DataHacks is for people who are 18 or older by the event. We don't knowingly collect information from anyone younger.</p>
 
       <h2>Changes</h2>
       <p>If this policy changes, we'll update this page and the date at the top.</p>

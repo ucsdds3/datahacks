@@ -24,7 +24,7 @@ bring their own, e.g. `20261110090000_suggested_food_activity.sql`):
 | status | draft, submitted, accepted, waitlisted, rejected |
 | gender, level_of_study, hackathon_experience, travel_method, travel_distance, race_ethnicity (each `; ` piece), heard_about (each element) | one of the options in `src/staff-portal/formOptions.ts` (heard_about: `HEARD_ABOUT` from hackers, `STAFF_HEARD_ABOUT` from mentors and judges) |
 | graduation_year | a year 1900–2099, "Already graduated" or "Not applicable" |
-| birthdate | 1900-01-01 to 18 years before today |
+| birthdate | 1900-01-01 or later; 18 by the first day of its event, Pacific time (trigger `applications_require_18_by_event`, `20261205040000_age_by_event_date.sql`) |
 
 The forms stop earlier (`MAX_LENGTH` in `src/lib/applicantInput.ts`), so a
 person sees the limit before the database rejects anything. **Changing an

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  applicationErrorMessage, birthdateBounds, cleanLine, cleanText, isHttpsLink, isValidEmail, safeHref, safeMailto,
+  UNDER_18_MESSAGE, applicationErrorMessage, birthdateBounds, cleanLine, cleanText, isHttpsLink, isValidEmail, safeHref, safeMailto,
 } from "./applicantInput";
 
 describe("isHttpsLink (mirrors the database's link rule)", () => {
@@ -97,18 +97,44 @@ describe("cleanLine and cleanText", () => {
 });
 
 describe("birthdateBounds", () => {
-  it("is 1900-01-01 to 18 years before today", () => {
-    expect(birthdateBounds(new Date(2026, 9, 23))).toEqual({ min: "1900-01-01", max: "2008-10-23" });
+  it("is 1900-01-01 to 18 years before the event's first day (January 16, 2027)", () => {
+    expect(birthdateBounds()).toEqual({ min: "1900-01-01", max: "2009-01-16" });
   });
 
-  it("counts Feb 29 back to Feb 28, as Postgres does", () => {
-    expect(birthdateBounds(new Date(2028, 1, 29)).max).toBe("2010-02-28");
+  it("takes someone who turns 18 on January 16, 2027, not January 17", () => {
+    const { min, max } = birthdateBounds();
+    const allowed = (birthdate: string) => birthdate >= min && birthdate <= max;
+    expect(allowed("2009-01-16")).toBe(true);
+    expect(allowed("2009-01-17")).toBe(false);
+  });
+
+  it("uses the first day in Pacific time, not UTC's or the device's", () => {
+    // 5:00 PM Pacific on January 15 is already January 16 in UTC.
+    expect(birthdateBounds(new Date("2027-01-16T01:00:00Z")).max).toBe("2009-01-15");
+    expect(birthdateBounds(new Date("2027-01-16T23:30:00-08:00")).max).toBe("2009-01-16");
+  });
+
+  it("counts a Feb 29 birthday as Postgres and the check-in desk do: 18 on Feb 28", () => {
+    expect(birthdateBounds(new Date("2026-02-28T09:00:00-08:00")).max).toBe("2008-02-29");
+    expect(birthdateBounds(new Date("2026-02-27T09:00:00-08:00")).max).toBe("2008-02-27");
+    expect(birthdateBounds(new Date("2026-03-01T09:00:00-08:00")).max).toBe("2008-03-01");
+    expect(birthdateBounds(new Date("2028-02-29T09:00:00-08:00")).max).toBe("2010-02-28");
+    expect("2008-02-29" <= birthdateBounds().max).toBe(true);
+  });
+
+  it("says why with the event's date", () => {
+    expect(UNDER_18_MESSAGE).toBe("You need to be 18 or older by January 16, 2027.");
   });
 });
 
 describe("applicationErrorMessage", () => {
   it("explains a duplicate application", () => {
     expect(applicationErrorMessage({ code: "23505", message: "duplicate key" })).toMatch(/already applied/);
+  });
+
+  it("passes the age trigger's words through", () => {
+    expect(applicationErrorMessage({ code: "23514", message: "You need to be 18 or older by January 16, 2027." }))
+      .toBe("You need to be 18 or older by January 16, 2027.");
   });
 
   it("names the field a database check rejected", () => {

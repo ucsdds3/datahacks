@@ -30,9 +30,9 @@ import { pipeline } from "npm:@supabase/middleware@1.0.0";
 import { withOAuthProtectedResource, withSupabase } from "npm:@supabase/server@1.9.1";
 import { z } from "npm:zod@4.6.6";
 import {
-  EVENT_CODE, GENDERS, HACKATHON_EXPERIENCE, HEARD_ABOUT, JUDGING_TRACKS, LEVELS_OF_STUDY, MAX_LENGTH,
+  EVENT_CODE, EVENT_DAY, GENDERS, HACKATHON_EXPERIENCE, HEARD_ABOUT, JUDGING_TRACKS, LEVELS_OF_STUDY, MAX_LENGTH,
   MLH_ENABLED, MLH_LINKS, MLH_TEXT, OVERNIGHT_STAY, RACES, SHIRT_SIZES, STAFF_HEARD_ABOUT, STAFF_TYPES, TEAM_MATCHING, TRAVEL_DISTANCES, TRAVEL_METHODS, UCSD_AFFILIATIONS, checkHacker, checkStaff, cleanLine,
-  closedMessage, databaseErrorMessage, graduationYears, insertErrorMessage, isValidEmail, matchOption, saveApplication, type Checked,
+  birthdateBounds, closedMessage, databaseErrorMessage, graduationYears, insertErrorMessage, isValidEmail, matchOption, saveApplication, type Checked,
   type HackerAnswers,
 } from "./application.ts";
 import type { Database } from "./database.types.ts";
@@ -214,7 +214,7 @@ Deno.serve(
                 phone: z.string().describe("10-digit US/Canadian phone number, or + and the country code for a number abroad (e.g. +44 20 7946 0958)"),
                 gender: enumOf(GENDERS),
                 race_ethnicity: z.array(enumOf(RACES)).min(1).describe("Pick all that apply"),
-                birthdate: z.string().describe("YYYY-MM-DD. DataHacks is for people 18 and over"),
+                birthdate: z.string().describe(`YYYY-MM-DD. They need to be 18 or older by ${EVENT_DAY}: born on or before ${birthdateBounds().max}`),
                 country_of_residence: z.string().describe("Country they live in, by its common English name as the form lists it, e.g. United States, United Kingdom, South Korea"),
                 city_of_residence: z.string().describe(`At most ${MAX_LENGTH.short} characters`),
                 level_of_study: enumOf(LEVELS_OF_STUDY),

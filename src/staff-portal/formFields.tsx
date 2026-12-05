@@ -152,16 +152,20 @@ export function LimitedTextarea({ value, onChange, maxLength, ...props }: {
  * today's date in grey in an empty one, which reads as already filled in; while
  * it's empty and not focused, its text is hidden behind a "MM/DD/YYYY" hint
  * (styled in end-theme.css). The input itself is untouched: same picker, same
- * value ("YYYY-MM-DD"), same validation.
+ * value ("YYYY-MM-DD"), same validation. `tooLate`: what that validation says
+ * about a date after `max`, instead of the browser's "must be ... or earlier".
  */
-export function DateInput({ value, onChange, min, max, required = true, id, ...aria }: {
-  value: string; onChange: (value: string) => void; min?: string; max?: string; required?: boolean; id?: string;
+export function DateInput({ value, onChange, min, max, required = true, tooLate, id, ...aria }: {
+  value: string; onChange: (value: string) => void; min?: string; max?: string; required?: boolean; tooLate?: string; id?: string;
 } & AriaProps) {
   // A half-typed date ("11/dd/yyyy") has no value yet but shouldn't be hidden behind the hint.
   const [partial, setPartial] = useState(false);
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => { ref.current?.setCustomValidity(tooLate && max && value > max ? tooLate : ""); }, [value, max, tooLate]);
   return (
     <span className="sp-date" data-empty={value || partial ? undefined : ""}>
       <input
+        ref={ref}
         id={id}
         type="date"
         required={required}

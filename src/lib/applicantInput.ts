@@ -3,8 +3,9 @@
 // for anyone who skips the website; these keep a person from hitting them.
 // See docs/untrusted-input.md.
 
-import { GENERAL_CONTACT_EMAIL } from "@/staff-portal/config";
+import { GENERAL_CONTACT_EMAIL, TIMELINE } from "@/staff-portal/config";
 import { friendlyError } from "./friendlyError";
+import { EVENT_TIME_ZONE, formatPacificDate } from "./pacificTime";
 
 /**
  * Longest answer each kind of field accepts in the forms. Each is below the
@@ -62,17 +63,27 @@ export const safeMailto = (email: string | null | undefined) =>
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
+/** Days in a month (1-12) of a year. */
+const daysIn = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+
 /**
- * The birthdate input's range: 1900-01-01 to 18 years before today (DataHacks is 18+), which the
- * database checks too. Feb 29 counts back to Feb 28, as Postgres does.
+ * The birthdate input's range: 1900-01-01 to 18 years before the event's first day in Pacific
+ * time (hackers must be 18 by then, as the check-in desk checks), which the database checks too
+ * (applications_require_18_by_event). Someone born Feb 29 turns 18 on Feb 28, as Postgres counts.
  */
-export function birthdateBounds(today = new Date()) {
-  const year = today.getFullYear() - 18;
-  const month = today.getMonth();
-  const lastDay = new Date(year, month + 1, 0).getDate();
-  const day = Math.min(today.getDate(), lastDay);
-  return { min: "1900-01-01", max: `${year}-${pad(month + 1)}-${pad(day)}` };
+export function birthdateBounds(eventStart = TIMELINE.eventStart) {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: EVENT_TIME_ZONE, year: "numeric", month: "numeric", day: "numeric" })
+    .formatToParts(eventStart);
+  const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find(p => p.type === type)?.value);
+  const [year, month, day] = [part("year"), part("month"), part("day")];
+  // On the last day of a month, everyone born by that month's last day 18 years earlier is 18
+  // (an event on Feb 28, 2026 takes Feb 29, 2008; one on Feb 29, 2028 takes Feb 28, 2010).
+  const maxDay = day === daysIn(year, month) ? daysIn(year - 18, month) : day;
+  return { min: "1900-01-01", max: `${year - 18}-${pad(month)}-${pad(maxDay)}` };
 }
+
+/** What the form says about a later birthdate; the database says the same. */
+export const UNDER_18_MESSAGE = `You need to be 18 or older by ${formatPacificDate(TIMELINE.eventStart)}.`;
 
 const FIELD_LABEL: Record<string, string> = {
   first_name: "first name", last_name: "last name", email: "email", phone: "phone number",
@@ -98,11 +109,15 @@ const FIELD_LABEL: Record<string, string> = {
 export const isApplicationsClosedError = (error: { code?: string; message: string }) =>
   error.code === "23514" && error.message.startsWith("Applications for ");
 
+/** So does the age trigger (applications_require_18_by_event): "You need to be 18 or older by January 16, 2027." */
+const isUnder18Error = (error: { code?: string; message: string }) =>
+  error.code === "23514" && error.message.startsWith("You need to be 18 or older by ");
+
 /** What to tell an applicant when saving their application fails. */
 export function applicationErrorMessage(error: { code?: string; message: string }): string {
   // 23505 = unique violation: one application per account per event
   if (error.code === "23505") return "You've already applied. Your status is on the portal's Status page.";
-  if (isApplicationsClosedError(error)) return error.message;
+  if (isApplicationsClosedError(error) || isUnder18Error(error)) return error.message;
   // 23503 = foreign key violation: applications.user_id needs the account's profiles row.
   // The form makes it just before saving (portal/profile.ts), so this means that failed
   // too; submitting again tries both again.
