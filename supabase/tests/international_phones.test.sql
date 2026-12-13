@@ -25,13 +25,13 @@ insert into public.events (id, name, code, applications_open) values (:'ev', 'Ph
 insert into auth.users (id, email, email_confirmed_at) values (:hk, 'hk@example.com', now());
 insert into public.profiles (id, email) select id, email from auth.users;
 insert into public.applications (user_id, event_id, applicant_type, status, first_name)
-  values (:hk, :'ev', 'hacker', 'submitted', 'Efe');
+  values (:hk, :'ev', 'hacker', 'submitted', 'Ada');
 
 select pg_temp.expect('a US number fits', pg_temp.set_phone('(858) 534-2230'), 'ok');
-select pg_temp.expect('a Turkish number fits', pg_temp.set_phone('+905071013640'), 'ok');
+select pg_temp.expect('a UK mobile fits', pg_temp.set_phone('+447700900123'), 'ok');
 select pg_temp.expect('a UK number fits', pg_temp.set_phone('+442079460958'), 'ok');
 select pg_temp.expect('no phone is fine', pg_temp.set_phone(null), 'ok');
-select pg_temp.expect('spaces are refused (store + and the digits)', pg_temp.set_phone('+90 507 101 36 40'), '23514: %application_phone_check%');
+select pg_temp.expect('spaces are refused (store + and the digits)', pg_temp.set_phone('+44 7700 900123'), '23514: %application_phone_check%');
 select pg_temp.expect('dashes are refused (store the portal format)', pg_temp.set_phone('858-534-2230'), '23514: %application_phone_check%');
 select pg_temp.expect('too few digits are refused', pg_temp.set_phone('+12345'), '23514: %application_phone_check%');
 select pg_temp.expect('more than 15 digits are refused', pg_temp.set_phone('+1234567890123456'), '23514: %application_phone_check%');

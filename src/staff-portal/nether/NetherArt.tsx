@@ -46,6 +46,7 @@ const STATUS_ART: Record<ApplicationStatus, NetherArtName> = {
   waitlisted: "strider",
   accepted: "chest",
   rejected: "ghast",
+  withdrawn: "dyno",
 };
 
 /** The status page's art for where the application stands. */

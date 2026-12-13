@@ -93,6 +93,7 @@
 .sp-status.pending .sp-dot { background: var(--sp-blue); box-shadow: 0 0 0 3px rgb(47 111 237 / 0.18); }
 .sp-status.accepted .sp-dot { background: var(--sp-green); box-shadow: 0 0 0 3px rgb(31 157 85 / 0.18); }
 .sp-status.rejected .sp-dot { background: var(--sp-red); box-shadow: 0 0 0 3px rgb(217 63 63 / 0.18); }
+.sp-status.withdrawn .sp-dot { background: var(--sp-muted); box-shadow: 0 0 0 3px rgb(120 120 120 / 0.18); }
 
 .sp-waiver-line { margin: 12px 0 0; color: var(--sp-muted); font-size: 14px; }
 .sp-complete { color: var(--sp-green); font-weight: 600; }
@@ -525,6 +526,7 @@
 .sp-status.accepted .sp-dot { background: #5aa83a; }
 .sp-status.waitlisted .sp-dot { background: #d98a2b; }
 .sp-status.rejected .sp-dot { background: #c8503f; }
+.sp-status.withdrawn .sp-dot { background: #8a8f93; }
 
 /* Buttons: bevelled game-menu blocks */
 .sp-root .sp-button {

@@ -1,6 +1,7 @@
 import type { Quota, ReleasedRow, SendResult, StageOutcome, WalletPassResult } from "./data";
-import { LIST_FIELDS, REVIEW_FIELDS, type Application, type Decision, type ListApplication, type Row } from "./types";
+import { LIST_FIELDS, REVIEW_FIELDS, type Application, type Decision, type ListApplication, type Row, type Status } from "./types";
 import type { MlhExportApp } from "./mlhExport";
+import type { Logistics } from "./logistics";
 
 /**
  * `npm run dev` with `?preview`: the console runs on sample applicants held in
@@ -27,7 +28,8 @@ const base: Omit<Application, "id" | "applicant_type" | "status" | "first_name" 
   user_id: null, event_id: PREVIEW_EVENT_ID, submitted_at: "2026-11-10T12:00:00-08:00", phone: "(858) 555-0100",
   school: null, level_of_study: null, major: null, minor: null, graduation_year: null, organization: null, role_title: null,
   resume_url: null, linkedin_url: "https://www.linkedin.com/in/example", devpost_url: null,
-  judging_track: null, bio: null, essay_proudest_project: null, essay_unique_thing: null, essay_goal: null,
+  judging_track: null, bio: null, ucsd_affiliation: null, essay_proudest_project: null, essay_unique_thing: null, essay_goal: null,
+  funniest_joke: null, lifetime_goal: null, birthdate: null, attended_before: null,
   suggested_food: null, suggested_activity: null, heard_about: null,
   emergency_contact_name: null, emergency_contact_phone: null, emergency_contact_relation: null, dietary_restrictions: null,
   shirt_size: null, overnight_stay: null, team_matching: null, logistics_source: null,
@@ -46,7 +48,12 @@ const hacker = (id: number, first: string, last: string, school: string, extra: 
   email: `${first.toLowerCase()}@example.edu`, school, level_of_study: "Undergraduate", major: "Data Science",
   graduation_year: "2028", essay_proudest_project: "A model that predicts campus shuttle delays from GPS pings.",
   essay_unique_thing: "I've run three workshops on data visualization.", essay_goal: "Ship something end to end in a weekend.",
+  funniest_joke: id % 2 === 0 ? "I told a joke about a regression model. It didn't fit." : null,
+  lifetime_goal: id % 3 === 0 ? "Teach a stats class someday." : null, birthdate: "2005-06-15", attended_before: id % 2 === 0,
   suggested_food: "Boba", suggested_activity: "Smash tournament", heard_about: ["Tabling on campus"], code: null, checkedIn: false, passSentAt: null, waiverSignedAt: null,
+  emergency_contact_name: "Alex Example", emergency_contact_phone: "(858) 555-0110", emergency_contact_relation: "Parent",
+  dietary_restrictions: id % 3 === 0 ? "Vegetarian" : null, shirt_size: ["S", "M", "L", "XL"][id % 4],
+  overnight_stay: ["yes", "no", "maybe"][id % 3], team_matching: ["looking_for_team", "team_needs_members", "have_full_team"][id % 3], logistics_source: "applicant",
   // Every other sample hacker has agreed to MLH's checkboxes (shown with ?preview&mlh).
   mlh: id % 2 === 0
     ? { codeOfConductAt: "2026-11-12T10:00:00-08:00", dataSharingAt: "2026-11-12T10:00:00-08:00", emailsOptIn: id % 4 === 0 }
@@ -57,7 +64,7 @@ const hacker = (id: number, first: string, last: string, school: string, extra: 
 
 const staff = (id: number, first: string, last: string, type: Application["applicant_type"], org: string, extra: Partial<Sample> = {}): Sample => ({
   ...base, id: `s${id}`, applicant_type: type, status: "submitted", first_name: first, last_name: last,
-  email: `${first.toLowerCase()}@example.com`, organization: org, role_title: "Engineer",
+  email: `${first.toLowerCase()}@example.com`, organization: org, role_title: "Engineer", ucsd_affiliation: "alumni",
   resume_url: "https://drive.google.com/file/d/example/view",
   bio: type === "judge" ? null : "I build data pipelines and love helping teams get unstuck on modelling questions.",
   judging_track: type === "mentor" ? null : "biotech_life_sciences", code: null, checkedIn: false, passSentAt: null, waiverSignedAt: null, ...extra,
@@ -72,7 +79,19 @@ let rows: Sample[] = [
   hacker(6, "Farah", "Haddad", "UC San Diego", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z", code: "DH27-H002" }),
   hacker(7, "Gus", "Kim", "UC Davis", { status: "draft", submitted_at: null }),
   hacker(8, "Hana", "Sato", "UC San Diego", { decision: "rejected", decision_version: 1 }),
-  hacker(9, "Ivan", "Reyes", "UC Riverside", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z", code: "DH27-H003", attendance: { answer: "declined", at: "2026-12-03T17:30:00Z" } }),
+  hacker(11, "Ivan", "Reyes", "UC Riverside", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z", code: "DH27-H003", attendance: { answer: "declined", at: "2026-12-03T17:30:00Z" } }),
+  hacker(9, "Wren", "Example", "UC San Diego", { status: "withdrawn", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z" }),
+  // More to review, with answers as long as real ones, so the drawer can be gone through like a real batch.
+  ...([["Ivy", "Park", "UC San Diego"], ["Jon", "Reyes", "UC Berkeley"], ["Kai", "Mori", "UC San Diego"], ["Lena", "Okafor", "Cal Poly SLO"], ["Milo", "Singh", "UC San Diego"], ["Noor", "Aziz", "UC Riverside"]] as const)
+    .map(([first, last, school], i) => hacker(20 + i, first, last, school, {
+      submitted_at: `2026-11-${10 + i}T14:00:00-08:00`, major: ["Data Science", "Cognitive Science", "Math-CS", "Statistics", "Bioinformatics", "Economics"][i],
+      minor: i % 2 ? "Design" : null, graduation_year: String(2027 + (i % 3)), hackathon_experience: ["None", "1-2", "3-5", "6+"][i % 4],
+      resume_url: "https://drive.google.com/file/d/example/view", devpost_url: i % 2 ? "https://devpost.com/example" : null,
+      wants_travel_stipend: i % 3 === 1, travel_region: i % 3 === 1 ? "Northern California" : null, travel_method: i % 3 === 1 ? "Flight" : null,
+      essay_proudest_project: "Last spring I built a dashboard for a campus food pantry that tracks what comes in and what runs out. I scraped two years of their paper sign-in sheets into a spreadsheet, cleaned it, and fit a simple seasonal model so volunteers know what to ask donors for each week.\n\nThe model was the easy part. The hard part was getting volunteers to trust it, so I added a page that shows last week's guess next to what actually happened. They still use it.",
+      essay_unique_thing: "I've spent three years tutoring intro statistics, so I'm good at explaining a result to someone who doesn't want to hear about p-values. On a team I'm usually the one who writes the README and gives the demo.",
+      essay_goal: "I want to finish something with strangers. Most of my projects are solo or with friends, and I'd like to learn how other people split up work when there are only 24 hours.",
+    })),
   staff(1, "Jane", "Doe", "mentor", "Qualcomm", { heard_about: ["Word of Mouth"] }),
   staff(2, "Raj", "Iyer", "hybrid", "Intuit", { decision: "accepted", heard_about: ["DataHacks Industry Sponsor", "MLH email"] }),
   staff(3, "Mia", "Lopez", "judge", "UC San Diego", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", code: "DH27-J001" }),
@@ -105,10 +124,11 @@ export function previewApplication(id: string): Application | null {
 let conflictShown = false;
 
 export function previewStage(items: { id: string; decision_version?: number }[], decision: Decision | null): StageOutcome {
-  const outcome: StageOutcome = { updated: [], conflicts: [], drafts: [], missing: [] };
+  const outcome: StageOutcome = { updated: [], conflicts: [], drafts: [], withdrawn: [], missing: [] };
   for (const item of items) {
     const r = rows.find(x => x.id === item.id);
     if (!r) { outcome.missing.push(item.id); continue; }
+    if (r.status === "withdrawn") { outcome.withdrawn!.push(item.id); continue; }
     if (r.status === "draft" && decision) { outcome.drafts.push(item.id); continue; }
     if (hasMode("conflict") && !conflictShown) {
       // Someone else accepted this one a minute ago.
@@ -128,14 +148,14 @@ export function previewStage(items: { id: string; decision_version?: number }[],
 
 let nextCode = 10;
 
-/** Releases the sample rows shown (like the database: only unchanged versions, never drafts). */
+/** Releases the sample rows shown (like the database: only unchanged versions, never drafts or withdrawn ones). */
 export async function previewRelease(targets: { id: string; decision_version: number }[]): Promise<{ released: ReleasedRow[]; notReleased: string[] }> {
   await new Promise(resolve => setTimeout(resolve, 400));
   if (hasMode("release-error")) throw { message: "Not authorized", code: "P0001", details: null, hint: null };
   const released: ReleasedRow[] = [];
   for (const t of targets) {
     const r = rows.find(x => x.id === t.id);
-    if (!r || !r.decision || r.status === "draft" || r.status === r.decision || r.decision_version !== t.decision_version) continue;
+    if (!r || !r.decision || r.status === "draft" || r.status === "withdrawn" || r.status === r.decision || r.decision_version !== t.decision_version) continue;
     Object.assign(r, {
       status: r.decision, decision_released_at: new Date().toISOString(), decision_emailed_at: null,
       code: r.decision === "accepted" ? r.code ?? `DH27-${r.applicant_type === "hacker" ? "H" : "M"}0${nextCode++}` : null,
@@ -213,3 +233,56 @@ export function previewRecordWaivers(ids: string[], signedAt: string): { recorde
   rows = [...rows];
   return { recorded, already, skipped };
 }
+
+type SampleChanges = {
+  id: string; withdrawn_at: string | null; withdrawn_by: string | null; withdraw_reason: string | null;
+  withdrawn_from_status: Status | null; edited_at: string | null; edited_by: string | null;
+};
+
+/** Who withdrew or edited the sample applications (withdrawals_and_edits). */
+const changes = new Map<string, SampleChanges>([
+  ["h9", { id: "h9", withdrawn_at: "2026-12-03T17:00:00-08:00", withdrawn_by: "preview@ds3.club", withdraw_reason: "Can't make it, told us by email",
+    withdrawn_from_status: "accepted", edited_at: null, edited_by: null }],
+]);
+
+export const previewChanges = (): SampleChanges[] => [...changes.values()];
+
+/** Preview: withdraw a sample application (it loses its code unless it checked in). */
+export function previewWithdraw(id: string, reason: string) {
+  const r = rows.find(x => x.id === id);
+  if (!r || r.status === "withdrawn") return;
+  const before = changes.get(id);
+  changes.set(id, {
+    id, withdrawn_at: new Date().toISOString(), withdrawn_by: "preview@ds3.club", withdraw_reason: reason.trim() || null,
+    withdrawn_from_status: r.status, edited_at: before?.edited_at ?? null, edited_by: before?.edited_by ?? null,
+  });
+  Object.assign(r, { status: "withdrawn", code: r.checkedIn ? r.code : null });
+  rows = [...rows];
+}
+
+/** Preview: put a withdrawn sample application back (an acceptance gets a new code). */
+export function previewRestore(id: string) {
+  const r = rows.find(x => x.id === id);
+  const c = changes.get(id);
+  if (!r || r.status !== "withdrawn") return;
+  const status = c?.withdrawn_from_status ?? "submitted";
+  Object.assign(r, { status, code: status === "accepted" ? r.code ?? `DH27-${r.applicant_type === "hacker" ? "H" : "M"}0${nextCode++}` : r.code });
+  if (c) changes.set(id, { ...c, withdrawn_at: null, withdrawn_by: null, withdraw_reason: null, withdrawn_from_status: null });
+  rows = [...rows];
+}
+
+/** Preview: an organizer's edit of a sample application. */
+export function previewUpdate(id: string, edit: Partial<Application>) {
+  const r = rows.find(x => x.id === id);
+  if (!r) throw new Error("That application isn't in the preview.");
+  Object.assign(r, edit);
+  const c = changes.get(id);
+  changes.set(id, {
+    id, withdrawn_at: c?.withdrawn_at ?? null, withdrawn_by: c?.withdrawn_by ?? null, withdraw_reason: c?.withdraw_reason ?? null,
+    withdrawn_from_status: c?.withdrawn_from_status ?? null, edited_at: new Date().toISOString(), edited_by: "preview@ds3.club",
+  });
+  rows = [...rows];
+}
+
+/** The sample hackers' event details, as the CSV export loads them. */
+export const previewLogistics = (): Logistics[] => rows.filter(r => r.applicant_type === "hacker").map(r => previewApplication(r.id)!);

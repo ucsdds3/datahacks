@@ -102,6 +102,13 @@ const ACTIVITIES: Weighted<string> = [
   ["Beach cleanup", 6], ["Kahoot", 15], ["Rubik's cube race", 5], ["Dance party", 8],
 ];
 
+const SHIRTS: Weighted<string> = [["XS", 4], ["S", 18], ["M", 34], ["L", 26], ["XL", 12], ["XXL", 4], ["XXS", 1]];
+const DIETS: Weighted<string | null> = [
+  [null, 70], ["None", 8], ["N/A", 4], ["Vegetarian", 8], ["vegetarian", 2], ["Vegan", 3], ["Halal", 3], ["Gluten free", 2],
+  ["Peanut allergy", 1], ["No pork", 1], ["Lactose intolerant", 2],
+];
+const OVERNIGHT: Weighted<string> = [["yes", 35], ["no", 40], ["maybe", 25]];
+
 const TRACKS: Weighted<string> = [["social_good", 20], ["biotech_life_sciences", 25], ["defense_cybersecurity", 15], ["finance", 25], ["entertainment", 15]];
 const AFFILIATIONS: Weighted<string> = [["none", 55], ["alumni", 25], ["student", 10], ["faculty", 10]];
 const STAFF_HEARD: Weighted<string> = [
@@ -146,6 +153,8 @@ function build(): StatsRow[] {
   // stays as it was before those were asked or counted.
   const ideas = seeded(2027);
   const work = seeded(2028);
+  // And for the event details and the few withdrawn, likewise.
+  const details = seeded(2029);
   const pickWith = <T,>(stream: () => number, options: Weighted<T>): T => {
     let r = stream() * options.reduce((s, [, w]) => s + w, 0);
     for (const [value, w] of options) if ((r -= w) < 0) return value;
@@ -154,6 +163,7 @@ function build(): StatsRow[] {
   const pick = <T,>(options: Weighted<T>): T => pickWith(rand, options);
   const pickIdea = (options: Weighted<string>) => pickWith(ideas, options);
   const pickWork = (options: Weighted<string>) => pickWith(work, options);
+  const pickDetail = <T,>(options: Weighted<T>) => pickWith(details, options);
   const pickSome = <T,>(options: Weighted<T>, most: number): T[] => {
     const n = 1 + Math.floor(Math.pow(rand(), 2.2) * most);
     return [...new Set(Array.from({ length: n }, () => pick(options)))];
@@ -162,7 +172,8 @@ function build(): StatsRow[] {
     id, applicant_type: type, status: "submitted", submitted_at: null, school: null, major: null, level_of_study: null,
     graduation_year: null, hackathon_experience: null, attended_before: null, country_of_residence: null, heard_about: null,
     suggested_food: null, suggested_activity: null, wants_travel_stipend: null, travel_region: null, travel_distance: null, gender: null, race_ethnicity: null,
-    judging_track: null, ucsd_affiliation: null, organization: null, role_title: null, decision: null, checkedIn: false,
+    judging_track: null, ucsd_affiliation: null, organization: null, role_title: null,
+    shirt_size: null, dietary_restrictions: null, overnight_stay: null, decision: null, checkedIn: false,
   });
   /** Earlier applications are likelier to have a decision by now; some released, some only staged. */
   const decide = (row: StatsRow, chance: number, weights: Weighted<Decision>) => {
@@ -189,8 +200,12 @@ function build(): StatsRow[] {
         gender: pick(GENDER), race_ethnicity: pickSome(RACE, 2).join("; "),
         // Asked from the second week on: the launch-week applicants have no answer.
         ...(day >= 7 ? { suggested_food: pickIdea(FOODS), suggested_activity: pickIdea(ACTIVITIES) } : {}),
+        // Event details from the third week on.
+        ...(day >= 14 ? { shirt_size: pickDetail(SHIRTS), dietary_restrictions: pickDetail(DIETS), overnight_stay: pickDetail(OVERNIGHT) } : {}),
       };
       if (day <= 26) decide(row, 0.75, [["accepted", 60], ["waitlisted", 20], ["rejected", 12]]);
+      // A few withdrawn by an organizer (they asked to, or applied twice).
+      if (details() < 0.01) row.status = "withdrawn";
       rows.push(row);
     }
   }

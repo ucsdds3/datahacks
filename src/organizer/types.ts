@@ -1,6 +1,7 @@
 export type ApplicantType = "hacker" | "mentor" | "judge" | "hybrid";
 export type Decision = "accepted" | "waitlisted" | "rejected";
-export type Status = "draft" | "submitted" | Decision;
+/** "withdrawn": an organizer withdrew it (withdraw_application); it's out of every decision, email and pass. */
+export type Status = "draft" | "submitted" | Decision | "withdrawn";
 
 /** Which of the two organizer tables a row belongs to. */
 export type Kind = "hacker" | "staff";
@@ -34,6 +35,15 @@ export type Application = {
   essay_proudest_project: string | null;
   essay_unique_thing: string | null;
   essay_goal: string | null;
+  /** Hackers' two optional questions. */
+  funniest_joke: string | null;
+  lifetime_goal: string | null;
+  /** Hackers: YYYY-MM-DD. */
+  birthdate: string | null;
+  /** Hackers: "Have you attended DataHacks before?" */
+  attended_before: boolean | null;
+  /** Mentors and judges: a UCSD_AFFILIATION code. */
+  ucsd_affiliation: string | null;
   /** Hackers: a food item and an activity they suggest (required on the form; null on older rows). */
   suggested_food: string | null;
   suggested_activity: string | null;
@@ -159,8 +169,12 @@ export const tabOf = (status: Status | null): Tab =>
 /** Started but never submitted: not reviewed, decided, released or emailed. */
 export const isDraft = (app: Pick<ListApplication, "status">) => app.status === "draft";
 
-/** A decision is staged when it's been chosen but not released yet. Drafts never are. */
-export const isStaged = (app: Pick<ListApplication, "decision" | "status">) => app.decision !== null && app.decision !== app.status && !isDraft(app);
+/** Withdrawn by an organizer: not decided, released, emailed or sent a pass until it's restored. */
+export const isWithdrawn = (app: Pick<ListApplication, "status">) => app.status === "withdrawn";
+
+/** A decision is staged when it's been chosen but not released yet. Drafts and withdrawn applications never are. */
+export const isStaged = (app: Pick<ListApplication, "decision" | "status">) =>
+  app.decision !== null && app.decision !== app.status && !isDraft(app) && !isWithdrawn(app);
 
 /**
  * The tab a row sits in on the console: the decision an organizer picked, as

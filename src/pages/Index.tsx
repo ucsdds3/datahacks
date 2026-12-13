@@ -6,7 +6,6 @@ import TracksSection from "@/components/sections/TracksSection";
 import ChallengesSection from "@/components/sections/ChallengesSection";
 import PrizesSection from "@/components/sections/PrizesSection";
 import SponsorsSection from "@/components/sections/SponsorsSection";
-import TeamSection from "@/components/sections/TeamSection";
 import FAQSection from "@/components/sections/FAQSection";
 import ContactSection from "@/components/sections/ContactSection";
 
@@ -21,7 +20,6 @@ const Index = () => {
       <PrizesSection />
       <ChallengesSection />
       <SponsorsSection />
-      <TeamSection />
       <FAQSection />
       <ContactSection />
     </div>
