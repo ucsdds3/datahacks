@@ -84,6 +84,22 @@ const CALIFORNIA = new RegExp("\\b(" + [
 export const isCalifornia = (text: string | null | undefined) =>
   !!text && (CALIFORNIA.test(textKey(text)) || /\bCA\b/.test(text));
 
+const OTHER_STATES = new RegExp("\\b(alabama|alaska|arizona|arkansas|colorado|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new mexico|north dakota|ohio|oklahoma|oregon|south dakota|tennessee|texas|utah|washington|wisconsin|wyoming)\\b");
+const OTHER_STATE_CODES = /\b(AL|AK|AZ|AR|CO|HI|ID|IL|IN|IA|KS|KY|LA|MI|MN|MS|MO|MT|NE|NV|NM|ND|OH|OK|OR|SD|TN|TX|UT|WA|WI|WY)\b/;
+
+/** Whether free text names a US state other than California and the East Coast ones. */
+export const namesOtherState = (text: string | null | undefined) =>
+  !!text && (OTHER_STATES.test(textKey(text)) || OTHER_STATE_CODES.test(text));
+
+/**
+ * The text the suggestion reads: where they say they're traveling from, and
+ * the city they live in only when that answer names no place we recognise.
+ */
+const travelPlace = (app: Pick<Application, "travel_region" | "city_of_residence">) =>
+  isCalifornia(app.travel_region) || isEastCoast(app.travel_region) || namesOtherState(app.travel_region)
+    ? app.travel_region ?? ""
+    : [app.travel_region, app.city_of_residence].filter(Boolean).join(" ");
+
 type TravelAnswers = Pick<Application, "applicant_type" | "school" | "wants_travel_stipend" | "travel_distance" | "travel_region" | "city_of_residence">;
 
 /** Only hackers from outside UC San Diego who asked for travel reimbursement can get one. */
@@ -96,12 +112,12 @@ export function suggestTravel(app: TravelAnswers): number {
   switch (textKey(app.travel_distance ?? "")) {
     case "from outside the us": return 150;
     case "over 500 miles": {
-      const from = [app.travel_region, app.city_of_residence].filter(Boolean).join(" ");
+      const from = travelPlace(app);
       return isCalifornia(from) ? 50 : isEastCoast(from) ? 150 : 100;
     }
     case "200 500 miles": {
       // People misjudge the distance, but they do say where they're coming from.
-      const from = [app.travel_region, app.city_of_residence].filter(Boolean).join(" ");
+      const from = travelPlace(app);
       return !isCalifornia(from) && isEastCoast(from) ? 150 : 50;
     }
     default: return 0;

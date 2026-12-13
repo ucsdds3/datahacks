@@ -61,6 +61,10 @@ describe("the suggested amount (a copy of the database's rule, for ?preview)", (
     expect(suggestTravel(asked("Over 500 miles", "Ann Arbor, Michigan"))).toBe(100);
     expect(suggestTravel(asked("Over 500 miles", "home"))).toBe(100);
     // Still in California this far out is the Bay Area amount, even for a city with an East Coast namesake.
+    // Where they're traveling from comes before the city they live in.
+    expect(suggestTravel(asked("Over 500 miles", "West Lafayette, IN", { city_of_residence: "West Windsor, NJ" }))).toBe(100);
+    expect(suggestTravel(asked("Over 500 miles", "West Lafayette, Indiana", { city_of_residence: "Boston" }))).toBe(100);
+    expect(suggestTravel(asked("Over 500 miles", "Boston, MA", { city_of_residence: "San Jose" }))).toBe(150);
     expect(suggestTravel(asked("Over 500 miles", "Berkeley, CA"))).toBe(50);
     // The place they name counts for "200–500 miles" too.
     expect(suggestTravel(asked("200–500 miles", "Pittsburgh, Pennsylvania"))).toBe(150);

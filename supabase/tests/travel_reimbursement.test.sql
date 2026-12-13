@@ -82,6 +82,9 @@ select pg_temp.expect('200–500 miles (Bay Area): $50', pg_temp.suggest('UC Ber
 select pg_temp.expect('200-500 miles with a plain hyphen: $50', pg_temp.suggest('UC Berkeley', true, '200-500 miles', 'Berkeley'), '50');
 select pg_temp.expect('200–500 miles but they name the East Coast: $150', pg_temp.suggest('Example University', true, '200–500 miles', 'Pittsburgh, Pennsylvania', 'Pittsburgh'), '150');
 select pg_temp.expect('200–500 miles, a Bay Area city with an East Coast namesake: $50', pg_temp.suggest('Example University', true, '200–500 miles', 'Richmond, CA'), '50');
+select pg_temp.expect('traveling from Indiana with a home on the East Coast: $100', pg_temp.suggest('Purdue University', true, 'Over 500 miles', 'West Lafayette, IN', 'West Windsor, NJ'), '100');
+select pg_temp.expect('the same with the state spelled out: $100', pg_temp.suggest('Purdue University', true, 'Over 500 miles', 'West Lafayette, Indiana', 'Boston'), '100');
+select pg_temp.expect('traveling from the East Coast with a home in California: $150', pg_temp.suggest('Example University', true, 'Over 500 miles', 'Boston, MA', 'San Jose'), '150');
 select pg_temp.expect('over 500 miles, Midwest: $100', pg_temp.suggest('University of Michigan', true, 'Over 500 miles', 'Ann Arbor, Michigan'), '100');
 select pg_temp.expect('over 500 miles, nothing recognisable: $100', pg_temp.suggest('Example University', true, 'Over 500 miles', 'home'), '100');
 select pg_temp.expect('over 500 miles but still California (Bay Area): $50', pg_temp.suggest('Example University', true, 'Over 500 miles', 'Berkeley, CA'), '50');
