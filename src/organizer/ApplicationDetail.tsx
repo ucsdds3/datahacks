@@ -7,7 +7,7 @@ import ApplicationTools from "./ApplicationTools";
 import { stageDecision, stageProblems, useApplication, useEventId } from "./data";
 import { errorText } from "./errors";
 import { useStoredFlag } from "./storedFlag";
-import { DECISION_LABEL, TAB_LABEL, TYPE_LABEL, fullName, isDraft, isStaged, isWithdrawn, placeOf, tabOf, type Decision, type Row } from "./types";
+import { ATTENDANCE_LABEL, DECISION_LABEL, TAB_LABEL, TYPE_LABEL, attendanceOf, fullName, isDraft, isStaged, isWithdrawn, placeOf, tabOf, type Decision, type Row } from "./types";
 
 const formatDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "—");
 
@@ -125,6 +125,8 @@ export default function ApplicationDetail({ row, onClose, onChanged, nav }: { ro
       onChanged();
     }
   };
+  // "Are you coming?" from the portal, with when they answered.
+  const coming = attendanceOf(row);
 
   // The latest of everything the key handler uses, so it's attached once.
   const keys = useRef({ stage, nav, onClose, editing });
@@ -208,6 +210,7 @@ export default function ApplicationDetail({ row, onClose, onChanged, nav }: { ro
             ))}
             <Field label="Batch" value={batch} />
             <Field label="Submitted" value={formatDate(row.submitted_at)} />
+            <Field label="Coming?" value={coming && `${ATTENDANCE_LABEL[coming]}${row.attendance ? ` (${formatDate(row.attendance.at)})` : ""}`} />
           </dl>
           {app && (
             <dl className="og-fields og-links" hidden={editing}>
