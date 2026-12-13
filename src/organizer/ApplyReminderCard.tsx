@@ -6,7 +6,7 @@ import { APPLICATIONS_CLOSE, REMINDER_SUBJECT, reminderEmail } from "../../supab
 import { useEmailQuota, useRefreshQuota } from "./data";
 import { errorText } from "./errors";
 import QuotaNote from "./QuotaNote";
-import { ReminderSendError, countApplyReminders, sendApplyReminders, type ReminderSendResult } from "./applyReminders";
+import { ReminderSendError, countApplyReminders, sendApplyReminders, sendTestReminder, type ReminderSendResult } from "./applyReminders";
 
 const people = (n: number) => `${n.toLocaleString()} ${n === 1 ? "person" : "people"}`;
 
@@ -39,6 +39,9 @@ export default function ApplyReminderCard({ eventId }: { eventId: string }) {
   const [sending, setSending] = useState(false);
   const [progress, setProgress] = useState<{ sent: number; of: number } | null>(null);
   const [outcome, setOutcome] = useState<{ ok: boolean; text: string } | null>(null);
+  const [testTo, setTestTo] = useState("");
+  const [testing, setTesting] = useState(false);
+  const [tested, setTested] = useState<{ ok: boolean; text: string } | null>(null);
 
   if (!counts.data) return null;
   const { due, reminded, open } = counts.data;
@@ -67,6 +70,23 @@ export default function ApplyReminderCard({ eventId }: { eventId: string }) {
     }
   };
 
+  const sendTest = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const to = testTo.trim();
+    if (!to || testing) return;
+    setTesting(true);
+    setTested(null);
+    try {
+      await sendTestReminder(eventId, to);
+      setTested({ ok: true, text: `Sent a test copy to ${to}.` });
+    } catch (e) {
+      setTested({ ok: false, text: errorText(e) });
+    } finally {
+      setTesting(false);
+      refreshQuota();
+    }
+  };
+
   return (
     <section className="sp-card" aria-labelledby="og-reminder-heading">
       <div className="sp-card-header"><h2 id="og-reminder-heading">Reminder to finish applying</h2></div>
@@ -87,6 +107,15 @@ export default function ApplyReminderCard({ eventId }: { eventId: string }) {
         The exact email, as someone called Alex gets it; without a name on their profile it starts "Hi there,". To change the wording, edit
         REMINDER_BODY in supabase/functions/_shared/applyReminder.ts.
       </p>
+
+      <form className="og-send-row" onSubmit={sendTest}>
+        <label htmlFor="og-reminder-test">Send a test copy to an organizer</label>
+        <input id="og-reminder-test" className="sp-input" type="email" placeholder="organizer@ucsd.edu" value={testTo}
+          onChange={e => setTestTo(e.target.value)} disabled={testing} />
+        <button className="sp-button" type="submit" disabled={testing || !testTo.trim()}>{testing ? "Sending…" : "Send test"}</button>
+      </form>
+      <p className="og-hint">Only goes to someone who is an organizer of this event and has signed in. It's marked [Test] and doesn't count as anyone's reminder.</p>
+      {tested && <p className={tested.ok ? "og-success" : "sp-error"} role="status">{tested.text}</p>}
 
       {due > 0 && <QuotaNote quota={quota.data ?? null} need={due} />}
       {due > 0 && !closed && typeof remaining === "number" && due > remaining && (

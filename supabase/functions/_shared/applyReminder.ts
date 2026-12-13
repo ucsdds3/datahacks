@@ -77,7 +77,7 @@ export function reminderEmail(firstName?: string | null): ReminderMessage {
 // Who may ask.
 
 export type ReminderRequest =
-  | { ok: true; eventId: string }
+  | { ok: true; eventId: string; testTo?: string }
   | { ok: false; status: number; code: string; error: string };
 
 /**
@@ -85,6 +85,10 @@ export type ReminderRequest =
  * of that event, while applications are still open. `userId` is the caller as
  * the Auth server verified their token (null if it couldn't). Anything else in
  * the body is ignored: there is no way to name a recipient or change the text.
+ *
+ * { eventId, testTo } asks for one test copy instead. The address is only a
+ * question: the function sends it nowhere unless the database says it belongs
+ * to an organizer of the event (apply_reminder_test_recipient).
  */
 export async function reminderRequest(
   body: unknown,
@@ -100,8 +104,26 @@ export async function reminderRequest(
   if (now > APPLICATIONS_CLOSE) {
     return { ok: false, status: 409, code: "closed", error: "Applications have closed, so the reminder to finish applying isn't sent any more. Nothing was sent." };
   }
-  return { ok: true, eventId: eventId.toLowerCase() };
+  const testTo = (body as { testTo?: unknown }).testTo;
+  if (testTo === undefined || testTo === null) return { ok: true, eventId: eventId.toLowerCase() };
+  const address = typeof testTo === "string" ? testTo.trim().toLowerCase() : "";
+  if (!isPlainEmail(address)) return { ok: false, status: 400, code: "bad_request", error: "The test address must be one plain email address." };
+  return { ok: true, eventId: eventId.toLowerCase(), testTo: address };
 }
+
+/** A test copy: the same email, marked in the subject and the first line so nobody takes it for the real one. */
+export const TEST_NOTE = "[Test copy, sent to you as an organizer. This is what people with an account and no application will get.]";
+export function testReminderEmail(firstName?: string | null): ReminderMessage {
+  const real = reminderEmail(firstName);
+  return {
+    subject: `[Test] ${real.subject}`,
+    text: `${TEST_NOTE}\n\n${real.text}`,
+    html: `<p style="font-family: sans-serif; color: #666"><em>${escapeHtml(TEST_NOTE)}</em></p>${real.html}`,
+  };
+}
+
+/** email_log key for a test copy: its own each time, so it can be sent again. */
+export const testReminderKey = (eventId: string, userId: string, at: number) => `reminder-test:${eventId}:${userId}:${at}`;
 
 // ---------------------------------------------------------------------------
 // The send.

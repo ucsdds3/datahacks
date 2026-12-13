@@ -35,7 +35,7 @@
 -- the same person again. claim_email is unchanged, and already handles a kind
 -- with no application to mark.
 
--- email_log.kind: add 'reminder'. Found by what it checks, as in
+-- email_log.kind: add 'reminder', and 'reminder_test' for a test copy (below). Found by what it checks, as in
 -- 20261109234804_received_email.sql.
 do $$
 declare
@@ -51,7 +51,7 @@ begin
 end $$;
 
 alter table public.email_log
-  add constraint email_log_kind_check check (kind in ('decision', 'offer', 'blast', 'pass', 'received', 'reminder'));
+  add constraint email_log_kind_check check (kind in ('decision', 'offer', 'blast', 'pass', 'received', 'reminder', 'reminder_test'));
 
 
 -- Who is due the reminder (see the top), at most p_limit of them (null: all).
@@ -136,6 +136,29 @@ end $$;
 revoke all on function public.apply_reminder_counts(uuid) from public, anon;
 grant execute on function public.apply_reminder_counts(uuid) to authenticated, service_role;
 
+
+
+-- A test copy of the reminder, so organizers can see it arrive before it goes
+-- to everyone: it only ever goes to an organizer of the event. Given an
+-- address, this returns that organizer (confirmed address only), or nothing.
+-- Logged as kind 'reminder_test', so it counts towards the daily limit but
+-- not as anyone's reminder. Service role only.
+create or replace function public.apply_reminder_test_recipient(p_event_id uuid, p_email text)
+  returns table (user_id uuid, email text, first_name text)
+  language sql stable security definer
+  set search_path to ''
+as $$
+  select u.id, lower(btrim(u.email))::text, nullif(btrim(p.first_name), '')
+    from auth.users u
+    join public.event_roles r on r.user_id = u.id and r.event_id = p_event_id and r.role = 'organizer'
+    left join public.profiles p on p.id = u.id
+   where lower(btrim(u.email)) = lower(btrim(p_email))
+     and u.email_confirmed_at is not null
+   limit 1
+$$;
+
+revoke all on function public.apply_reminder_test_recipient(uuid, text) from public, anon, authenticated;
+grant execute on function public.apply_reminder_test_recipient(uuid, text) to service_role;
 
 -- finish_email, as in 20261109234804_received_email.sql, with one fix that the
 -- "nobody twice" rule above depends on. A claim whose function died becomes

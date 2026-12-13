@@ -98,3 +98,18 @@ export async function sendApplyReminders(eventId: string, onProgress?: (sent: nu
   }
   return total;
 }
+
+/**
+ * One test copy of the reminder, marked "[Test]". The server only sends it if
+ * the address belongs to an organizer of the event; anything else is refused.
+ */
+export async function sendTestReminder(eventId: string, to: string): Promise<void> {
+  if (isPreview()) {
+    await new Promise(resolve => setTimeout(resolve, 250));
+    return;
+  }
+  const { error } = await supabase.functions.invoke(APPLY_REMINDER_FUNCTION, { body: { eventId, testTo: to.trim() } });
+  if (!error) return;
+  const info = await functionErrorMessage(error, "email");
+  throw new Error(info.code === "not_deployed" ? `The ${APPLY_REMINDER_FUNCTION} function isn't deployed yet, so nothing was sent.` : info.message);
+}

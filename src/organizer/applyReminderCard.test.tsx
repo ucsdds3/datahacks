@@ -88,7 +88,23 @@ describe("ApplyReminderCard", () => {
     for (const call of fake.invoke.mock.calls) expect(call).toEqual(["send-apply-reminder", { body: { eventId: "event-1" } }]);
     // Nobody left: the counts update and the button goes.
     expect(await screen.findByText("712 people")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("button", { name: /Send/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Send the reminder|Yes, send/ })).toBeNull());
+  });
+
+  it("sends a test copy to the address typed, and shows a refusal", async () => {
+    fake.invoke.mockResolvedValueOnce({ data: { test: true, sent: 1 }, error: null });
+    renderCard();
+    const box = await screen.findByLabelText("Send a test copy to an organizer");
+    expect(screen.getByRole("button", { name: "Send test" })).toBeDisabled();
+    fireEvent.change(box, { target: { value: " org@example.edu " } });
+    fireEvent.click(screen.getByRole("button", { name: "Send test" }));
+    await screen.findByText("Sent a test copy to org@example.edu.");
+    expect(fake.invoke).toHaveBeenCalledWith("send-apply-reminder", { body: { eventId: "event-1", testTo: "org@example.edu" } });
+
+    fake.invoke.mockResolvedValueOnce({ data: null, error: new Error("nope") });
+    fireEvent.click(screen.getByRole("button", { name: "Send test" }));
+    await waitFor(() => expect(document.querySelector(".sp-error")).not.toBeNull());
+    expect(fake.invoke).toHaveBeenCalledTimes(2);
   });
 
   it("warns beforehand when the quota won't cover everyone, and says so when it runs out", async () => {
@@ -140,13 +156,13 @@ describe("ApplyReminderCard", () => {
     fake.counts = { due: 0, reminded: 712, open: true };
     renderCard();
     expect(await screen.findByText("712 people")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Send the reminder|Yes, send/ })).toBeNull();
   });
 
   it("can't be sent once applications have closed", async () => {
     vi.setSystemTime(new Date("2026-12-22T09:00:00-08:00"));
     renderCard();
     expect(await screen.findByText(/Applications have closed/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Send the reminder|Yes, send/ })).toBeNull();
   });
 });

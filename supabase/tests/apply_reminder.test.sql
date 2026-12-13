@@ -219,3 +219,18 @@ select pg_temp.expect('an event that doesn''t exist has nobody due',
   pg_temp.due('00000000-0000-0000-0000-00000000a7ff'), 'nobody');
 select pg_temp.expect('other kinds are still refused',
   pg_temp.val_as(null, 'service_role', format($q$select claim_email(%L, 'spam', 'spam:x', null)$q$, :'ev')), '23514: %');
+
+-- A test copy only ever goes to an organizer of the event -----------------------
+
+select pg_temp.expect('a test copy can go to an organizer of the event, whatever the capitals',
+  pg_temp.val_as(null, 'service_role', format($q$select email from apply_reminder_test_recipient(%L, ' ORG@example.edu ')$q$, :'ev')), 'org@example.edu');
+select pg_temp.expect('not to another event''s organizer',
+  pg_temp.val_as(null, 'service_role', format($q$select count(*) from apply_reminder_test_recipient(%L, 'otherorg@example.edu')$q$, :'ev')), '0');
+select pg_temp.expect('not to an applicant or anyone else',
+  pg_temp.val_as(null, 'service_role', format($q$select count(*) from apply_reminder_test_recipient(%L, 'plain@example.edu')$q$, :'ev')), '0');
+select pg_temp.expect('an organizer can''t call it themselves',
+  pg_temp.val_as(:org, 'authenticated', format($q$select count(*) from apply_reminder_test_recipient(%L, 'org@example.edu')$q$, :'ev')), '42501: %');
+select pg_temp.expect('a test copy is logged as its own kind',
+  pg_temp.val_as(null, 'service_role', format($q$select claim_email(%L, 'reminder_test', 'reminder-test:x', null)$q$, :'ev')), 'claimed');
+select pg_temp.expect('and doesn''t count as anyone''s reminder',
+  (select count(*)::text from public.email_log where kind = 'reminder' and dedupe_key = 'reminder-test:x'), '0');

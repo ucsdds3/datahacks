@@ -6,6 +6,10 @@
 //                    the rest
 //   -> { sent, due, failed, stopped, unrecorded, stillDue, reminded, quota }
 //
+// POST { eventId, testTo }   one test copy, marked "[Test]", and only to an
+//                    address the database says is an organizer of the event
+//   -> { test: true, sent: 1 }
+//
 // Who gets it is decided by the database, not the request:
 // apply_reminder_due (migration *_apply_reminder.sql) lists accounts from this
 // cycle with no application of any kind to the event, no role in it, a
@@ -40,7 +44,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import nodemailer from "npm:nodemailer@6.9.16";
-import { reminderRequest, sendApplyReminders, type ReminderRecipient } from "../_shared/applyReminder.ts";
+import { reminderRequest, sendApplyReminders, testReminderEmail, testReminderKey, withoutAddresses, type ReminderRecipient } from "../_shared/applyReminder.ts";
 import { ConfigError, env, serviceClient } from "../_shared/receivedSend.ts";
 import { shortError, type ClaimResult } from "../_shared/sendLoop.ts";
 
@@ -59,6 +63,56 @@ const BATCH = 40;
 
 const dbError = (what: string, error: { code?: string; message?: string }) =>
   new Error(`${what}: ${error.code ?? ""} ${error.message ?? ""}`.trim());
+
+const gmail = () => {
+  const from = env("GMAIL_ADDRESS");
+  const password = env("GMAIL_APP_PASSWORD").replace(/\s+/g, "");
+  // SMTP over port 465 (TLS): Supabase Edge Functions block outgoing 25 and 587. Settings as in send-email.
+  const transport = nodemailer.createTransport({
+    host: "smtp.gmail.com",
+    port: 465,
+    secure: true,
+    connectionTimeout: 15_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 30_000,
+    auth: { user: from, pass: password },
+  });
+  return { from, transport };
+};
+
+/** One test copy, to an organizer of the event and nobody else. */
+async function sendTest(admin: ReturnType<typeof serviceClient>, eventId: string, address: string, by: string): Promise<Response> {
+  const found = await admin.rpc("apply_reminder_test_recipient", { p_event_id: eventId, p_email: address });
+  if (found.error) {
+    console.error("apply_reminder_test_recipient:", found.error.code, found.error.message);
+    return fail(500, "db_error", "Couldn't check that address, so nothing was sent. Try again in a minute.");
+  }
+  const person = ((found.data ?? []) as ReminderRecipient[])[0];
+  if (!person?.email) {
+    return fail(403, "not_organizer", "A test copy only goes to an organizer of this event who has signed in. Nothing was sent.");
+  }
+  const key = testReminderKey(eventId, person.user_id, Date.now());
+  const { from, transport } = gmail();
+  try {
+    const claim = await admin.rpc("claim_email", { p_event_id: eventId, p_kind: "reminder_test", p_key: key, p_application_id: null, p_by: by });
+    if (claim.error) throw dbError("claim_email", claim.error);
+    if (claim.data === "daily_limit") return fail(429, "daily_limit", "Gmail's daily limit is reached, so the test wasn't sent.");
+    if (claim.data !== "claimed") return fail(409, "busy", "That test is already on its way.");
+    const message = testReminderEmail(person.first_name);
+    try {
+      await transport.sendMail({ from: `DataHacks Team <${from}>`, to: person.email, subject: message.subject, text: message.text, html: message.html });
+    } catch (error) {
+      const why = withoutAddresses(shortError(error));
+      await admin.rpc("finish_email", { p_key: key, p_ok: false, p_error: why });
+      return fail(502, "smtp", `Gmail didn't accept the test: ${why}`);
+    }
+    const done = await admin.rpc("finish_email", { p_key: key, p_ok: true, p_error: null });
+    if (done.error) console.error("finish_email:", done.error.code, done.error.message);
+    return json({ test: true, sent: 1 });
+  } finally {
+    transport.close();
+  }
+}
 
 async function handle(req: Request): Promise<Response> {
   const startedAt = Date.now();
@@ -100,6 +154,7 @@ async function handle(req: Request): Promise<Response> {
   const eventId = plan.eventId;
 
   const admin = serviceClient();
+  if (plan.testTo) return await sendTest(admin, eventId, plan.testTo, userId!);
   let transport: ReturnType<typeof nodemailer.createTransport> | null = null;
   let from = "";
   let result;

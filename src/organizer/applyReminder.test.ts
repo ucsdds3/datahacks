@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   APPLICATIONS_CLOSE, CONTACT_EMAIL, EVENT_DATES, EVENT_NAME, PORTAL_URL, REMINDER_BODY, REMINDER_SUBJECT,
-  isPlainEmail, reminderEmail, reminderKey, reminderRequest, sendApplyReminders, withoutAddresses,
+  isPlainEmail, reminderEmail, reminderKey, reminderRequest, sendApplyReminders, testReminderEmail, testReminderKey, withoutAddresses,
   type ReminderDeps, type ReminderMessage, type ReminderRecipient,
 } from "../../supabase/functions/_shared/applyReminder";
 import * as received from "../../supabase/functions/_shared/receivedEmail";
@@ -85,6 +85,19 @@ describe("who may ask", () => {
       expect(await reminderRequest(body, staff, before)).toMatchObject({ ok: false, status: 400 });
     }
     expect(await reminderRequest({ eventId: EVENT, to: "x@example.edu", subject: "Hi", ids: ["a"] }, staff, before)).toEqual({ ok: true, eventId: EVENT });
+  });
+
+  it("a test copy: one plain address, passed on for the database to check", async () => {
+    expect(await reminderRequest({ eventId: EVENT, testTo: " Org@Example.edu " }, staff, before)).toEqual({ ok: true, eventId: EVENT, testTo: "org@example.edu" });
+    for (const testTo of ["", "a@example.edu, b@example.edu", "a@example.edu\nBcc: b@example.edu", 5, ["a@example.edu"]]) {
+      expect(await reminderRequest({ eventId: EVENT, testTo }, staff, before)).toMatchObject({ ok: false, status: 400 });
+    }
+    expect(await reminderRequest({ eventId: EVENT, testTo: "org@example.edu" }, { userId: "u1", isStaff: async () => false }, before)).toMatchObject({ ok: false, status: 403 });
+    const test = testReminderEmail("Alex");
+    expect(test.subject).toBe(`[Test] ${REMINDER_SUBJECT}`);
+    expect(test.text).toContain(reminderEmail("Alex").text);
+    expect(test.text.startsWith("[Test copy")).toBe(true);
+    expect(testReminderKey(EVENT, "u1", 5)).not.toBe(reminderKey(EVENT, "u1"));
   });
 
   it("refuses once applications have closed", async () => {
