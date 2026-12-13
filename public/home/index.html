@@ -87,6 +87,9 @@
       }
       .dh-footer a:hover { color: #fff; }
       .dh-footer a:focus-visible { outline: 2px solid #f8e8c9; outline-offset: 3px; }
+      .dh-footer-partner { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 10px; }
+      .dh-footer-partner a { display: block; line-height: 0; text-decoration: none; }
+      .dh-footer-partner img { display: block; height: 36px; width: auto; }
       #root:empty + .dh-footer { display: none; }
     </style>
   </head>
@@ -97,6 +100,11 @@
     <footer class="dh-footer">
       <span>DataHacks 2027</span> · <span>DS3 at UC San Diego</span> ·
       <a href="https://mlh.io/code-of-conduct" target="_blank" rel="noopener">MLH Code of Conduct</a>
+      <!-- Pure Buttons: MLH's sticker partner. MLH asks for the logo, linked to this exact URL. -->
+      <div class="dh-footer-partner">
+        <span>Stickers by</span>
+        <a href="https://mlh.link/MLH-PureButtons-hackathons" target="_blank" rel="noopener"><img src="/home/pure-buttons.svg" alt="Pure Buttons" width="85" height="36" /></a>
+      </div>
     </footer>
   </body>
 </html>
