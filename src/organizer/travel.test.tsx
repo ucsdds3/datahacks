@@ -60,6 +60,10 @@ describe("the suggested amount (a copy of the database's rule, for ?preview)", (
     expect(suggestTravel(asked("Over 500 miles", "my parents' house", { city_of_residence: "Philadelphia" }))).toBe(150);
     expect(suggestTravel(asked("Over 500 miles", "Ann Arbor, Michigan"))).toBe(100);
     expect(suggestTravel(asked("Over 500 miles", "home"))).toBe(100);
+    // Still in California this far out is the Bay Area amount, even for a city with an East Coast namesake.
+    expect(suggestTravel(asked("Over 500 miles", "Berkeley, CA"))).toBe(50);
+    expect(suggestTravel(asked("Over 500 miles", "Richmond, California"))).toBe(50);
+    expect(suggestTravel(asked("Over 500 miles", "flying", { city_of_residence: "San Jose" }))).toBe(50);
   });
 
   it("is $0 for UCSD, for anyone who didn't ask, and for mentors", () => {

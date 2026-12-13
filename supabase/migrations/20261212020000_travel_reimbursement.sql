@@ -8,8 +8,11 @@
 -- application, so the console and the send-email function can't disagree:
 --   Under 50 miles, 50–200 miles (Southern California)   $0
 --   200–500 miles (Bay Area)                             $50
---   Over 500 miles                                       $150 if "where are you traveling from" or their
---                                                        city names the US East Coast, otherwise $100
+--   Over 500 miles                                       $50 if "where are you traveling from" or their
+--                                                        city names California (the Bay Area is right at
+--                                                        500 miles, and Albany, Newark and Richmond are
+--                                                        Bay Area cities too); else $150 if it names the
+--                                                        US East Coast; otherwise $100
 --   From outside the US                                  $150
 --
 -- Organizer-only, like `decision`: overrides live in their own table that the API roles can't touch at
@@ -59,6 +62,23 @@ as $$
     false)
 $$;
 
+-- Whether free text names California: the state spelled out, "CA" in capitals as its own word, or
+-- the Bay Area and Northern California's big cities. Someone this far away who is still in
+-- California is suggested the Bay Area amount, whatever else their text looks like.
+-- src/organizer/travel.ts isCalifornia is a copy for the console's ?preview; keep them the same.
+create or replace function public.travel_is_california(p_text text) returns boolean
+  language sql immutable
+  set search_path to ''
+as $$
+  select coalesce(
+    public.public_stats_text_key(p_text) ~ ('\m(' ||
+      'california|bay area|norcal|san francisco|san jose|berkeley|oakland|sacramento|palo alto|stanford|' ||
+      'santa clara|santa cruz|davis|sunnyvale|mountain view|cupertino|fremont' ||
+      ')\M')
+    or p_text ~ '\mCA\M',
+    false)
+$$;
+
 -- UC San Diego however it's typed, as the console's isUcsd (src/organizer/stats.ts) reads it.
 -- Non-UCSD hackers who asked are the only ones who can be reimbursed.
 create or replace function public.travel_reimbursement_eligible(
@@ -86,7 +106,9 @@ as $$
     else case public.public_stats_text_key(coalesce(p_distance, ''))
       when 'from outside the us' then 150
       when 'over 500 miles' then
-        case when public.travel_is_east_coast(concat_ws(' ', p_region, p_city)) then 150 else 100 end
+        case when public.travel_is_california(concat_ws(' ', p_region, p_city)) then 50
+             when public.travel_is_east_coast(concat_ws(' ', p_region, p_city)) then 150
+             else 100 end
       when '200 500 miles' then 50
       else 0
     end
@@ -114,10 +136,12 @@ as $$
 $$;
 
 revoke all on function public.travel_is_east_coast(text) from public, anon, authenticated;
+revoke all on function public.travel_is_california(text) from public, anon, authenticated;
 revoke all on function public.travel_reimbursement_eligible(text, text, boolean) from public, anon, authenticated;
 revoke all on function public.travel_reimbursement_suggestion(text, text, boolean, text, text, text) from public, anon, authenticated;
 revoke all on function public.travel_reimbursement_rows(uuid, uuid[]) from public, anon, authenticated;
 grant execute on function public.travel_is_east_coast(text) to service_role;
+grant execute on function public.travel_is_california(text) to service_role;
 grant execute on function public.travel_reimbursement_eligible(text, text, boolean) to service_role;
 grant execute on function public.travel_reimbursement_suggestion(text, text, boolean, text, text, text) to service_role;
 grant execute on function public.travel_reimbursement_rows(uuid, uuid[]) to service_role;

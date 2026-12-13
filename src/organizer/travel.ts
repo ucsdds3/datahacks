@@ -71,6 +71,19 @@ const EAST_COAST_CODES = /\b(ME|NH|VT|MA|RI|CT|NY|NJ|PA|DE|MD|VA|WV|NC|SC|GA|FL|
 export const isEastCoast = (text: string | null | undefined) =>
   !!text && (EAST_COAST.test(textKey(text)) || EAST_COAST_CODES.test(text));
 
+const CALIFORNIA = new RegExp("\\b(" + [
+  "california", "bay area", "norcal", "san francisco", "san jose", "berkeley", "oakland", "sacramento", "palo alto", "stanford",
+  "santa clara", "santa cruz", "davis", "sunnyvale", "mountain view", "cupertino", "fremont",
+].join("|") + ")\\b");
+
+/**
+ * Whether free text names California: spelled out, "CA" in capitals, or the
+ * Bay Area and Northern California's big cities. Someone over 500 miles away
+ * who is still in California is suggested the Bay Area amount.
+ */
+export const isCalifornia = (text: string | null | undefined) =>
+  !!text && (CALIFORNIA.test(textKey(text)) || /\bCA\b/.test(text));
+
 type TravelAnswers = Pick<Application, "applicant_type" | "school" | "wants_travel_stipend" | "travel_distance" | "travel_region" | "city_of_residence">;
 
 /** Only hackers from outside UC San Diego who asked for travel reimbursement can get one. */
@@ -82,7 +95,10 @@ export function suggestTravel(app: TravelAnswers): number {
   if (!canBeReimbursed(app)) return 0;
   switch (textKey(app.travel_distance ?? "")) {
     case "from outside the us": return 150;
-    case "over 500 miles": return isEastCoast([app.travel_region, app.city_of_residence].filter(Boolean).join(" ")) ? 150 : 100;
+    case "over 500 miles": {
+      const from = [app.travel_region, app.city_of_residence].filter(Boolean).join(" ");
+      return isCalifornia(from) ? 50 : isEastCoast(from) ? 150 : 100;
+    }
     case "200 500 miles": return 50;
     default: return 0;
   }

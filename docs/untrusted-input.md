@@ -53,7 +53,7 @@ has its email address, so that address has to stay the one it was filed under.
 - **Travel reimbursement**: the suggested amount reads the applicant's
   `travel_distance` (one of the form's options), and their free-text
   `travel_region` and `city_of_residence` only to recognise East Coast place
-  names (`travel_is_east_coast`). The text is matched, never run or shown in
+  names (`travel_is_east_coast`, `travel_is_california`). The text is matched, never run or shown in
   the email, and a wrong or misleading answer changes a suggestion an
   organizer sees and can override, not what anyone is paid.
 - **CSV**: `csvCell` puts `'` before text starting with `= + - @`, tab or CR, so
