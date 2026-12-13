@@ -21,7 +21,11 @@ export const REFRESH_MS = 60_000;
 /** Groups smaller than this are never named; the database folds them into "Other". */
 export const MIN_GROUP = 5;
 
-export type Bucket = { label: string; count: number };
+/**
+ * One bar. On "Other", when there are groups of 5 or more past the top ones, `more` names them (biggest first) and
+ * `rest` is what's left: answers in groups under 5, or that fit no group.
+ */
+export type Bucket = { label: string; count: number; more?: Bucket[]; rest?: number };
 export type DayPoint = { date: string; count: number; total: number };
 
 export type PublicStats = {
@@ -31,6 +35,20 @@ export type PublicStats = {
   attendedBefore: number;
   countries: number;
   mentorsJudges: number;
+  /**
+   * People with an account this cycle, and how many of them have submitted an
+   * application of any type (organizer and test accounts left out). Null when
+   * the database doesn't send them yet (before *_public_stats_accounts.sql).
+   */
+  accounts: number | null;
+  accountsSubmitted: number | null;
+  /**
+   * What hackers suggested on the form, grouped by keyword in the database ("Boba",
+   * "Smash Bros"); one answer can count toward several groups. Null when the database
+   * doesn't send them yet (before *_public_stats_prefs.sql).
+   */
+  food: Bucket[] | null;
+  activities: Bucket[] | null;
   topSchools: Bucket[];
   levels: Bucket[];
   majors: Bucket[];
@@ -51,13 +69,23 @@ const count = (value: unknown) => {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
 };
 
+/** A count the database may not send: null when it's missing, otherwise read like `count`. */
+const optionalCount = (value: unknown) => (value === undefined || value === null ? null : count(value));
+
 const buckets = (value: unknown): Bucket[] =>
   Array.isArray(value)
     ? value
-        .filter((b): b is { label: unknown; count: unknown } => typeof b === "object" && b !== null)
-        .map(b => ({ label: String(b.label ?? "").trim(), count: count(b.count) }))
+        .filter((b): b is { label: unknown; count: unknown; more?: unknown; rest?: unknown } => typeof b === "object" && b !== null)
+        .map(b => {
+          const bucket: Bucket = { label: String(b.label ?? "").trim(), count: count(b.count) };
+          const more = Array.isArray(b.more) ? buckets(b.more) : [];
+          return more.length > 0 ? { ...bucket, more, rest: count(b.rest) } : bucket;
+        })
         .filter(b => b.label !== "" && b.count > 0)
     : [];
+
+/** A list the database may not send: null when it's missing, otherwise read like `buckets`. */
+const optionalBuckets = (value: unknown) => (value === undefined || value === null ? null : buckets(value));
 
 const days = (value: unknown): DayPoint[] =>
   Array.isArray(value)
@@ -67,7 +95,11 @@ const days = (value: unknown): DayPoint[] =>
         .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d.date))
     : [];
 
-/** The database's JSON, checked: anything missing or malformed reads as zero or empty rather than breaking the page. */
+/**
+ * The database's JSON, checked: anything missing or malformed reads as zero or empty rather than breaking the page.
+ * The accounts counts and the food and activity lists read as null when they're missing, so the page can leave
+ * them out instead of showing 0.
+ */
 export function parseStats(raw: unknown): PublicStats {
   const s = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
   return {
@@ -77,6 +109,10 @@ export function parseStats(raw: unknown): PublicStats {
     attendedBefore: count(s.attended_before),
     countries: count(s.countries),
     mentorsJudges: count(s.mentors_judges),
+    accounts: optionalCount(s.accounts),
+    accountsSubmitted: optionalCount(s.accounts_submitted),
+    food: optionalBuckets(s.food),
+    activities: optionalBuckets(s.activities),
     topSchools: buckets(s.top_schools),
     levels: buckets(s.levels),
     majors: buckets(s.majors),
@@ -163,7 +199,7 @@ export function niceMax(n: number): number {
   return step * power;
 }
 
-/** Points for the running-total chart, in a `width` x `height` box with 0 at the bottom. */
+/** Points for the running-total line, in a `width` x `height` box with 0 at the bottom. */
 export function chartPoints(perDay: DayPoint[], width: number, height: number) {
   const top = niceMax(Math.max(1, ...perDay.map(d => d.total)));
   const span = Math.max(1, perDay.length - 1);
@@ -171,6 +207,19 @@ export function chartPoints(perDay: DayPoint[], width: number, height: number) {
     ...d,
     x: perDay.length === 1 ? width / 2 : (i / span) * width,
     y: height - (d.total / top) * height,
+  }));
+  return { top, points };
+}
+
+/** Bars for each day's new applications, in a `width` x `height` box: one slot per day, the bar centred in it. */
+export function barPoints(perDay: DayPoint[], width: number, height: number) {
+  const top = niceMax(Math.max(1, ...perDay.map(d => d.count)));
+  const slot = width / Math.max(1, perDay.length);
+  const points = perDay.map((d, i) => ({
+    ...d,
+    x: (i + 0.5) * slot,
+    y: height - (d.count / top) * height,
+    width: Math.max(1, slot * 0.68),
   }));
   return { top, points };
 }

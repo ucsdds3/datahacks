@@ -17,6 +17,7 @@
 //             waitlist_offer_emailed_at.
 //   blast     anything else. Never to unsubmitted drafts. The same subject and
 //             body reach a person once: sending it again skips them.
+// No kind ever reaches a withdrawn application (status withdrawn).
 //
 // Every email is claimed in public.email_log first and marked sent right after
 // Gmail accepts it (see supabase/functions/_shared/sendLoop.ts and migration
@@ -200,6 +201,7 @@ async function handle(req: Request): Promise<Response> {
   for (const id of ids) {
     const r = byId.get(id);
     if (!r) { failed.push({ id, error: "Not an application in this event." }); continue; }
+    if (r.status === "withdrawn") { failed.push({ id, error: "Withdrawn, so this email wasn't sent." }); continue; }
     const recipient: Recipient = {
       id: r.id,
       email: r.email?.trim() || (r.user_id ? profileEmail.get(r.user_id) : null) || null,

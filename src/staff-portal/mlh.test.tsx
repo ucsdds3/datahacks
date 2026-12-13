@@ -72,7 +72,7 @@ import { GENDERS, GRADUATION_YEARS, HACKATHON_EXPERIENCE, HEARD_ABOUT, LEVELS_OF
 const valid = {
   first_name: "Ada", last_name: "Lovelace", phone: "(858) 555-0123", gender: GENDERS[0], race_ethnicity: [RACES[0]],
   birthdate: "2000-01-01", country_of_residence: "United States", city_of_residence: "San Diego",
-  level_of_study: LEVELS_OF_STUDY[0], school: "UC San Diego", major: "Data Science", graduation_year: GRADUATION_YEARS[0],
+  level_of_study: LEVELS_OF_STUDY[0], school: "UC San Diego", major: "Data Science", minor: "", graduation_year: GRADUATION_YEARS[0],
   hackathon_experience: HACKATHON_EXPERIENCE[0], attended_before: false, linkedin_url: "https://www.linkedin.com/in/ada",
   github_url: "https://github.com/ada", devpost_url: "", resume_url: "https://drive.google.com/file/d/x",
   essay_proudest_project: "The analytical engine.", essay_unique_thing: "Poetical science.", essay_goal: "Meet people.",

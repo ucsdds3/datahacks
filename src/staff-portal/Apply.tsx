@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Navigate, NavLink, Outlet, useLocation, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ClipboardList } from "lucide-react";
@@ -9,6 +9,7 @@ import { GENERAL_CONTACT_EMAIL } from "./config";
 import { PortalFrame } from "./StaffPortalLayout";
 import { StaffGate } from "./StaffGate";
 import { useStaffAccess } from "./useStaffAccess";
+import { rememberSponsorJudge } from "./sponsorJudge";
 
 /**
  * `/portal/apply/*`: signed in, not applied yet. Hackers and mentors/judges each
@@ -30,6 +31,8 @@ export function ApplyLayout() {
   const preview = import.meta.env.DEV && params.has("preview");
   // GitHub Pages adds a slash to a loaded link: /portal/apply/mentor-judge/.
   const loginRole = trimSlash(pathname).endsWith("mentor-judge") ? "mentor" : "hacker";
+  // A sponsor's judge link (?sponsor=): kept before the sign-in redirect drops the query string.
+  useState(() => { if (loginRole === "mentor") rememberSponsorJudge(params); });
   const applications = useQuery({
     queryKey: ["application-window"],
     queryFn: fetchApplicationWindow,

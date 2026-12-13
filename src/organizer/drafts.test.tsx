@@ -12,6 +12,7 @@ vi.mock("./data", () => ({
   useEventId: () => ({ data: "event-1" }),
   useApplication: () => ({ data: undefined, isPending: false, isError: false }),
 }));
+vi.mock("@/lib/supabaseClient", () => ({ supabase: {} }));
 
 import ApplicationsTable from "./ApplicationsTable";
 import { isStaged, type Row } from "./types";

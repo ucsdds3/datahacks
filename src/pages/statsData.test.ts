@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EVENT_CODE } from "@/portal/event";
 import {
-  STATS_EVENT_CODE, StatsPausedError, chartPoints, fetchPublicStats, formatCount, formatDay, formatPercent, niceMax,
+  STATS_EVENT_CODE, StatsPausedError, barPoints, chartPoints, fetchPublicStats, formatCount, formatDay, formatPercent, niceMax,
   parseStats, sortGraduationYears,
 } from "./statsData";
 
@@ -69,18 +69,34 @@ describe("formatting", () => {
     expect(points.map(p => p.y)).toEqual([100, 100, 20]);
     expect(chartPoints([{ date: "2026-11-03", count: 4, total: 4 }], 600, 200).points[0].x).toBe(300);
   });
+
+  it("each day's bar sits in the middle of its slot, scaled to the busiest day", () => {
+    const { top, points } = barPoints([
+      { date: "2026-11-03", count: 10, total: 10 },
+      { date: "2026-11-04", count: 0, total: 10 },
+      { date: "2026-11-05", count: 8, total: 18 },
+    ], 600, 200);
+    expect(top).toBe(10);
+    expect(points.map(p => p.x)).toEqual([100, 300, 500]);
+    expect(points.map(p => p.y)).toEqual([0, 200, 40]);
+    expect(points[0].width).toBeCloseTo(136);
+  });
 });
 
 describe("parseStats", () => {
   it("reads the database's JSON", () => {
     const stats = parseStats({
       hackers: 23, schools: 4, first_time: 10, attended_before: 6, countries: 2, mentors_judges: 3,
+      accounts: 40, accounts_submitted: 25,
+      food: [{ label: "Boba", count: 9 }], activities: [],
       top_schools: [{ label: "UC San Diego", count: 12 }, { label: "Other", count: 6 }],
       levels: [], majors: [], graduation_years: [{ label: "2027", count: 10 }],
       per_day: [{ date: "2026-11-07", count: 12, total: 12 }],
     });
     expect(stats).toMatchObject({
       hackers: 23, schools: 4, firstTime: 10, attendedBefore: 6, countries: 2, mentorsJudges: 3,
+      accounts: 40, accountsSubmitted: 25,
+      food: [{ label: "Boba", count: 9 }], activities: [],
       topSchools: [{ label: "UC San Diego", count: 12 }, { label: "Other", count: 6 }],
       graduationYears: [{ label: "2027", count: 10 }],
       perDay: [{ date: "2026-11-07", count: 12, total: 12 }],
@@ -90,6 +106,7 @@ describe("parseStats", () => {
   it("anything missing or malformed reads as zero or empty", () => {
     expect(parseStats(null)).toEqual({
       hackers: 0, schools: 0, firstTime: 0, attendedBefore: 0, countries: 0, mentorsJudges: 0,
+      accounts: null, accountsSubmitted: null, food: null, activities: null,
       topSchools: [], levels: [], majors: [], graduationYears: [], perDay: [],
     });
     const stats = parseStats({ hackers: "12", schools: -3, top_schools: [null, { label: "", count: 9 }, { label: "A", count: "7" }], per_day: [{ date: "soon" }] });
@@ -97,6 +114,21 @@ describe("parseStats", () => {
     expect(stats.schools).toBe(0);
     expect(stats.topSchools).toEqual([{ label: "A", count: 7 }]);
     expect(stats.perDay).toEqual([]);
+  });
+
+  it("reads the groups named inside Other, and leaves Other plain without them", () => {
+    const stats = parseStats({
+      majors: [{ label: "Data Science", count: 9 }, { label: "Other", count: 20, more: [{ label: "Math", count: 6 }, { label: "", count: 5 }], rest: "14" }],
+      top_schools: [{ label: "Other", count: 8, more: [], rest: 8 }],
+    });
+    expect(stats.majors).toEqual([{ label: "Data Science", count: 9 }, { label: "Other", count: 20, more: [{ label: "Math", count: 6 }], rest: 14 }]);
+    expect(stats.topSchools).toEqual([{ label: "Other", count: 8 }]);
+  });
+
+  it("the accounts counts are null until the database sends them, and zero stays zero", () => {
+    expect(parseStats({ hackers: 23, mentors_judges: 3 })).toMatchObject({ accounts: null, accountsSubmitted: null });
+    expect(parseStats({ accounts: 0, accounts_submitted: 0 })).toMatchObject({ accounts: 0, accountsSubmitted: 0 });
+    expect(parseStats({ accounts: "40", accounts_submitted: -2 })).toMatchObject({ accounts: 40, accountsSubmitted: 0 });
   });
 });
 

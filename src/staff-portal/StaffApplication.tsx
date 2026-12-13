@@ -7,13 +7,15 @@ import { portal } from '@/portal/paths'
 import { EVENT_CODE, currentEventId } from '@/portal/event'
 import { useFormDraft } from '@/portal/formDraft'
 import { requestReceivedEmail } from '@/portal/receivedEmail'
+import { ensureProfile } from '@/portal/profile'
 import { errorKind, friendlyError } from '@/lib/friendlyError'
 import { MAX_LENGTH, applicationErrorMessage, cleanLine, cleanText, isHttpsLink, isValidEmail } from '@/lib/applicantInput'
-import { LimitedTextarea, MultiSelect, PhoneInput, Req, isValidPhone, phoneProblem } from './formFields'
+import { LimitedTextarea, MultiSelect, PhoneInput, Req, isValidPhone, phoneProblem, storedPhone } from './formFields'
 import { ApplyWithAiNote, DraftNote, SignedOutNotice, focusField } from './formDraftUi'
 import { MENTOR_ONSITE_ACKNOWLEDGEMENT } from './config'
 import { STAFF_HEARD_ABOUT, UCSD_AFFILIATION } from './formOptions'
 import { PrivacyNotice } from './mlh'
+import { SPONSOR_CHALLENGE, forgetSponsorJudge, sponsorJudge, withSponsorJudge } from './sponsorJudge'
 
 type ApplicantType = 'mentor' | 'judge' | 'hybrid'
 
@@ -31,6 +33,7 @@ const trackOptions = [
   { value: 'defense_cybersecurity', label: 'Defense & Cybersecurity' },
   { value: 'finance', label: 'Finance' },
   { value: 'entertainment', label: 'Entertainment' },
+  { value: SPONSOR_CHALLENGE, label: 'Sponsor challenge' },
 ]
 
 
@@ -59,7 +62,9 @@ export default function StaffApplication() {
   const [error, setError] = useState<string | null>(null)
   const [showErrors, setShowErrors] = useState(false)
   const [expired, setExpired] = useState(false)
-  const draft = useFormDraft({ form: 'staff', eventCode: EVENT_CODE, userId: session?.user.id, blank })
+  // A sponsor's judge link (?sponsor=) starts the form with its answers picked.
+  const [start] = useState(() => withSponsorJudge(blank, sponsorJudge()))
+  const draft = useFormDraft({ form: 'staff', eventCode: EVENT_CODE, userId: session?.user.id, blank: start })
   // The Google account they signed in with (the one the form was opened with). The
   // database records this one whatever is sent, so the field is read-only.
   const [email] = useState(session?.user.email ?? '')
@@ -145,6 +150,9 @@ export default function StaffApplication() {
       return
     }
 
+    // applications.user_id needs the account's profiles row; a sign-in that never finished leaves none.
+    await ensureProfile(session.user.id, session.user.email)
+
     const { error: insertError } = await supabase.from('applications').insert({
       user_id: session.user.id,
       event_id: eventId,
@@ -153,7 +161,7 @@ export default function StaffApplication() {
       first_name: cleanLine(form.first_name),
       last_name: cleanLine(form.last_name),
       email: form.email.trim().toLowerCase(),
-      phone: form.phone.trim(),
+      phone: storedPhone(form.phone),
       applicant_type: form.applicant_type,
       organization: cleanLine(form.organization),
       role_title: cleanLine(form.role_title),
@@ -180,6 +188,7 @@ export default function StaffApplication() {
     // sends it once. Not awaited; if this tab closes first, the portal asks again on its next visit.
     void requestReceivedEmail(session.user.id)
     draft.clear()
+    forgetSponsorJudge()
     await queryClient.invalidateQueries({ queryKey: ['staff-application'] })
     navigate(portal.home, { replace: true, state: { justSubmitted: true } })
   }
@@ -262,7 +271,7 @@ export default function StaffApplication() {
                 <fieldset id="field-judging_track" className={cls('judging_track')}>
                   <legend>Which track would you be interested in judging? (select one) <Req /></legend>
                   <p className="sp-form-note">
-                    Judges from a DataHacks industry sponsor judge that sponsor's challenge. Everyone else judges one of the five tracks.
+                    Judging for a DataHacks sponsor? Pick Sponsor challenge and you'll judge only that sponsor's challenge. Everyone else judges one of the five tracks.
                   </p>
                   {trackOptions.map(option => (
                     <label className="sp-check" key={option.value} htmlFor={`track_${option.value}`} style={{ marginBottom: '8px' }}>

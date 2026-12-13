@@ -3,6 +3,7 @@
 // for anyone who skips the website; these keep a person from hitting them.
 // See docs/untrusted-input.md.
 
+import { GENERAL_CONTACT_EMAIL } from "@/staff-portal/config";
 import { friendlyError } from "./friendlyError";
 
 /**
@@ -11,7 +12,7 @@ import { friendlyError } from "./friendlyError";
  */
 export const MAX_LENGTH = {
   name: 80, // first_name, last_name [100], emergency contact's relationship [100]
-  short: 150, // city, school, major, organization, role, travel region, suggested food/activity, emergency contact's name [200]
+  short: 150, // city, school, major, minor, organization, role, travel region, suggested food/activity, emergency contact's name [200]
   link: 400, // every *_url [500]
   essay: 3000, // essays, travel note [4000]
   bio: 1500, // mentor blurb [4000]
@@ -75,7 +76,7 @@ export function birthdateBounds(today = new Date()) {
 
 const FIELD_LABEL: Record<string, string> = {
   first_name: "first name", last_name: "last name", email: "email", phone: "phone number",
-  country_of_residence: "country", city_of_residence: "city", school: "school", major: "major",
+  country_of_residence: "country", city_of_residence: "city", school: "school", major: "major", minor: "minor",
   organization: "company or lab", role_title: "role", travel_region: "travel origin",
   linkedin_url: "LinkedIn link", github_url: "GitHub link", devpost_url: "Devpost link", resume_url: "resume link",
   essay_proudest_project: "proudest project", essay_unique_thing: "something unique", essay_goal: "event goal",
@@ -102,6 +103,13 @@ export function applicationErrorMessage(error: { code?: string; message: string 
   // 23505 = unique violation: one application per account per event
   if (error.code === "23505") return "You've already applied. Your status is on the portal's Status page.";
   if (isApplicationsClosedError(error)) return error.message;
+  // 23503 = foreign key violation: applications.user_id needs the account's profiles row.
+  // The form makes it just before saving (portal/profile.ts), so this means that failed
+  // too; submitting again tries both again.
+  if (error.code === "23503") {
+    console.error("Couldn't save the application:", error);
+    return `We couldn't finish setting up your DataHacks account. Submit again in a minute; if it keeps happening, email ${GENERAL_CONTACT_EMAIL}.`;
+  }
   if (error.code === "23514") {
     const field = error.message.match(/application_([a-z_]+)_check/)?.[1];
     const label = field && FIELD_LABEL[field];

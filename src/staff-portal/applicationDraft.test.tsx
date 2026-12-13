@@ -5,14 +5,19 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 // The hacker and mentor/judge forms keep a draft of what's typed (localStorage, per
-// account and event), restore it, delete it after submitting or signing out, and
-// keep the answers on screen when the session ends mid-form.
+// account and event), restore it, delete it after submitting (signing out keeps it),
+// and keep the answers on screen when the session ends mid-form. Before saving an
+// application they make sure the account's profiles row exists (portal/profile.ts).
 
 const db = vi.hoisted(() => ({
   session: { user: { id: "u1", email: "ada@example.com" } } as null | { user: { id: string; email: string } },
   listeners: [] as ((event: string, session: unknown) => void)[],
   insertError: null as null | { code?: string; message: string },
   inserts: [] as Record<string, unknown>[],
+  profileError: null as null | { code?: string; message: string },
+  /** Writes in order: "profiles upsert" / "applications insert". */
+  writes: [] as string[],
+  upserts: [] as { row: Record<string, unknown>; options: unknown }[],
   invokes: [] as { name: string; body: unknown }[],
 }));
 
@@ -31,7 +36,16 @@ vi.mock("@/lib/supabaseClient", () => ({
       const result = async () => (table === "events" ? { data: { id: "event-1" }, error: null } : { data: [], error: null });
       const query = {
         select: () => query, eq: () => query, in: () => query, order: () => query, limit: result, maybeSingle: result,
-        insert: async (row: Record<string, unknown>) => { db.inserts.push(row); return { error: db.insertError }; },
+        insert: async (row: Record<string, unknown>) => {
+          db.writes.push(`${table} insert`);
+          db.inserts.push(row);
+          return { error: db.insertError };
+        },
+        upsert: async (row: Record<string, unknown>, options: unknown) => {
+          db.writes.push(`${table} upsert`);
+          db.upserts.push({ row, options });
+          return { error: db.profileError };
+        },
         then: (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) => result().then(resolve, reject),
       };
       return query;
@@ -52,6 +66,7 @@ import { forgetReceivedEmailRequests } from "@/portal/receivedEmail";
 import { signOutEverywhere } from "@/portal/signIn";
 import HackerApplication from "./HackerApplication";
 import StaffApplication from "./StaffApplication";
+import { rememberSponsorJudge, sponsorJudge } from "./sponsorJudge";
 import { GENDERS, GRADUATION_YEARS, HACKATHON_EXPERIENCE, HEARD_ABOUT, LEVELS_OF_STUDY, RACES, STAFF_HEARD_ABOUT } from "./formOptions";
 
 const HACKER_KEY = draftKey("hacker", EVENT_CODE, "u1");
@@ -118,6 +133,9 @@ beforeEach(() => {
   db.listeners = [];
   db.insertError = null;
   db.inserts = [];
+  db.profileError = null;
+  db.writes = [];
+  db.upserts = [];
   db.invokes = [];
   forgetReceivedEmailRequests();
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -135,7 +153,7 @@ describe("application drafts", () => {
     await mountWithSession();
     fireEvent.change(screen.getByLabelText(/First name/), { target: { value: "Ada" } });
     await waitFor(() => expect(savedForm(draftKey("hacker", EVENT_CODE, "u1"))?.first_name).toBe("Ada"), { timeout: 2000 });
-    expect(HACKER_KEY.startsWith("datahacks.")).toBe(true); // signOutEverywhere clears datahacks.*
+    expect(HACKER_KEY.startsWith("datahacks.draft.")).toBe(true); // signOutEverywhere keeps datahacks.draft.*
   });
 
   it("restores a saved draft when the form opens again", async () => {
@@ -164,14 +182,27 @@ describe("application drafts", () => {
     expect(localStorage.getItem(HACKER_KEY)).toBeNull();
   });
 
-  it("is deleted by signing out, and an open form doesn't write it back", async () => {
+  it("signing out with no form open keeps every saved draft, and clears the rest", async () => {
     saveDraft(valid);
+    saveDraft(staffDraft, STAFF_KEY);
+    localStorage.setItem("datahacks.waiverSigned", "1");
+    await signOutEverywhere();
+    expect(savedForm()?.first_name).toBe("Ada");
+    expect(savedForm(STAFF_KEY)?.first_name).toBe("Grace");
+    expect(localStorage.getItem("datahacks.waiverSigned")).toBeNull();
+  });
+
+  it("survives signing out, with the latest answers, while the rest of the portal's settings go", async () => {
+    saveDraft(valid);
+    localStorage.setItem("datahacks.waiverSigned", "1");
+    localStorage.setItem("sb-auth-auth-token", "{}");
     await mountWithSession();
-    await act(async () => { await signOutEverywhere(); });
-    expect(localStorage.getItem(HACKER_KEY)).toBeNull();
     fireEvent.change(screen.getByLabelText(/First name/), { target: { value: "Ada B." } });
-    await new Promise(r => setTimeout(r, 600));
-    expect(localStorage.getItem(HACKER_KEY)).toBeNull();
+    await act(async () => { await signOutEverywhere(); });
+    expect(localStorage.getItem("datahacks.waiverSigned")).toBeNull();
+    expect(localStorage.getItem("sb-auth-auth-token")).toBeNull();
+    await waitFor(() => expect(savedForm()?.first_name).toBe("Ada B."), { timeout: 2000 });
+    expect(savedForm()?.essay_goal).toBe(valid.essay_goal);
   });
 
   it("asks before leaving the page while there are unsubmitted answers", async () => {
@@ -272,7 +303,7 @@ describe("the mentor/judge form's \"How did you hear about DataHacks?\"", () => 
 });
 
 describe("the mentor/judge form's note for judges", () => {
-  const note = /Judges from a DataHacks industry sponsor judge that sponsor's challenge\. Everyone else judges one of the five tracks\./;
+  const note = /Judging for a DataHacks sponsor\? Pick Sponsor challenge and you'll judge only that sponsor's challenge\. Everyone else judges one of the five tracks\./;
 
   it("shows with the judging-track question for judges and for both, not for mentors", async () => {
     await mountWithSession("staff");
@@ -283,6 +314,71 @@ describe("the mentor/judge form's note for judges", () => {
     expect(screen.getByText(note).closest("fieldset")).toHaveAttribute("id", "field-judging_track");
     fireEvent.click(screen.getByLabelText("Both"));
     expect(screen.getByText(note)).toBeInTheDocument();
+  });
+});
+
+describe("a sponsor's judge link (/apply/mentor-judge/?sponsor=Name)", () => {
+  const TRACKS = ["Social Good", "Biotech & Life Sciences", "Defense & Cybersecurity", "Finance", "Entertainment"];
+  const submit = () => fireEvent.submit(screen.getByRole("button", { name: /Submit Application/ }).closest("form")!);
+  const company = () => screen.getByLabelText(/Company \/ lab you work for/) as HTMLInputElement;
+  const heardAbout = () => screen.getByRole("button", { name: /How did you hear about DataHacks/ });
+
+  it("starts the form with Sponsor challenge picked, the sponsor ticked and the company filled in", async () => {
+    rememberSponsorJudge(new URLSearchParams("sponsor=Pax Historia"));
+    await mountWithSession("staff");
+    expect(company().value).toBe("Pax Historia");
+    expect(heardAbout()).toHaveTextContent("DataHacks Industry Sponsor");
+    fireEvent.click(screen.getByLabelText("Judge"));
+    expect(screen.getByLabelText("Sponsor challenge")).toBeChecked();
+  });
+
+  it("hides nothing: the five tracks stay, and any answer can be changed", async () => {
+    rememberSponsorJudge(new URLSearchParams("sponsor=Pax Historia"));
+    await mountWithSession("staff");
+    fireEvent.click(screen.getByLabelText("Both"));
+    for (const track of TRACKS) expect(screen.getByLabelText(track)).not.toBeChecked();
+    fireEvent.click(screen.getByLabelText("Entertainment"));
+    expect(screen.getByLabelText("Entertainment")).toBeChecked();
+    expect(screen.getByLabelText("Sponsor challenge")).not.toBeChecked();
+    fireEvent.change(company(), { target: { value: "Pax Historia Inc." } });
+    expect(company().value).toBe("Pax Historia Inc.");
+  });
+
+  it("goes in with the application, and the device forgets the link once it's sent", async () => {
+    const rest = Object.fromEntries(Object.entries(staffDraft).filter(([k]) => !["judging_track", "heard_about", "organization"].includes(k)));
+    saveDraft(rest, STAFF_KEY);
+    rememberSponsorJudge(new URLSearchParams("sponsor=Pax Historia"));
+    await mountWithSession("staff");
+    submit();
+    expect(await screen.findByText("portal home")).toBeInTheDocument();
+    expect(db.inserts[0]).toMatchObject({
+      applicant_type: "judge", judging_track: "sponsor_challenge", organization: "Pax Historia", heard_about: ["DataHacks Industry Sponsor"],
+    });
+    expect(sponsorJudge()).toBeNull();
+  });
+
+  it("works without a name (?sponsor alone), leaving the company to them", async () => {
+    rememberSponsorJudge(new URLSearchParams("sponsor"));
+    await mountWithSession("staff");
+    expect(company().value).toBe("");
+    fireEvent.click(screen.getByLabelText("Judge"));
+    expect(screen.getByLabelText("Sponsor challenge")).toBeChecked();
+  });
+
+  it("doesn't touch the form without one", async () => {
+    await mountWithSession("staff");
+    expect(company().value).toBe("");
+    fireEvent.click(screen.getByLabelText("Judge"));
+    for (const track of [...TRACKS, "Sponsor challenge"]) expect(screen.getByLabelText(track)).not.toBeChecked();
+  });
+
+  it("anyone can pick Sponsor challenge themselves", async () => {
+    saveDraft({ ...staffDraft, judging_track: "" }, STAFF_KEY);
+    await mountWithSession("staff");
+    fireEvent.click(screen.getByLabelText("Sponsor challenge"));
+    submit();
+    expect(await screen.findByText("portal home")).toBeInTheDocument();
+    expect(db.inserts[0]).toMatchObject({ judging_track: "sponsor_challenge", organization: "Navy" });
   });
 });
 
@@ -310,6 +406,46 @@ describe("signed out mid-form", () => {
     expect(await screen.findByText(/You were signed out\./)).toBeInTheDocument();
     expect(screen.queryByText(/JWT/)).toBeNull();
     expect(savedForm()?.first_name).toBe("Ada");
+  });
+});
+
+describe("the account's profile row (applications.user_id references profiles)", () => {
+  it("the hacker form makes sure it exists, without overwriting one, before saving the application", async () => {
+    saveDraft(valid);
+    await mountWithSession();
+    fireEvent.submit(screen.getByRole("button", { name: /Submit application/ }).closest("form")!);
+    expect(await screen.findByText("portal home")).toBeInTheDocument();
+    expect(db.writes).toEqual(["profiles upsert", "applications insert"]);
+    expect(db.upserts).toEqual([{ row: { id: "u1", email: "ada@example.com" }, options: { onConflict: "id", ignoreDuplicates: true } }]);
+  });
+
+  it("so does the mentor/judge form", async () => {
+    saveDraft(staffDraft, STAFF_KEY);
+    await mountWithSession("staff");
+    fireEvent.submit(screen.getByRole("button", { name: /Submit Application/ }).closest("form")!);
+    expect(await screen.findByText("portal home")).toBeInTheDocument();
+    expect(db.writes).toEqual(["profiles upsert", "applications insert"]);
+  });
+
+  it("if that fails, the application still goes in", async () => {
+    saveDraft(valid);
+    db.profileError = { code: "", message: "TypeError: Load failed" };
+    await mountWithSession();
+    fireEvent.submit(screen.getByRole("button", { name: /Submit application/ }).closest("form")!);
+    expect(await screen.findByText("portal home")).toBeInTheDocument();
+    expect(db.inserts).toHaveLength(1);
+  });
+
+  it("a missing profile the database still refuses (23503) says so, not \"something went wrong\"", async () => {
+    saveDraft(valid);
+    db.profileError = { code: "", message: "TypeError: Load failed" };
+    db.insertError = { code: "23503", message: 'insert or update on table "applications" violates foreign key constraint "applications_user_id_fkey"' };
+    await mountWithSession();
+    fireEvent.submit(screen.getByRole("button", { name: /Submit application/ }).closest("form")!);
+    const alert = await screen.findByText(/couldn't finish setting up your DataHacks account/);
+    expect(alert).toHaveTextContent("Your answers are saved on this device.");
+    expect(screen.queryByText(/Something went wrong on our side/)).toBeNull();
+    expect(screen.getByLabelText(/First name/)).toHaveValue("Ada");
   });
 });
 
@@ -398,6 +534,14 @@ describe("submit errors", () => {
       dietary_restrictions: "Peanuts\nShellfish", shirt_size: "M", overnight_stay: "maybe", team_matching: "looking_for_team",
       logistics_source: "applicant",
     });
+  });
+
+  it("takes phone numbers from abroad, saved as + and the digits", async () => {
+    saveDraft({ ...valid, phone: "+44 7700 900123", emergency_contact_phone: "+44 20 7946 0958" });
+    await mountWithSession();
+    fireEvent.submit(screen.getByRole("button", { name: /Submit application/ }).closest("form")!);
+    expect(await screen.findByText("portal home")).toBeInTheDocument();
+    expect(db.inserts[0]).toMatchObject({ phone: "+447700900123", emergency_contact_phone: "+442079460958" });
   });
 
   it("leaves dietary restrictions out when blank", async () => {

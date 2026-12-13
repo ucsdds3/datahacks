@@ -74,11 +74,11 @@ select pg_temp.expect('all eight are nullable text',
                           'shirt_size', 'overnight_stay', 'team_matching', 'logistics_source')),
   'dietary_restrictions text YES, emergency_contact_name text YES, emergency_contact_phone text YES, '
   || 'emergency_contact_relation text YES, logistics_source text YES, overnight_stay text YES, shirt_size text YES, team_matching text YES');
-select pg_temp.expect('the review columns are still the only unreadable ones',
+select pg_temp.expect('only the organizer-only columns are unreadable (review, withdraw and edit)',
   (select string_agg(attname, ',' order by attname) from pg_attribute
     where attrelid = 'public.applications'::regclass and attnum > 0 and not attisdropped
       and not has_column_privilege('authenticated', 'public.applications', attname, 'SELECT')),
-  'decided_at,decided_by,decision,decision_version');
+  'decided_at,decided_by,decision,decision_version,edited_by,withdraw_reason,withdrawn_by,withdrawn_from_status');
 
 
 -- 2. The import fills them, and only the applicant reads them -----------------

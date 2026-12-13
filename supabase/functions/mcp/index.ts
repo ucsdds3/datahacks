@@ -59,9 +59,9 @@ const MLH_FIELDS = {
 const text = (value: unknown) => ({ content: [{ type: "text" as const, text: typeof value === "string" ? value : JSON.stringify(value, null, 2) }] });
 const failure = (message: string) => ({ ...text(message), isError: true });
 
-/** As the portal's Status page shows it: anything that isn't a released decision is still under review. */
+/** As the portal's Status page shows it: anything that isn't a released decision (or a withdrawal) is still under review. */
 const statusLabel = (status: string) =>
-  status === "accepted" || status === "waitlisted" || status === "rejected" ? status : "under review";
+  status === "accepted" || status === "waitlisted" || status === "rejected" || status === "withdrawn" ? status : "under review";
 
 const TYPE_LABEL: Record<string, string> = { hacker: "hacker", mentor: "mentor", judge: "judge", hybrid: "mentor and judge" };
 
@@ -176,7 +176,7 @@ Deno.serve(
               const application = await myApplication(event.id);
               const closed = closedMessage(event);
               // Applied before MLH was on and hasn't agreed yet: that's done on the portal.
-              const needsMlh = mlh && application?.applicant_type === "hacker" && application.status !== "rejected"
+              const needsMlh = mlh && application?.applicant_type === "hacker" && application.status !== "rejected" && application.status !== "withdrawn"
                 && (await mlhAgreed(event.id)) === false;
               return text({
                 signed_in_as: email,
@@ -211,7 +211,7 @@ Deno.serve(
               inputSchema: z.object({
                 first_name: z.string().describe(`First name, as on their ID. At most ${MAX_LENGTH.name} characters`),
                 last_name: z.string().describe(`Last name, as on their ID. At most ${MAX_LENGTH.name} characters`),
-                phone: z.string().describe("10-digit US phone number"),
+                phone: z.string().describe("10-digit US/Canadian phone number, or + and the country code for a number abroad (e.g. +44 20 7946 0958)"),
                 gender: enumOf(GENDERS),
                 race_ethnicity: z.array(enumOf(RACES)).min(1).describe("Pick all that apply"),
                 birthdate: z.string().describe("YYYY-MM-DD. DataHacks is for people 18 and over"),
@@ -220,6 +220,7 @@ Deno.serve(
                 level_of_study: enumOf(LEVELS_OF_STUDY),
                 school: z.string().describe(`Full name of their school, e.g. University of California, San Diego. At most ${MAX_LENGTH.short} characters`),
                 major: z.string().describe(`At most ${MAX_LENGTH.short} characters`),
+                minor: z.string().optional().describe(`Their minor, if they have one (optional, at most ${MAX_LENGTH.short} characters)`),
                 graduation_year: enumOf(graduationYears()).describe("Expected graduation year"),
                 hackathon_experience: enumOf(HACKATHON_EXPERIENCE).describe("How many hackathons they've been to"),
                 attended_before: z.boolean().describe("Have they attended DataHacks before?"),
@@ -236,7 +237,7 @@ Deno.serve(
                 suggested_activity: z.string().describe(`Suggest an activity we should run at DataHacks (e.g. a Smash tournament, a 5K). Their own idea, one line, at most ${MAX_LENGTH.short} characters`),
                 heard_about: z.array(enumOf(HEARD_ABOUT)).min(1).describe("How they heard about DataHacks; pick all that apply"),
                 emergency_contact_name: z.string().describe(`Their emergency contact's name. At most ${MAX_LENGTH.short} characters`),
-                emergency_contact_phone: z.string().describe("Their emergency contact's 10-digit US phone number"),
+                emergency_contact_phone: z.string().describe("Their emergency contact's phone: 10-digit US/Canadian, or + and the country code for a number abroad"),
                 emergency_contact_relation: z.string().describe(`How the emergency contact is related to them (e.g. parent, sibling, friend). At most ${MAX_LENGTH.name} characters`),
                 dietary_restrictions: z.string().optional().describe(`Food allergies or dietary restrictions (optional; leave out if none). At most ${MAX_LENGTH.brief} characters`),
                 shirt_size: enumOf(SHIRT_SIZES).describe("Their T-shirt size"),
@@ -263,13 +264,13 @@ Deno.serve(
               inputSchema: z.object({
                 first_name: z.string().describe(`At most ${MAX_LENGTH.name} characters`),
                 last_name: z.string().describe(`At most ${MAX_LENGTH.name} characters`),
-                phone: z.string().describe("10-digit US phone number"),
+                phone: z.string().describe("10-digit US/Canadian phone number, or + and the country code for a number abroad (e.g. +44 20 7946 0958)"),
                 organization: z.string().describe(`Company or lab they work for. At most ${MAX_LENGTH.short} characters`),
                 role_title: z.string().describe(`Their role at that company or institute. At most ${MAX_LENGTH.short} characters`),
                 linkedin_url: z.string().describe("Link to their LinkedIn profile, starting with https://"),
                 ucsd_affiliation: enumOf(UCSD_AFFILIATIONS).describe("UCSD student, alumni, faculty member, or not affiliated with UCSD (none)"),
                 applicant_type: enumOf(STAFF_TYPES).describe("mentor, judge, or hybrid (both)"),
-                judging_track: enumOf(JUDGING_TRACKS).optional().describe("Judges and hybrids only: the track they'd like to judge. Judges from a DataHacks industry sponsor judge that sponsor's challenge; everyone else judges one of the five tracks"),
+                judging_track: enumOf(JUDGING_TRACKS).optional().describe("Judges and hybrids only: the track they'd like to judge. Judges from a DataHacks industry sponsor pick sponsor_challenge and judge only that sponsor's challenge; everyone else judges one of the five tracks"),
                 bio: z.string().optional().describe(`Mentors and hybrids only, optional: a short blurb shown to hackers on the mentor calendar, up to ${MAX_LENGTH.bio} characters, in their own words. Leave it out and organizers write one`),
                 heard_about: z.array(enumOf(STAFF_HEARD_ABOUT)).min(1).describe("How they heard about DataHacks; pick all that apply"),
                 acknowledged_in_person_judging: z.boolean().optional().describe("Judges and hybrids: they understand online judging isn't allowed, judges must be there in person"),

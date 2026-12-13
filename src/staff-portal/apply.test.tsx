@@ -41,6 +41,7 @@ vi.mock("@/lib/supabaseClient", () => ({
 import { AuthProvider } from "@/context/AuthContext";
 import { closedTitle } from "@/portal/event";
 import { ApplyLayout } from "./Apply";
+import { sponsorJudge } from "./sponsorJudge";
 import { act } from "@testing-library/react";
 import { useParams } from "react-router-dom";
 
@@ -78,6 +79,22 @@ describe("who gets which sign-in page", () => {
     db.session = null;
     renderApply("/portal/apply/mentor-judge/");
     expect(await screen.findByRole("heading", { name: "mentor login" })).toBeTruthy();
+  });
+
+  it("a sponsor's judge link is remembered before the sign-in redirect drops ?sponsor=", async () => {
+    db.session = null;
+    localStorage.clear();
+    renderApply("/portal/apply/mentor-judge/?sponsor=Pax%20Historia");
+    expect(await screen.findByRole("heading", { name: "mentor login" })).toBeTruthy();
+    expect(sponsorJudge()).toEqual({ name: "Pax Historia" });
+  });
+
+  it("?sponsor on the hacker form means nothing", async () => {
+    db.session = null;
+    localStorage.clear();
+    renderApply("/portal/apply/hacker/?sponsor=Pax%20Historia");
+    expect(await screen.findByRole("heading", { name: "hacker login" })).toBeTruthy();
+    expect(sponsorJudge()).toBeNull();
   });
 
   it("a signed-out hacker link goes to the hacker sign-in", async () => {

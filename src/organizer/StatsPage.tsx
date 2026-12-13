@@ -1,10 +1,10 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
 import { TIMELINE } from "@/staff-portal/config";
 import DailyChart from "./DailyChart";
 import { STATS_REFRESH_MS, useStats } from "./data";
 import { isPreview } from "./preview";
-import { computeStats, pacificDay, share, type Breakdown, type DecisionCount, type Stats } from "./stats";
+import { computeStats, pacificDay, share, type Breakdown, type DecisionCount, type Item, type LogisticsTally, type Stats } from "./stats";
 import "./checkin.css";
 import "./stats.css";
 
@@ -107,7 +107,8 @@ function StatsTabs({ tab, onChange, counts }: { tab: Tab; onChange: (tab: Tab) =
 function HackerStats({ stats, hasRoster }: { stats: Stats; hasRoster: boolean }) {
   const tiles: Tile[] = [
     {
-      label: "Applications", big: num(stats.hackers), sub: `hackers submitted · ${num(stats.hackerDrafts)} drafts`,
+      label: "Applications", big: num(stats.hackers),
+      sub: `hackers submitted · ${num(stats.hackerDrafts)} drafts${stats.hackerWithdrawn > 0 ? ` · ${num(stats.hackerWithdrawn)} withdrawn` : ""}`,
       note: `+${num(stats.recent.today)} today · +${num(stats.recent.week)} in 7 days`,
     },
     { label: "Goal progress", big: `${Math.round(stats.progress * 100)}%`, sub: `of the ${num(stats.goal)} applicant goal`, meter: Math.min(stats.progress * 100, 100) },
@@ -157,6 +158,7 @@ function HackerStats({ stats, hasRoster }: { stats: Stats; hasRoster: boolean })
           foot="As typed, grouped ignoring capitals, spaces and punctuation." />
         <BarCard title="Country of residence" breakdown={stats.hacker.country} sub={`${num(stats.hacker.country.distinct)} countries`} />
         <Travel stats={stats} />
+        <EventDetails logistics={stats.hacker.logistics} />
         <section className="sp-card og-st-card">
           <div className="og-st-card-head"><h3>Gender</h3><span className="og-st-tag">organizers only</span></div>
           <Bars breakdown={stats.hacker.gender} />
@@ -180,7 +182,7 @@ function StaffStats({ stats, hasRoster }: { stats: Stats; hasRoster: boolean }) 
     return { label, big: num(n), sub: `${share(n, staff.total) || "0%"} ${sub}` };
   };
   const tiles: Tile[] = [
-    { label: "Applications", big: num(staff.total), sub: `submitted · ${num(staff.drafts)} drafts` },
+    { label: "Applications", big: num(staff.total), sub: `submitted · ${num(staff.drafts)} drafts${staff.withdrawn > 0 ? ` · ${num(staff.withdrawn)} withdrawn` : ""}` },
     role("mentor", "Mentors", "of applicants"),
     role("judge", "Judges", "of applicants"),
     role("hybrid", "Mentor & judge", "applied for both"),
@@ -261,18 +263,30 @@ function Goal({ stats }: { stats: Stats }) {
   );
 }
 
+/** Ranked bars. A rolled-up "Other" opens to list every answer it holds, under it, on the same scale. */
 function Bars({ breakdown, tone = "lava" }: { breakdown: Breakdown; tone?: "lava" | "teal" }) {
+  const [open, setOpen] = useState(false);
   if (breakdown.items.length === 0) return <p className="og-st-none">No answers yet.</p>;
   const max = Math.max(...breakdown.items.map(i => i.count), 1);
+  const bar = (i: Item, className?: string, label: ReactNode = i.label) => (
+    <li key={i.key} className={className}>
+      <span className="og-st-label">{label}</span>
+      <span className="og-st-num">{num(i.count)}<small>{share(i.count, breakdown.answered)}</small></span>
+      <span className="og-st-bar" aria-hidden><span style={{ width: `${Math.min(1, i.count / max) * 100}%` }} /></span>
+    </li>
+  );
   return (
     <ol className={`og-st-bars ${tone}`}>
-      {breakdown.items.map(i => (
-        <li key={i.key} className={i.rest ? "other" : i.count === 0 ? "zero" : undefined}>
-          <span className="og-st-label">{i.label}{i.rest ? <small> · {num(i.rest)} more</small> : null}</span>
-          <span className="og-st-num">{num(i.count)}<small>{share(i.count, breakdown.answered)}</small></span>
-          <span className="og-st-bar" aria-hidden><span style={{ width: `${(i.count / max) * 100}%` }} /></span>
-        </li>
-      ))}
+      {breakdown.items.map(i => i.restItems?.length ? (
+        <Fragment key={i.key}>
+          {bar(i, "other", (
+            <button type="button" className="og-st-more" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+              {i.label}<small> · {num(i.rest ?? i.restItems.length)} more · {open ? "hide" : "show all"}</small>
+            </button>
+          ))}
+          {open && i.restItems.map(r => bar(r, "rest"))}
+        </Fragment>
+      ) : bar(i, i.rest ? "other" : i.count === 0 ? "zero" : undefined, <>{i.label}{i.rest ? <small> · {num(i.rest)} more</small> : null}</>))}
     </ol>
   );
 }
@@ -320,6 +334,37 @@ function Travel({ stats }: { stats: Stats }) {
           <p className="og-st-foot">Shares are of the {num(yes)} who asked. Places are as typed, grouped ignoring capitals and punctuation.</p>
         </>
       )}
+    </section>
+  );
+}
+
+type DetailsScope = "accepted" | "all";
+
+/** Hackers' shirt sizes, dietary restrictions and overnight stays, for ordering and planning. Organizers only, never on the public stats. */
+function EventDetails({ logistics }: { logistics: Record<DetailsScope, LogisticsTally> }) {
+  const [scope, setScope] = useState<DetailsScope>(() => (logistics.accepted.people > 0 ? "accepted" : "all"));
+  const t = logistics[scope];
+  return (
+    <section className="sp-card og-st-card">
+      <div className="og-st-card-head"><h3>Event details</h3><span className="og-st-tag">organizers only</span></div>
+      <div className="og-school-filter" role="group" aria-label="Whose event details">
+        {(["accepted", "all"] as const).map(s => (
+          <button key={s} type="button" className={`sp-button${scope === s ? " primary" : ""}`} aria-pressed={scope === s} onClick={() => setScope(s)}>
+            {s === "accepted" ? "Accepted" : "All applicants"} ({num(logistics[s].people)})
+          </button>
+        ))}
+      </div>
+      <h4>T-shirt sizes</h4>
+      <Bars breakdown={t.shirts} />
+      <h4>Dietary restrictions</h4>
+      <p className="og-st-big-line"><strong>{num(t.diet.with)}</strong> with one <small>{num(t.diet.without)} without</small></p>
+      {t.diet.with > 0 && <Bars breakdown={t.diet.answers} />}
+      <h4>Staying overnight</h4>
+      <Bars breakdown={t.overnight} />
+      <p className="og-st-foot">
+        Accepted is everyone picked to accept, released or not. Dietary answers are as typed; "None" and "N/A" count as without.
+        {t.missing > 0 && ` ${num(t.missing)} haven't answered these (they applied before they were asked).`}
+      </p>
     </section>
   );
 }

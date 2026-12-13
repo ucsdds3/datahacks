@@ -7,13 +7,14 @@ import { portal } from '@/portal/paths'
 import { EVENT_CODE, currentEventId } from '@/portal/event'
 import { useFormDraft } from '@/portal/formDraft'
 import { requestReceivedEmail } from '@/portal/receivedEmail'
+import { ensureProfile } from '@/portal/profile'
 import { errorKind, friendlyError } from '@/lib/friendlyError'
 import { formatPacificDate } from '@/lib/pacificTime'
 import { TIMELINE } from './config'
 import { MLH_REQUIRED_KEY, MLH_REQUIRED_MESSAGE, MlhCheckboxes, PrivacyNotice, isMlhRefusal, mlhInputId, mlhProblem, useMlhOn, type MlhField } from './mlh'
 import { indexSchools, searchSchools } from './schoolSearch'
 import { MAX_LENGTH, applicationErrorMessage, birthdateBounds, cleanLine, cleanText, isHttpsLink } from '@/lib/applicantInput'
-import { Combobox, DateInput, LimitedTextarea, MultiSelect, PhoneInput, Req, Select, YesNo, phoneProblem } from './formFields'
+import { Combobox, DateInput, LimitedTextarea, MultiSelect, PhoneInput, Req, Select, YesNo, phoneProblem, storedPhone } from './formFields'
 import { ApplyWithAiNote, DraftNote, SignedOutNotice, focusField } from './formDraftUi'
 import {
   COUNTRIES, GENDERS, GRADUATION_YEARS, HACKATHON_EXPERIENCE, HEARD_ABOUT, LEVELS_OF_STUDY, OVERNIGHT_STAY, RACES, SCHOOLS,
@@ -30,7 +31,7 @@ const REGULAR_LABEL = formatPacificDate(TIMELINE.regularDeadline, { month: 'long
 const blank = {
   first_name: '', last_name: '', phone: '', gender: '', race_ethnicity: [] as string[], birthdate: '',
   country_of_residence: 'United States', city_of_residence: '', level_of_study: '', school: '',
-  major: '', graduation_year: '', hackathon_experience: '', attended_before: null as boolean | null,
+  major: '', minor: '', graduation_year: '', hackathon_experience: '', attended_before: null as boolean | null,
   linkedin_url: '', github_url: '', devpost_url: '', resume_url: '',
   essay_proudest_project: '', essay_unique_thing: '', essay_goal: '', funniest_joke: '', lifetime_goal: '',
   suggested_food: '', suggested_activity: '',
@@ -154,6 +155,9 @@ export default function HackerApplication() {
       return
     }
 
+    // applications.user_id needs the account's profiles row; a sign-in that never finished leaves none.
+    await ensureProfile(session.user.id, session.user.email)
+
     const travel = form.wants_travel_stipend
     // MLH's answers only go in while it's on (a database from before the switch has no such columns).
     const { mlh_code_of_conduct, mlh_data_sharing, mlh_emails_opt_in, ...answers } = form
@@ -168,9 +172,12 @@ export default function HackerApplication() {
       ...(mlh ? { mlh_code_of_conduct, mlh_data_sharing, mlh_emails_opt_in } : {}),
       first_name: cleanLine(form.first_name),
       last_name: cleanLine(form.last_name),
+      phone: storedPhone(form.phone),
       city_of_residence: cleanLine(form.city_of_residence),
       school: cleanLine(form.school),
       major: cleanLine(form.major),
+      // Only when filled in: a blank form never names the column, so submits keep working if the site deploys first.
+      ...(cleanLine(form.minor) ? { minor: cleanLine(form.minor) } : {}),
       essay_proudest_project: cleanText(form.essay_proudest_project),
       essay_unique_thing: cleanText(form.essay_unique_thing),
       essay_goal: cleanText(form.essay_goal),
@@ -179,6 +186,7 @@ export default function HackerApplication() {
       suggested_food: cleanLine(form.suggested_food),
       suggested_activity: cleanLine(form.suggested_activity),
       emergency_contact_name: cleanLine(form.emergency_contact_name),
+      emergency_contact_phone: storedPhone(form.emergency_contact_phone),
       emergency_contact_relation: cleanLine(form.emergency_contact_relation),
       dietary_restrictions: cleanText(form.dietary_restrictions) || null,
       overnight_stay: OVERNIGHT_STAY[form.overnight_stay],
@@ -279,6 +287,9 @@ export default function HackerApplication() {
           </div>
           <label>Major <Req />
             <input required maxLength={MAX_LENGTH.short} {...text('major')} />
+          </label>
+          <label>Minor <span>(optional)</span>
+            <input maxLength={MAX_LENGTH.short} {...text('minor')} />
           </label>
           <label>Expected graduation year <Req />
             <Select options={GRADUATION_YEARS} value={form.graduation_year} onChange={v => update('graduation_year', v)} />

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Check } from "lucide-react";
 import { useStaffPortal } from "./StaffPortalContext";
-import { TIMELINE, applicationBatch, type ApplicationStatus } from "./config";
+import { GENERAL_CONTACT_EMAIL, TIMELINE, applicationBatch, type ApplicationStatus } from "./config";
 import WaitlistOptIn from "./WaitlistOptIn";
 import { MlhConsentCard } from "./mlh";
 import { NetherStatusArt } from "./nether/NetherArt";
@@ -13,6 +13,7 @@ export const STATUS_LABEL: Record<ApplicationStatus, string> = {
   accepted: "Accepted",
   waitlisted: "Waitlisted",
   rejected: "Not accepted",
+  withdrawn: "Withdrawn",
 };
 
 // Pacific time, wherever the applicant is: the priority deadline is 11:59 PM Pacific on Nov 30.
@@ -23,6 +24,7 @@ const DECISION_TEXT: Record<ApplicationStatus, string> = {
   accepted: "You're in! The handbook, run of show and liability waiver are now open in the sidebar.",
   waitlisted: "You're on the waitlist. We'll email you if a spot opens up.",
   rejected: "We couldn't offer you a spot this year. Thank you for applying, and we hope to see you next time.",
+  withdrawn: `Your application was withdrawn. Questions? Email ${GENERAL_CONTACT_EMAIL}.`,
 };
 
 type Step = { title: string; detail: string; done: boolean };
@@ -77,7 +79,7 @@ export default function Dashboard() {
       </header>
 
       {/* MLH's agreements, for hackers who applied before MLH was switched on (not for people who weren't accepted). */}
-      {portal === "hacker" && status !== "rejected" && <MlhConsentCard preview={preview} />}
+      {portal === "hacker" && status !== "rejected" && status !== "withdrawn" && <MlhConsentCard preview={preview} />}
       {portal === "hacker" && status === "waitlisted" && <WaitlistOptIn preview={preview} />}
 
       <section className="sp-card sp-status-card" data-status={status} aria-labelledby="sp-status-heading">

@@ -23,11 +23,18 @@ const daysBefore = (date: string, n: number) => {
   return new Date(Date.UTC(y, m - 1, d - n)).toISOString().slice(0, 10);
 };
 
-/** Shares of `total` for the named groups, the rest in "Other" (as the database folds groups under 5). */
-const split = (total: number, shares: [string, number][]): Bucket[] => {
+/**
+ * Shares of `total` for the named groups, the rest in "Other" (as the database folds groups under 5). Past `top`,
+ * named groups go into Other too, listed in its `more`, as the database sends them.
+ */
+const split = (total: number, shares: [string, number][], top = Infinity): Bucket[] => {
   const named = shares.map(([label, share]) => ({ label, count: Math.round(total * share) })).filter(b => b.count >= 5);
-  const other = total - named.reduce((sum, b) => sum + b.count, 0);
-  return other >= 5 ? [...named, { label: "Other", count: other }] : named;
+  const shown = named.slice(0, top);
+  const more = named.slice(top);
+  const other = total - shown.reduce((sum, b) => sum + b.count, 0);
+  if (other < 5) return shown;
+  const rest = other - more.reduce((sum, b) => sum + b.count, 0);
+  return [...shown, more.length ? { label: "Other", count: other, more, rest } : { label: "Other", count: other }];
 };
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -38,8 +45,9 @@ export async function previewStats(mode: string): Promise<PublicStats> {
   if (mode === "paused") throw new StatsPausedError();
   if (mode === "empty") {
     return {
-      hackers: 0, schools: 0, firstTime: 0, attendedBefore: 0, countries: 0, mentorsJudges: 2,
-      topSchools: [], levels: [], majors: [], graduationYears: [], perDay: [{ date: pacificToday(), count: 0, total: 0 }],
+      hackers: 0, schools: 0, firstTime: 0, attendedBefore: 0, countries: 0, mentorsJudges: 2, accounts: 9, accountsSubmitted: 2,
+      topSchools: [], levels: [], majors: [], graduationYears: [], food: [], activities: [],
+      perDay: [{ date: pacificToday(), count: 0, total: 0 }],
     };
   }
 
@@ -52,6 +60,8 @@ export async function previewStats(mode: string): Promise<PublicStats> {
     return { date: daysBefore(today, counts.length - 1 - i), count, total };
   });
   const hackers = total;
+  // Most mentors and judges apply from an account; some accounts only have a draft, or nothing yet.
+  const accountsSubmitted = hackers + 31;
 
   return {
     hackers,
@@ -60,6 +70,8 @@ export async function previewStats(mode: string): Promise<PublicStats> {
     attendedBefore: Math.round(hackers * 0.18),
     countries: 6,
     mentorsJudges: 37,
+    accounts: accountsSubmitted + Math.round(hackers * 0.38) + arrivals,
+    accountsSubmitted,
     topSchools: split(hackers, [
       ["University of California, San Diego", 0.52],
       ["University of California, Irvine", 0.07],
@@ -74,7 +86,6 @@ export async function previewStats(mode: string): Promise<PublicStats> {
       ["Undergraduate (3+ year: bachelor's)", 0.71],
       ["Graduate (master's, doctoral)", 0.17],
       ["Undergraduate (2-year: community college, associate's)", 0.06],
-      ["High school", 0.025],
     ]),
     majors: split(hackers, [
       ["Data Science", 0.31],
@@ -85,7 +96,7 @@ export async function previewStats(mode: string): Promise<PublicStats> {
       ["Electrical Engineering", 0.04],
       ["Economics", 0.035],
       ["Bioengineering", 0.03],
-    ]),
+    ], 6),
     graduationYears: split(hackers, [
       ["2026", 0.08],
       ["2027", 0.29],
@@ -93,6 +104,15 @@ export async function previewStats(mode: string): Promise<PublicStats> {
       ["2029", 0.22],
       ["2030", 0.08],
       ["Already graduated", 0.03],
+    ]),
+    // Groups overlap (one answer can name two things), so these shares add up to more than 1.
+    food: split(hackers, [
+      ["Boba", 0.22], ["Tacos & burritos", 0.08], ["Chicken & wings", 0.075], ["Pizza", 0.066], ["Indian food", 0.062],
+      ["Chipotle", 0.06], ["Desserts", 0.06], ["Sandwiches", 0.055], ["Poke bowls", 0.054], ["Burgers", 0.036],
+    ]),
+    activities: split(hackers, [
+      ["Other video games", 0.16], ["Poker", 0.09], ["Run & races", 0.08], ["Smash Bros", 0.078], ["Mario Kart", 0.064],
+      ["Board & card games", 0.043], ["Trivia & quizzes", 0.04], ["Karaoke", 0.034], ["Basketball", 0.025],
     ]),
     perDay,
   };

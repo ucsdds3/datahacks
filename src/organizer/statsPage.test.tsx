@@ -68,4 +68,19 @@ describe("organizer stats tabs", () => {
     fireEvent.keyDown(hackers, { key: "ArrowLeft" });
     expect(staff).toHaveAttribute("aria-selected", "true");
   });
+
+  it("Other opens to list every answer it holds, and closes again", () => {
+    render(<StatsPage eventId="preview-event" />);
+    const card = screen.getByRole("heading", { name: "Majors" }).closest("section")!;
+    const other = within(card).getByRole("button", { name: /^Other · \d+ more · show all$/ });
+    const before = within(card).getAllByRole("listitem").length;
+    expect(other).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(other);
+    expect(other).toHaveAttribute("aria-expanded", "true");
+    expect(other).toHaveTextContent(/hide$/);
+    const shown = Number(/· (\d+) more/.exec(other.textContent!)![1]);
+    expect(within(card).getAllByRole("listitem")).toHaveLength(before + shown);
+    fireEvent.click(other);
+    expect(within(card).getAllByRole("listitem")).toHaveLength(before);
+  });
 });
