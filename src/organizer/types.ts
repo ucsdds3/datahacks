@@ -109,6 +109,11 @@ export type ListApplication = Pick<Application, (typeof LIST_FIELDS)[number]> & 
  */
 export type Row = ListApplication & {
   code: string | null; checkedIn: boolean; passSentAt: string | null; waiverSignedAt: string | null;
+  /**
+   * Hackers' travel reimbursement (travel.ts). null: they can't get one (UCSD, or didn't ask).
+   * Missing when the amounts couldn't be read (a database from before them).
+   */
+  travel?: Travel | null;
   /** Hackers' MLH agreements (docs/mlh.md). Missing when they couldn't be read (a database from before MLH). */
   mlh?: MlhConsent;
   /**
@@ -118,6 +123,13 @@ export type Row = ListApplication & {
    */
   attendance?: { answer: Attendance; at: string } | null;
 };
+
+/**
+ * The most a hacker can be reimbursed for travel, in whole dollars: what the
+ * database suggests from their distance, an organizer's own amount if one was
+ * saved, and the one that counts (the override, else the suggestion).
+ */
+export type Travel = { suggested: number; override: number | null; effective: number };
 
 /** A hacker's answers to MLH's checkboxes, with when each was given (null: not given). */
 export type MlhConsent = {

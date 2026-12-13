@@ -1,5 +1,6 @@
 import type { Quota, ReleasedRow, SendResult, StageOutcome, WalletPassResult } from "./data";
-import { LIST_FIELDS, REVIEW_FIELDS, type Application, type Decision, type ListApplication, type Row, type Status } from "./types";
+import { travelFor } from "./travel";
+import { LIST_FIELDS, REVIEW_FIELDS, type Application, type Decision, type ListApplication, type Row, type Status, type Travel } from "./types";
 import type { MlhExportApp } from "./mlhExport";
 import type { Logistics } from "./logistics";
 
@@ -41,7 +42,10 @@ const base: Omit<Application, "id" | "applicant_type" | "status" | "first_name" 
 };
 
 /** A whole sample application plus its roster fields; the tables only get the list columns of it. */
-type Sample = Application & Pick<Row, "code" | "checkedIn" | "passSentAt" | "waiverSignedAt" | "mlh" | "attendance">;
+type Sample = Application & Pick<Row, "code" | "checkedIn" | "passSentAt" | "waiverSignedAt" | "mlh" | "attendance"> & {
+  /** An organizer's travel reimbursement amount; without one the suggestion applies (travel.ts). */
+  travelOverride?: number | null;
+};
 
 const hacker = (id: number, first: string, last: string, school: string, extra: Partial<Sample> = {}): Sample => ({
   ...base, id: `h${id}`, applicant_type: "hacker", status: "submitted", first_name: first, last_name: last,
@@ -72,7 +76,7 @@ const staff = (id: number, first: string, last: string, type: Application["appli
 
 let rows: Sample[] = [
   hacker(1, "Ava", "Chen", "UC San Diego", { submitted_at: "2026-11-02T10:00:00-08:00" }),
-  hacker(2, "Ben", "Ortiz", "UC Irvine", { decision: "accepted", decided_by: "tijil@ds3.club", decided_at: "2026-12-04T15:04:00-08:00", decision_version: 1 }),
+  hacker(2, "Ben", "Ortiz", "UC Irvine", { wants_travel_stipend: true, travel_region: "Irvine, CA", travel_method: "Train", travel_distance: "50–200 miles", decision: "accepted", decided_by: "tijil@ds3.club", decided_at: "2026-12-04T15:04:00-08:00", decision_version: 1 }),
   hacker(3, "Chloe", "Nguyen", "UC San Diego", { submitted_at: "2026-12-05T09:00:00-08:00", decision: "waitlisted" }),
   hacker(4, "Dev", "Patel", "SDSU", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z", code: "DH27-H001", checkedIn: true, passSentAt: "2026-12-01T00:05:00Z", waiverSignedAt: "2026-12-02T18:00:00Z", attendance: { answer: "confirmed", at: "2026-12-01T09:00:00Z" } }),
   hacker(5, "Ema", "Rossi", "UCLA", { status: "rejected", decision: "rejected", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z" }),
@@ -81,13 +85,22 @@ let rows: Sample[] = [
   hacker(8, "Hana", "Sato", "UC San Diego", { decision: "rejected", decision_version: 1 }),
   hacker(11, "Ivan", "Reyes", "UC Riverside", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z", code: "DH27-H003", attendance: { answer: "declined", at: "2026-12-03T17:30:00Z" } }),
   hacker(9, "Wren", "Example", "UC San Diego", { status: "withdrawn", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z" }),
+  // Accepted from further away, for the travel reimbursement counter and dropdown.
+  hacker(14, "Omar", "Example", "Georgia Institute of Technology", { decision: "accepted", decision_version: 1, city_of_residence: "Atlanta",
+    wants_travel_stipend: true, travel_region: "Atlanta, GA", travel_method: "Plane", travel_distance: "Over 500 miles" }),
+  hacker(15, "Priya", "Example", "University of Michigan", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", code: "DH27-H004", city_of_residence: "Ann Arbor",
+    wants_travel_stipend: true, travel_region: "Ann Arbor, Michigan", travel_method: "Plane", travel_distance: "Over 500 miles" }),
+  hacker(16, "Quinn", "Example", "University of Toronto", { decision: "accepted", decision_version: 1, city_of_residence: "Toronto", country_of_residence: "Canada",
+    wants_travel_stipend: true, travel_region: "Toronto, Canada", travel_method: "Plane", travel_distance: "From outside the US", travelOverride: 75 }),
+  hacker(17, "Rosa", "Example", "Stanford University", { decision: "accepted", decision_version: 1, city_of_residence: "Palo Alto",
+    wants_travel_stipend: true, travel_region: "Palo Alto, CA", travel_method: "Car", travel_distance: "200–500 miles" }),
   // More to review, with answers as long as real ones, so the drawer can be gone through like a real batch.
   ...([["Ivy", "Park", "UC San Diego"], ["Jon", "Reyes", "UC Berkeley"], ["Kai", "Mori", "UC San Diego"], ["Lena", "Okafor", "Cal Poly SLO"], ["Milo", "Singh", "UC San Diego"], ["Noor", "Aziz", "UC Riverside"]] as const)
     .map(([first, last, school], i) => hacker(20 + i, first, last, school, {
       submitted_at: `2026-11-${10 + i}T14:00:00-08:00`, major: ["Data Science", "Cognitive Science", "Math-CS", "Statistics", "Bioinformatics", "Economics"][i],
       minor: i % 2 ? "Design" : null, graduation_year: String(2027 + (i % 3)), hackathon_experience: ["None", "1-2", "3-5", "6+"][i % 4],
       resume_url: "https://drive.google.com/file/d/example/view", devpost_url: i % 2 ? "https://devpost.com/example" : null,
-      wants_travel_stipend: i % 3 === 1, travel_region: i % 3 === 1 ? "Northern California" : null, travel_method: i % 3 === 1 ? "Flight" : null,
+      wants_travel_stipend: i % 3 === 1, travel_region: i % 3 === 1 ? "Northern California" : null, travel_method: i % 3 === 1 ? "Plane" : null, travel_distance: i % 3 === 1 ? "200–500 miles" : null,
       essay_proudest_project: "Last spring I built a dashboard for a campus food pantry that tracks what comes in and what runs out. I scraped two years of their paper sign-in sheets into a spreadsheet, cleaned it, and fit a simple seasonal model so volunteers know what to ask donors for each week.\n\nThe model was the easy part. The hard part was getting volunteers to trust it, so I added a page that shows last week's guess next to what actually happened. They still use it.",
       essay_unique_thing: "I've spent three years tutoring intro statistics, so I'm good at explaining a result to someone who doesn't want to hear about p-values. On a team I'm usually the one who writes the README and gives the demo.",
       essay_goal: "I want to finish something with strangers. Most of my projects are solo or with friends, and I'd like to learn how other people split up work when there are only 24 hours.",
@@ -102,6 +115,7 @@ export const previewRows = (): Row[] => rows.map(r => ({
   code: r.code, checkedIn: r.checkedIn, passSentAt: r.passSentAt, waiverSignedAt: r.waiverSignedAt,
   ...(r.mlh ? { mlh: r.mlh } : {}),
   ...(r.applicant_type === "hacker" ? { attendance: r.attendance ?? null } : {}),
+  travel: travelFor(r, r.travelOverride),
 }));
 
 /** The MLH export's columns for the sample hackers who agreed to share their data. */
@@ -117,8 +131,17 @@ export const previewMlhExport = (): MlhExportApp[] =>
 export function previewApplication(id: string): Application | null {
   const found = rows.find(r => r.id === id);
   if (!found) return null;
-  const { code, checkedIn, passSentAt, waiverSignedAt, mlh, attendance, ...app } = found;
+  const { code, checkedIn, passSentAt, waiverSignedAt, mlh, attendance, travelOverride, ...app } = found;
   return app;
+}
+
+/** Preview: an organizer's travel reimbursement amount for a sample hacker (null: back to the suggestion). */
+export function previewSetTravel(id: string, amount: number | null): Travel {
+  const r = rows.find(x => x.id === id);
+  if (!r || !travelFor(r, null)) throw new Error("Only hackers from outside UC San Diego who asked for travel reimbursement can get one.");
+  r.travelOverride = amount;
+  rows = [...rows];
+  return travelFor(r, amount)!;
 }
 
 let conflictShown = false;

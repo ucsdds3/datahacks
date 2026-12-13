@@ -1,14 +1,18 @@
+import { fillTravel, travelSentence } from "../../supabase/functions/_shared/travel";
 import { TYPE_LABEL, fullName, type Decision, type Kind, type Row } from "./types";
 
 export type Template = { subject: string; body: string };
 
-export const PLACEHOLDERS = ["first_name", "last_name", "status", "type", "code", "qr"] as const;
+export const PLACEHOLDERS = ["first_name", "last_name", "status", "type", "code", "qr", "travel"] as const;
 export type Placeholder = (typeof PLACEHOLDERS)[number];
 export type TemplateVars = Partial<Record<Placeholder, string>>;
 
-/** Replaces {{name}} with its value. Unknown or missing names become empty. */
+/**
+ * Replaces {{name}} with its value. Unknown or missing names become empty.
+ * An empty {{travel}} on a line of its own takes its blank line with it.
+ */
 export function fillTemplate(text: string, vars: TemplateVars): string {
-  return text.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_, name: string) => vars[name as Placeholder] ?? "");
+  return fillTravel(text, vars.travel ?? "").replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_, name: string) => vars[name as Placeholder] ?? "");
 }
 
 const STATUS_WORD: Record<string, string> = {
@@ -28,6 +32,8 @@ export function varsFor(row: Row): TemplateVars {
     code: row.code ?? "",
     // The email itself gets an image; the preview shows where it goes.
     qr: row.code ? `[QR code for ${row.code}]` : "[no check-in code yet]",
+    // Accepted hackers only, as the email function fills it; empty when there's nothing to reimburse.
+    travel: row.applicant_type === "hacker" && row.status === "accepted" ? travelSentence(row.travel?.effective ?? 0) : "",
   };
 }
 
@@ -42,6 +48,8 @@ export const DEFAULT_TEMPLATES: Record<`${Decision}:${Kind}`, Template> = {
       "Hi {{first_name}},\n\n" +
       "Congratulations, you've been accepted to DataHacks 2027! It runs Saturday and Sunday, January 16–17, at UC San Diego.\n\n" +
       "Your check-in code is {{code}}. Keep it handy: you'll show it when you arrive.\n\n" +
+      // The most they can be reimbursed for travel; the whole line goes when that's nothing.
+      "{{travel}}\n\n" +
       "Before the event, please sign in to the portal to:\n" +
       "- sign the liability waiver (required to attend)\n" +
       "- read the hacker handbook\n" +
