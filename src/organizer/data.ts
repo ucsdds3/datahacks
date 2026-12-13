@@ -2,12 +2,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabaseClient";
 import { currentEventId } from "@/portal/event";
 import { errorText, functionErrorMessage } from "./errors";
-import { LIST_FIELDS, NO_REVIEW, type Application, type Decision, type ListApplication, type MlhConsent, type Review, type Row } from "./types";
+import { LIST_FIELDS, NO_REVIEW, type Application, type Decision, type ListApplication, type MlhConsent, type Review, type Row, type Travel } from "./types";
 import { MLH_EXPORT_COLUMNS, type MlhExportApp } from "./mlhExport";
 import { STATS_FIELDS, type StatsRow } from "./stats";
 import {
   PREVIEW_EVENT_ID, isPreview, previewApplication, previewMlhExport, previewQuota, previewRelease, previewRows, previewSendEmails,
-  previewSendPasses, previewStage,
+  previewSendPasses, previewSetTravel, previewStage,
 } from "./preview";
 
 /** Everything ApplicationDetail shows, loaded for one application at a time. */
@@ -111,6 +111,38 @@ async function fetchMlhConsent(eventId: string): Promise<Map<string, MlhConsent>
   }
 }
 
+type TravelRow = Travel & { id: string };
+
+const toTravel = (r: TravelRow): Travel => ({ suggested: r.suggested ?? 0, override: r.override ?? null, effective: r.effective ?? 0 });
+
+/**
+ * Travel reimbursement amounts (*_travel_reimbursement.sql) for the hackers who
+ * can get one, by application id. Organizer-only, so they come from a function
+ * like the decisions. Null on a database from before them (or if the read
+ * fails): the console then shows no amounts or counter.
+ */
+async function fetchTravel(eventId: string): Promise<Map<string, Travel> | null> {
+  try {
+    const { data, error } = await supabase.rpc("travel_reimbursements", { p_event_id: eventId });
+    if (error || !Array.isArray(data)) return null;
+    return new Map((data as TravelRow[]).map(r => [r.id, toTravel(r)]));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Saves the most one hacker can be reimbursed (whole dollars, 0 for none), or
+ * with null goes back to the suggestion. The database refuses anyone who can't
+ * get one (UCSD, or didn't ask) and applications at other events.
+ */
+export async function setTravelAmount(eventId: string, id: string, amount: number | null): Promise<Travel> {
+  if (isPreview()) return previewSetTravel(id, amount);
+  const { data, error } = await supabase.rpc("set_travel_reimbursement", { p_event_id: eventId, p_application_id: id, p_amount: amount });
+  if (error) throw error;
+  return toTravel(data as TravelRow);
+}
+
 /** What the MLH export needs for every hacker who agreed to share their data with MLH. */
 export async function fetchMlhExport(eventId: string): Promise<MlhExportApp[]> {
   if (isPreview()) return previewMlhExport();
@@ -137,7 +169,7 @@ const bySubmitted = (a: ListApplication, b: ListApplication) => {
  */
 export async function fetchApplicationRows(eventId: string): Promise<Row[]> {
   if (isPreview()) return previewRows();
-  const [apps, reviews, attendees, mlh] = await Promise.all([
+  const [apps, reviews, attendees, mlh, travel] = await Promise.all([
     fetchAllPages<Omit<ListApplication, keyof Review>>((from, to) =>
       supabase.from("applications").select(LIST_COLUMNS).eq("event_id", eventId)
         .order("created_at", { ascending: true }).order("id", { ascending: true }).range(from, to) as unknown as Page<Omit<ListApplication, keyof Review>>),
@@ -148,6 +180,7 @@ export async function fetchApplicationRows(eventId: string): Promise<Row[]> {
       .catch(() => fetchRoster(eventId, false))
       .catch(() => [] as RosterEntry[]),
     fetchMlhConsent(eventId),
+    fetchTravel(eventId),
   ]);
   const roster = new Map(attendees.filter(a => a.application_id).map(a => [a.application_id!, a]));
   return apps.map(app => ({ ...app, ...(reviews.get(app.id) ?? NO_REVIEW) }) as ListApplication).sort(bySubmitted).map(app => {
@@ -156,6 +189,8 @@ export async function fetchApplicationRows(eventId: string): Promise<Row[]> {
     return {
       ...app, code: entry?.code ?? null, checkedIn: !!entry?.checked_in_at, passSentAt: entry?.emailed_at ?? null, waiverSignedAt: entry?.waiver_signed_at ?? null,
       ...(consent ? { mlh: consent } : {}),
+      // null: they can't get one. Left off when the amounts couldn't be read.
+      ...(travel ? { travel: travel.get(app.id) ?? null } : {}),
     };
   });
 }

@@ -483,3 +483,19 @@ label.og-pass-row:hover, .og-pass-row.selected { background: #dfe6cf; }
 .og-edit-message { display: block; margin-top: 4px; color: var(--sp-red); font-size: 12px; font-weight: 500; }
 .og-optional { color: var(--sp-muted); font-weight: 400; }
 .og-fields[hidden] { display: none; }
+
+/* Travel reimbursement: the counter above the Hackers table, and the amount dropdown in the review drawer (TravelControls). */
+.og-travel-counter { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--sp-border); border-radius: 8px; background: var(--sp-bg); font-size: 14px; }
+.og-travel-counter-title { font-weight: 600; }
+.og-travel-counter-title em { margin-left: 4px; color: var(--sp-muted); font-size: 12px; font-style: normal; font-weight: 500; }
+.og-travel-tier { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.og-travel-tier.full, .og-travel-tier.full strong { color: var(--sp-red); font-weight: 700; }
+.og-travel select, .og-travel-custom input {
+  padding: 7px 8px; border: 1px solid var(--sp-border); border-radius: 8px; background: var(--sp-surface); color: var(--sp-text); font: inherit; font-size: 14px;
+}
+.og-travel select { width: 100%; max-width: 240px; }
+.og-travel-custom { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.og-travel-custom input { width: 84px; }
+.og-travel-custom .sp-button { padding: 6px 12px; }
+.og-travel .og-hint { margin-top: 6px; font-size: 12px; }
+.og-travel .sp-error { margin: 6px 0 0; }

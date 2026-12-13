@@ -6,6 +6,8 @@ import { OVERNIGHT_STAY, TEAM_MATCHING, UCSD_AFFILIATION } from "@/staff-portal/
 import ApplicationTools from "./ApplicationTools";
 import { stageDecision, stageProblems, useApplication, useEventId } from "./data";
 import { errorText } from "./errors";
+import { isUcsd } from "./stats";
+import { TravelAmount } from "./TravelControls";
 import { useStoredFlag } from "./storedFlag";
 import { DECISION_LABEL, TAB_LABEL, TYPE_LABEL, fullName, isDraft, isStaged, isWithdrawn, placeOf, tabOf, type Decision, type Row } from "./types";
 
@@ -42,10 +44,10 @@ function Email({ email }: { email: string | null }) {
   return mailto ? <a href={mailto}>{email}</a> : <>{email}</>;
 }
 
-/** The details a reviewer rarely needs (contact, event details, demographics), folded away under a heading. */
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
+/** The details a reviewer rarely needs (contact, event details, demographics), folded away under a heading (`open`: shown to start with). */
+function Group({ title, open = false, children }: { title: string; open?: boolean; children: React.ReactNode }) {
   return (
-    <details className="og-group">
+    <details className="og-group" open={open}>
       <summary>{title}</summary>
       <dl className="og-fields">{children}</dl>
     </details>
@@ -224,10 +226,14 @@ export default function ApplicationDetail({ row, onClose, onChanged, nav }: { ro
             </Group>
             {app && hacker && (
               <>
-                <Group title="Travel reimbursement">
-                  <Field label="Travel reimbursement" value={app.wants_travel_stipend
+                {/* Open for anyone who can be reimbursed, so the amount is in view while reviewing. */}
+                <Group title="Travel reimbursement" open={!!row.travel}>
+                  <Field label={row.travel ? "They asked, traveling from" : "Travel reimbursement"} value={app.wants_travel_stipend
                     ? [app.travel_region, app.travel_method, app.travel_distance].filter(Boolean).join(" · ") + (app.travel_stipend_reason ? ` (${app.travel_stipend_reason})` : "")
                     : "No"} />
+                  {row.travel
+                    ? <Field label="Most they can be reimbursed" value={<TravelAmount eventId={event.data} row={row} onChanged={onChanged} />} />
+                    : app.wants_travel_stipend && isUcsd(app.school) && <Field label="Most they can be reimbursed" value="None: UCSD students aren't reimbursed for travel." />}
                 </Group>
                 <Group title="Event details">
                   <Field label="Emergency contact" value={[app.emergency_contact_name, app.emergency_contact_relation, app.emergency_contact_phone].filter(Boolean).join(" · ")} />
