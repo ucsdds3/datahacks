@@ -101,7 +101,7 @@ select pg_temp.expect('the review columns are still the only ones applicants can
   (select string_agg(attname, ',' order by attname) from pg_attribute
     where attrelid = 'public.applications'::regclass and attnum > 0 and not attisdropped
       and not has_column_privilege('authenticated', 'public.applications', attname, 'SELECT')),
-  'decided_at,decided_by,decision,decision_version');
+  'decided_at,decided_by,decision,decision_version,edited_by,withdraw_reason,withdrawn_by,withdrawn_from_status');
 select pg_temp.expect('anon can''t call set_attendance',
   pg_temp.as_req(null, 'anon', format($q$select set_attendance(%L, 'confirmed')$q$, :'ev')), '42501: %');
 select pg_temp.expect('nobody has answered yet', pg_temp.answer(:yes, :'ev'), 'none');
