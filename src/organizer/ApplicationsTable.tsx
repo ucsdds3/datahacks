@@ -1,13 +1,14 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Check, Download, Search, Ticket } from "lucide-react";
 import { applicationBatch } from "@/staff-portal/config";
-import ApplicationDetail from "./ApplicationDetail";
+import ApplicationDetail, { type ReviewNav } from "./ApplicationDetail";
 import { csvFilename, downloadCsv } from "./csv";
 import { fetchMlhExport, stageDecision, stageProblems } from "./data";
 import { LOGISTICS_CSV, fetchLogistics } from "./logistics";
 import { mlhExportRows } from "./mlhExport";
 import { isUcsd, type SchoolScope } from "./stats";
 import { errorText } from "./errors";
+import { useStoredFlag } from "./storedFlag";
 import {
   DECISION_LABEL, TAB_LABEL, TYPE_LABEL, acceptedNotReleased, canGetPass, fullName, isDraft, isStaged, isWithdrawn, mlhAgreed, passOnHold, placeOf, tabOf,
   type Decision, type Kind, type Row, type Tab,
@@ -21,6 +22,8 @@ const VIEW_LABEL: Record<View, string> = { ...TAB_LABEL, draft: "Drafts", withdr
 /** Neither can be decided, so neither is ever selectable (select all included). */
 const canSelect = (r: Row) => !isDraft(r) && !isWithdrawn(r);
 const SCHOOL_SCOPES: [SchoolScope, string][] = [["all", "All"], ["ucsd", "UCSD"], ["other", "Non-UCSD"]];
+
+const DECISION_PAST: Record<Decision, string> = { accepted: "accepted", waitlisted: "waitlisted", rejected: "rejected" };
 
 type Column = { header: string; value: (row: Row) => string };
 
@@ -204,6 +207,54 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
   };
 
   const open = rows.find(r => r.id === openId);
+
+  // Reviewing: the drawer moves through the list shown. Once a row is decided it leaves this tab, so "next" is
+  // whoever took its place.
+  const [stay, toggleStay] = useStoredFlag("og-review-stay");
+  const [undo, setUndo] = useState<{ id: string; name: string; was: Decision | null; now: Decision | null } | null>(null);
+  const at = openId ? visible.findIndex(r => r.id === openId) : -1;
+  const lastAt = useRef(0);
+  if (at >= 0) lastAt.current = at;
+  const prevRow = at >= 0 ? visible[at - 1] : visible[lastAt.current - 1];
+  const nextRow = at >= 0 ? visible[at + 1] : visible[lastAt.current];
+  const undoLast = async () => {
+    if (!undo || busy) return;
+    const target = rows.find(r => r.id === undo.id);
+    if (!target) return;
+    setBusy(true);
+    setError(null);
+    try {
+      // Without a version: this takes back our own decision, made a moment ago, before the list has reloaded.
+      const outcome = await stageDecision([{ id: target.id }], undo.was);
+      setError(stageProblems(outcome, () => undo.name));
+      setUndo(null);
+      setOpenId(target.id);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+      onChanged();
+    }
+  };
+  const nav: ReviewNav = {
+    position: at >= 0 ? at + 1 : null,
+    total: visible.length,
+    prev: prevRow ? () => setOpenId(prevRow.id) : null,
+    next: nextRow ? () => setOpenId(nextRow.id) : null,
+    autoAdvance: !stay,
+    toggleAutoAdvance: toggleStay,
+    onDecided: (row, was, now) => {
+      setUndo(was === now ? null : { id: row.id, name: fullName(row), was, now });
+      // Only when the decision takes the row out of this tab; otherwise there's nothing to move on from.
+      const leaves = (now ?? tabOf(row.status)) !== tab;
+      const following = visible[at + 1] ?? visible[at - 1];
+      if (!stay && leaves && following) setOpenId(following.id);
+    },
+    undo: undo && {
+      text: `${undo.name}: ${undo.now ? DECISION_PAST[undo.now] : "decision cleared"}.`,
+      run: () => void undoLast(),
+    },
+  };
   const selectedRows = selectable.filter(r => selected.has(r.id));
   const selectedCount = selectedRows.length;
   // Also shown for people not released yet (the Passes page releases first) or about to be un-accepted (it says why not).
@@ -319,7 +370,7 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
         </div>
       )}
 
-      {open && <ApplicationDetail row={open} onClose={() => setOpenId(null)} onChanged={onChanged} />}
+      {open && <ApplicationDetail row={open} onClose={() => setOpenId(null)} onChanged={onChanged} nav={nav} />}
     </section>
   );
 }
