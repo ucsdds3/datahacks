@@ -402,3 +402,20 @@ label.og-pass-row:hover, .og-pass-row.selected { background: #dfe6cf; }
 /* Hackers: All / UCSD / Non-UCSD. */
 .og-school-filter { display: inline-flex; gap: 6px; }
 .og-school-filter .sp-button { padding-inline: 12px; }
+
+/* The application drawer's organizer tools: edit, withdraw, restore (ApplicationTools). */
+.og-badge.withdrawn { background: #eceae4; color: #5c5a52; }
+.og-tools { margin-top: 14px; }
+.og-tool-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.og-withdrawn, .og-withdraw-confirm, .og-edit { margin-bottom: 10px; padding: 12px 14px; border: 1px solid var(--sp-border); border-radius: 8px; background: var(--sp-bg); }
+.og-withdrawn p, .og-withdraw-confirm p { margin: 0 0 8px; font-size: 14px; }
+.og-withdraw-confirm label, .og-edit-field { display: block; margin: 10px 0; font-size: 13px; font-weight: 600; }
+.og-withdraw-confirm input, .og-edit :is(input, select, textarea) {
+  display: block; width: 100%; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--sp-border); border-radius: 8px;
+  background: var(--sp-surface); color: var(--sp-text); font: inherit; font-size: 14px; font-weight: 400;
+}
+.og-edit textarea { resize: vertical; }
+.og-edit [aria-invalid="true"] { border-color: var(--sp-red); }
+.og-edit-message { display: block; margin-top: 4px; color: var(--sp-red); font-size: 12px; font-weight: 500; }
+.og-optional { color: var(--sp-muted); font-weight: 400; }
+.og-fields[hidden] { display: none; }

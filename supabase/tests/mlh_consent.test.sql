@@ -74,11 +74,11 @@ select pg_temp.expect('applicants can read their consent columns',
     where has_column_privilege('authenticated', 'public.applications', c, 'SELECT')
       and has_column_privilege('anon', 'public.applications', c, 'SELECT')),
   'mlh_code_of_conduct,mlh_code_of_conduct_at,mlh_data_sharing,mlh_data_sharing_at,mlh_emails_opt_in,mlh_emails_opt_in_at');
-select pg_temp.expect('the review columns are still the only unreadable ones',
+select pg_temp.expect('only the organizer-only columns are unreadable (review, withdraw and edit)',
   (select string_agg(attname, ',' order by attname) from pg_attribute
     where attrelid = 'public.applications'::regclass and attnum > 0 and not attisdropped
       and not has_column_privilege('authenticated', 'public.applications', attname, 'SELECT')),
-  'decided_at,decided_by,decision,decision_version');
+  'decided_at,decided_by,decision,decision_version,edited_by,withdraw_reason,withdrawn_by,withdrawn_from_status');
 select pg_temp.expect('an applicant can''t turn the switch on (no update policy on events)',
   pg_temp.val_as(:early, 'authenticated', format($q$with u as (update events set mlh_required = true where id = %L returning 1) select count(*)::text from u$q$, :'ev')), '0');
 select pg_temp.expect('anon can''t call agree_to_mlh',

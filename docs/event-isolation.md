@@ -27,8 +27,9 @@ event's id.
   `is_event_staff(event_id)`: an organizer of one event sees nothing of another.
   Applicants see only their own rows (all events, so the site filters by event).
 - Every RPC (`release_decisions`, `check_in_by_code`, `undo_check_in`,
-  `check_in_attendee`, `mentor_roster`, `add/remove/list_organizers`) checks the
-  caller against the event it's given and only touches that event.
+  `check_in_attendee`, `mentor_roster`, `add/remove/list_organizers`,
+  `withdraw_application`, `restore_application`, `withdrawals_and_edits`) checks
+  the caller against the event it's given and only touches that event.
 - Triggers grant roles only in the application's own event (`promote_accepted`,
   `link_staff_applications`) or the invite's own event (`grant_invited_organizer`).
   `link_staff_applications` links unclaimed staff applications by email in every

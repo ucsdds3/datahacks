@@ -107,17 +107,21 @@ update events set applications_open = false where code = 'DH27';
 
 -- 5. Organizers' decisions and release keep working while closed.
 select pg_temp.expect('organizer sets decisions while closed',
-  pg_temp.as_req(:org27, 'authenticated', format($q$update applications set decision = 'accepted' where event_id = %L and user_id in (%L, %L)$q$, :'dh27', :hacker, :hacker2)), 'ok');
+  pg_temp.as_req(:org27, 'authenticated', format($q$select stage_decisions(%L, array(select id from applications where event_id = %L and user_id in (%L, %L)), 'accepted')$q$, :'dh27', :'dh27', :hacker, :hacker2)), 'ok');
 select pg_temp.expect('decisions saved', (select string_agg(coalesce(decision, 'null'), ',') from applications where event_id = :'dh27' and user_id in (:hacker, :hacker2)), 'accepted,accepted');
-select pg_temp.expect('organizer changes a status by hand while closed',
-  pg_temp.as_req(:org27, 'authenticated', format($q$update applications set status = 'waitlisted' where event_id = %L and user_id = %L$q$, :'dh27', :hacker2)), 'ok');
+-- Statuses change only through the decision, release and withdraw functions (*_withdraw_and_edit.sql).
+select pg_temp.expect('organizer can''t change a status by hand',
+  pg_temp.as_req(:org27, 'authenticated', format($q$update applications set status = 'waitlisted' where event_id = %L and user_id = %L$q$, :'dh27', :hacker2)), '42501: %');
+select pg_temp.expect('organizer withdraws a submission while closed',
+  pg_temp.as_req(:org27, 'authenticated', format($q$select withdraw_application(%1$L, a.id) from applications a where a.event_id = %1$L and a.user_id = %2$L$q$, :'dh27', :hacker2)), 'ok');
+select pg_temp.expect('and restores it (submitted again, exempt)',
+  pg_temp.as_req(:org27, 'authenticated', format($q$select restore_application(%1$L, a.id) from applications a where a.event_id = %1$L and a.user_id = %2$L$q$, :'dh27', :hacker2)), 'ok');
+select pg_temp.expect('submitted again', (select status from applications where event_id = :'dh27' and user_id = :hacker2), 'submitted');
 select pg_temp.expect('organizer releases decisions while closed',
   pg_temp.as_req(:org27, 'authenticated', format($q$select * from release_decisions(%L)$q$, :'dh27')), 'ok');
 select pg_temp.expect('released: both accepted', (select string_agg(status, ',') from applications where event_id = :'dh27' and user_id in (:hacker, :hacker2)), 'accepted,accepted');
 select pg_temp.expect('accepted hacker got the hacker role', (select string_agg(role::text, ',') from event_roles where event_id = :'dh27' and user_id = :hacker), 'hacker');
 select pg_temp.expect('attendee rows made', (select count(*)::text from attendees where event_id = :'dh27'), '2');
-select pg_temp.expect('organizer moves an acceptance back to submitted (exempt)',
-  pg_temp.as_req(:org27, 'authenticated', format($q$update applications set status = 'submitted', decision = null where event_id = %L and user_id = %L$q$, :'dh27', :hacker2)), 'ok');
 
 -- 6. Staff application linked to a new account when they sign up (closed event).
 select pg_temp.expect('mentor signs up: their application links while closed',
