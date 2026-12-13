@@ -28,8 +28,9 @@ event's id.
   Applicants see only their own rows (all events, so the site filters by event).
 - Every RPC (`release_decisions`, `check_in_by_code`, `undo_check_in`,
   `check_in_attendee`, `mentor_roster`, `add/remove/list_organizers`,
-  `withdraw_application`, `restore_application`, `withdrawals_and_edits`) checks
-  the caller against the event it's given and only touches that event.
+  `withdraw_application`, `restore_application`, `withdrawals_and_edits`,
+  `apply_reminder_counts`) checks the caller against the event it's given and
+  only touches that event.
 - Triggers grant roles only in the application's own event (`promote_accepted`,
   `link_staff_applications`) or the invite's own event (`grant_invited_organizer`).
   `link_staff_applications` links unclaimed staff applications by email in every
@@ -42,7 +43,14 @@ event's id.
 
 **Edge functions**: `send-email` checks `is_event_staff(eventId)` and loads
 recipients with `event_id = eventId` (ids from other events are reported, not
-sent). `send-wallet-passes` does the same for the roster. `docusign-waiver` is
+sent). `send-wallet-passes` does the same for the roster. `send-apply-reminder`
+(the "finish your application" reminder, for accounts with no application)
+checks `is_event_staff(eventId)` and takes its recipients from
+`apply_reminder_due(eventId)`, which only looks at that event's applications,
+roles and invites and only skips people reminded for that event (the email_log
+key is `reminder:<event id>:<user id>`), so a reminder sent in DH27BETA never
+counts as sent in DH27. Accounts aren't per event, so a real person who signed
+in since a test event's applications opened is due there too: mind step 7 below. `docusign-waiver` is
 per user, not per event (see below). `mcp` (applying through an AI assistant)
 runs as the signed-in person and reads and inserts only for the event its own
 `EVENT_CODE` names (in `supabase/functions/mcp/application.ts`, kept equal to

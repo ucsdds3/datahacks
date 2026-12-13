@@ -48,6 +48,11 @@ has its email address, so that address has to stay the one it was filed under.
   break can't add a header. Recipients must be one plain address.
   `send-wallet-passes` does the same for names and only makes buttons from
   https links.
+  `send-apply-reminder` sends fixed wording: the only personal part is the
+  profile's first name, with control characters collapsed and escaped in the
+  HTML, and the request can't supply an address or any text. Its recipients
+  have no application, so organizers get counts only, and addresses are taken
+  out of SMTP errors before they're logged or shown.
 - **CSV**: `csvCell` puts `'` before text starting with `= + - @`, tab or CR, so
   a spreadsheet shows "=HYPERLINK(...)" instead of running it.
 

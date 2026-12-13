@@ -18,7 +18,7 @@ export const PREVIEW_EVENT_ID = "preview-event";
  *   release-error  the release is refused (a database error object, as Supabase returns it)
  *   email-fails    the decision emails stop partway with a network error (once)
  *   conflict       someone else changed the first application you stage
- *   daily-limit    the Gmail daily limit is almost used up
+ *   daily-limit    the Gmail daily limit is almost used up (the apply reminder stops after 3)
  * Modes combine with commas (?preview=release-drop,email-fails). Nothing is
  * ever sent: releases and emails only change the sample rows.
  */
@@ -205,8 +205,24 @@ export async function previewSendPasses(ids: string[], onProgress?: (sent: numbe
 
 export const previewQuota = (): Quota =>
   hasMode("daily-limit")
-    ? { used: 1797, limit: 1800, remaining: 3, frees_at: new Date(Date.now() + 5 * 3600_000).toISOString() }
+    ? { used: Math.min(1800, 1797 + emailsSentInPreview), limit: 1800, remaining: Math.max(0, 3 - emailsSentInPreview), frees_at: new Date(Date.now() + 5 * 3600_000).toISOString() }
     : { used: 412 + emailsSentInPreview, limit: 1800, remaining: 1800 - 412 - emailsSentInPreview, frees_at: null };
+
+// The "finish your application" reminder (ApplyReminderCard): made-up counts, nobody real.
+const reminder = { due: 712, reminded: 0 };
+
+export const previewReminderCounts = () => ({ ...reminder, open: true });
+
+/** One request's worth (up to 40) of the pretend reminder; stops at the pretend daily limit. Sends nothing. */
+export async function previewSendReminderBatch(): Promise<{ sent: number; stopped: "daily_limit" | null; stillDue: number; reminded: number; quota: Quota }> {
+  await new Promise(resolve => setTimeout(resolve, 250));
+  const sent = Math.min(40, reminder.due, previewQuota().remaining);
+  reminder.due -= sent;
+  reminder.reminded += sent;
+  emailsSentInPreview += sent;
+  const quota = previewQuota();
+  return { sent, stopped: reminder.due > 0 && quota.remaining === 0 ? "daily_limit" : null, stillDue: reminder.due, reminded: reminder.reminded, quota };
+}
 
 export class PreviewOnlyError extends Error {
   constructor() {
