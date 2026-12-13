@@ -42,7 +42,7 @@ const base: Omit<Application, "id" | "applicant_type" | "status" | "first_name" 
 };
 
 /** A whole sample application plus its roster fields; the tables only get the list columns of it. */
-type Sample = Application & Pick<Row, "code" | "checkedIn" | "passSentAt" | "waiverSignedAt" | "mlh"> & {
+type Sample = Application & Pick<Row, "code" | "checkedIn" | "passSentAt" | "waiverSignedAt" | "mlh" | "attendance"> & {
   /** An organizer's travel reimbursement amount; without one the suggestion applies (travel.ts). */
   travelOverride?: number | null;
 };
@@ -62,6 +62,7 @@ const hacker = (id: number, first: string, last: string, school: string, extra: 
   mlh: id % 2 === 0
     ? { codeOfConductAt: "2026-11-12T10:00:00-08:00", dataSharingAt: "2026-11-12T10:00:00-08:00", emailsOptIn: id % 4 === 0 }
     : { codeOfConductAt: null, dataSharingAt: null, emailsOptIn: false },
+  attendance: null,
   ...extra,
 });
 
@@ -77,20 +78,21 @@ let rows: Sample[] = [
   hacker(1, "Ava", "Chen", "UC San Diego", { submitted_at: "2026-11-02T10:00:00-08:00" }),
   hacker(2, "Ben", "Ortiz", "UC Irvine", { wants_travel_stipend: true, travel_region: "Irvine, CA", travel_method: "Train", travel_distance: "50–200 miles", decision: "accepted", decided_by: "tijil@ds3.club", decided_at: "2026-12-04T15:04:00-08:00", decision_version: 1 }),
   hacker(3, "Chloe", "Nguyen", "UC San Diego", { submitted_at: "2026-12-05T09:00:00-08:00", decision: "waitlisted" }),
-  hacker(4, "Dev", "Patel", "SDSU", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z", code: "DH27-H001", checkedIn: true, passSentAt: "2026-12-01T00:05:00Z", waiverSignedAt: "2026-12-02T18:00:00Z" }),
+  hacker(4, "Dev", "Patel", "SDSU", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z", code: "DH27-H001", checkedIn: true, passSentAt: "2026-12-01T00:05:00Z", waiverSignedAt: "2026-12-02T18:00:00Z", attendance: { answer: "confirmed", at: "2026-12-01T09:00:00Z" } }),
   hacker(5, "Ema", "Rossi", "UCLA", { status: "rejected", decision: "rejected", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z" }),
   hacker(6, "Farah", "Haddad", "UC San Diego", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z", code: "DH27-H002" }),
   hacker(7, "Gus", "Kim", "UC Davis", { status: "draft", submitted_at: null }),
   hacker(8, "Hana", "Sato", "UC San Diego", { decision: "rejected", decision_version: 1 }),
+  hacker(11, "Ivan", "Reyes", "UC Riverside", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z", code: "DH27-H003", attendance: { answer: "declined", at: "2026-12-03T17:30:00Z" } }),
   hacker(9, "Wren", "Example", "UC San Diego", { status: "withdrawn", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z" }),
   // Accepted from further away, for the travel reimbursement counter and dropdown.
-  hacker(10, "Omar", "Example", "Georgia Institute of Technology", { decision: "accepted", decision_version: 1, city_of_residence: "Atlanta",
+  hacker(14, "Omar", "Example", "Georgia Institute of Technology", { decision: "accepted", decision_version: 1, city_of_residence: "Atlanta",
     wants_travel_stipend: true, travel_region: "Atlanta, GA", travel_method: "Plane", travel_distance: "Over 500 miles" }),
-  hacker(11, "Priya", "Example", "University of Michigan", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", code: "DH27-H003", city_of_residence: "Ann Arbor",
+  hacker(15, "Priya", "Example", "University of Michigan", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", code: "DH27-H004", city_of_residence: "Ann Arbor",
     wants_travel_stipend: true, travel_region: "Ann Arbor, Michigan", travel_method: "Plane", travel_distance: "Over 500 miles" }),
-  hacker(12, "Quinn", "Example", "University of Toronto", { decision: "accepted", decision_version: 1, city_of_residence: "Toronto", country_of_residence: "Canada",
+  hacker(16, "Quinn", "Example", "University of Toronto", { decision: "accepted", decision_version: 1, city_of_residence: "Toronto", country_of_residence: "Canada",
     wants_travel_stipend: true, travel_region: "Toronto, Canada", travel_method: "Plane", travel_distance: "From outside the US", travelOverride: 75 }),
-  hacker(13, "Rosa", "Example", "Stanford University", { decision: "accepted", decision_version: 1, city_of_residence: "Palo Alto",
+  hacker(17, "Rosa", "Example", "Stanford University", { decision: "accepted", decision_version: 1, city_of_residence: "Palo Alto",
     wants_travel_stipend: true, travel_region: "Palo Alto, CA", travel_method: "Car", travel_distance: "200–500 miles" }),
   // More to review, with answers as long as real ones, so the drawer can be gone through like a real batch.
   ...([["Ivy", "Park", "UC San Diego"], ["Jon", "Reyes", "UC Berkeley"], ["Kai", "Mori", "UC San Diego"], ["Lena", "Okafor", "Cal Poly SLO"], ["Milo", "Singh", "UC San Diego"], ["Noor", "Aziz", "UC Riverside"]] as const)
@@ -112,6 +114,7 @@ export const previewRows = (): Row[] => rows.map(r => ({
   ...(Object.fromEntries([...LIST_FIELDS, ...REVIEW_FIELDS].map(f => [f, r[f]])) as ListApplication),
   code: r.code, checkedIn: r.checkedIn, passSentAt: r.passSentAt, waiverSignedAt: r.waiverSignedAt,
   ...(r.mlh ? { mlh: r.mlh } : {}),
+  ...(r.applicant_type === "hacker" ? { attendance: r.attendance ?? null } : {}),
   travel: travelFor(r, r.travelOverride),
 }));
 
@@ -128,7 +131,7 @@ export const previewMlhExport = (): MlhExportApp[] =>
 export function previewApplication(id: string): Application | null {
   const found = rows.find(r => r.id === id);
   if (!found) return null;
-  const { code, checkedIn, passSentAt, waiverSignedAt, mlh, travelOverride, ...app } = found;
+  const { code, checkedIn, passSentAt, waiverSignedAt, mlh, attendance, travelOverride, ...app } = found;
   return app;
 }
 

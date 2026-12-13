@@ -29,14 +29,15 @@ export type TravelCounts = {
 
 /**
  * How many accepted hackers sit at each amount. Accepted means picked to
- * accept, released or not (the Accepted tab); drafts, withdrawn applications
- * and anyone picked for something else since don't count.
+ * accept, released or not (the Accepted tab); drafts, withdrawn applications,
+ * anyone picked for something else since, and anyone who answered that they
+ * aren't coming don't count.
  */
 export function travelCounts(rows: readonly Row[]): TravelCounts {
   const tiers = TRAVEL_REIMBURSEMENT_TIERS.map(t => ({ ...t, count: 0 }));
   let other = 0;
   for (const r of rows) {
-    if (r.applicant_type !== "hacker" || isDraft(r) || isWithdrawn(r) || placeOf(r) !== "accepted") continue;
+    if (r.applicant_type !== "hacker" || isDraft(r) || isWithdrawn(r) || placeOf(r) !== "accepted" || r.attendance?.answer === "declined") continue;
     const amount = travelAmount(r);
     if (amount <= 0) continue;
     const tier = tiers.find(t => t.amount === amount);

@@ -95,7 +95,7 @@ describe("the counter above the Hackers table", () => {
 
   it("counts accepted hackers (staged or released) by the amount that counts", () => {
     const rows = [
-      staged(amount(50)), released(amount(50)), released(amount(50, 150)),   // an override of $50 counts as $50
+      staged(amount(50)), released(amount(50, 150)),                         // an override of $50 counts as $50
       staged(amount(100)), released(amount(150)),
       staged(amount(75, 150)), released(amount(400, 100)),                   // custom amounts
       staged(amount(0, 150)), staged(amount(0)), released(null), staged(null), // none, UCSD or didn't ask
@@ -104,6 +104,8 @@ describe("the counter above the Hackers table", () => {
       row({ status: "accepted", decision: "rejected", travel: amount(150) }), // released as accepted, now picked to reject
       row({ status: "withdrawn", decision: "accepted", travel: amount(150) }),
       row({ status: "draft", travel: amount(150) }),
+      { ...released(amount(150)), attendance: { answer: "declined" as const, at: "2026-12-03T17:30:00Z" } }, // said they aren't coming
+      { ...released(amount(50)), attendance: { answer: "confirmed" as const, at: "2026-12-03T17:30:00Z" } },
       row({ applicant_type: "mentor", status: "accepted", decision: "accepted", travel: amount(150) }),
       row({ decision: "accepted" }),                                          // amounts not loaded
     ];

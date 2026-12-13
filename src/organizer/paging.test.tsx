@@ -11,6 +11,7 @@ type Call = {
   order: string[];
   range?: [number, number];
   in?: [string, unknown[]];
+  not?: [string, string, unknown];
   update?: unknown;
   single?: boolean;
 };
@@ -24,19 +25,25 @@ const fake = vi.hoisted(() => ({
   noWaiverColumn: false,
   /** Act like a database from before the MLH migration (no applications.mlh_* columns). */
   noMlhColumns: false,
+  /** Act like a database from before the RSVP migration (no applications.attendance). */
+  noAttendanceColumns: false,
 }));
 
 vi.mock("@/lib/supabaseClient", () => {
   const MAX_ROWS = 1000;
   const answer = (call: Call) => {
     const rows = (fake.tables[call.table] ?? []).filter(row =>
-      call.eq.every(([column, value]) => (row as Record<string, unknown>)[column] === value));
+      call.eq.every(([column, value]) => (row as Record<string, unknown>)[column] === value)
+      && (!call.not || (row as Record<string, unknown>)[call.not[0]] != null));
     if (call.update !== undefined) return { data: null, error: null };
     if (fake.noWaiverColumn && call.select?.includes("waiver_signed_at")) {
       return { data: null, error: { code: "42703", message: "column attendees.waiver_signed_at does not exist" } };
     }
     if (fake.noMlhColumns && call.select?.includes("mlh_")) {
       return { data: null, error: { code: "42703", message: "column applications.mlh_data_sharing_at does not exist" } };
+    }
+    if (fake.noAttendanceColumns && call.select?.includes("attendance")) {
+      return { data: null, error: { code: "42703", message: "column applications.attendance does not exist" } };
     }
     if (call.single) return { data: rows[0] ?? null, error: null };
     const [from, to] = call.range ?? [0, rows.length - 1];
@@ -49,7 +56,7 @@ vi.mock("@/lib/supabaseClient", () => {
       update: (value: unknown) => { call.update = value; return builder; },
       eq: (column: string, value: unknown) => { call.eq.push([column, value]); return builder; },
       in: (column: string, values: unknown[]) => { call.in = [column, values]; return builder; },
-      not: () => builder,
+      not: (column: string, op: string, value: unknown) => { call.not = [column, op, value]; return builder; },
       order: (column: string) => { call.order.push(column); return builder; },
       range: (from: number, to: number) => { call.range = [from, to]; return builder; },
       maybeSingle: () => { call.single = true; return builder; },
@@ -142,8 +149,8 @@ describe("fetchApplicationRows", () => {
     expect(rows[5]).toMatchObject({ id: id(5), code: "DH-5", checkedIn: true });
     expect(rows[1500]).toMatchObject({ code: null, checkedIn: false });
 
-    // The list (MLH consent is a read of its own, below).
-    const appCalls = fake.calls.filter(c => c.table === "applications" && !c.select?.includes("mlh_"));
+    // The list (MLH consent and "Coming?" answers are reads of their own, below).
+    const appCalls = fake.calls.filter(c => c.table === "applications" && !c.select?.includes("mlh_") && !c.select?.includes("attendance"));
     expect(appCalls.map(c => c.range)).toEqual([[0, 999], [1000, 1999], [2000, 2999]]);
     expect(appCalls[0].order).toEqual(["created_at", "id"]);
     expect(appCalls[0].select).not.toMatch(/essay|bio|gender/);
@@ -171,6 +178,39 @@ describe("fetchApplicationRows", () => {
       expect(older.map(r => r.mlh)).toEqual([undefined, undefined]);
     } finally {
       fake.noMlhColumns = false;
+    }
+  });
+
+  it("adds accepted hackers' \"Coming?\" answers, and loads without them on a database from before them", async () => {
+    fake.tables.applications = [
+      application(1, { status: "accepted", attendance: "confirmed", attendance_at: "2027-01-02T00:00:00Z" }),
+      application(2, { status: "accepted", attendance: "declined", attendance_at: "2027-01-03T00:00:00Z" }),
+      application(3, { status: "accepted", attendance: null, attendance_at: null }),
+      application(4, { applicant_type: "mentor", status: "accepted" }),
+    ];
+    fake.tables.attendees = [];
+    const rows = await fetchApplicationRows("event-1");
+    expect(rows.map(r => r.attendance)).toEqual([
+      { answer: "confirmed", at: "2027-01-02T00:00:00Z" },
+      { answer: "declined", at: "2027-01-03T00:00:00Z" },
+      null,
+      undefined, // mentors and judges aren't asked
+    ]);
+    const call = fake.calls.find(c => c.table === "applications" && c.select?.includes("attendance"))!;
+    expect(call.select).toBe("id, attendance, attendance_at");
+    expect(call.eq).toEqual([["event_id", "event-1"], ["applicant_type", "hacker"]]);
+    expect(call.not).toEqual(["attendance", "is", null]);
+    expect(call.order).toEqual(["created_at", "id"]);
+
+    fake.noAttendanceColumns = true;
+    fake.tables.applications = fake.tables.applications.map(a => { const { attendance: _, attendance_at: __, ...rest } = a as Record<string, unknown>; return rest; });
+    try {
+      const older = await fetchApplicationRows("event-1");
+      expect(older).toHaveLength(4);
+      // Unknown, not "no answer".
+      expect(older.map(r => r.attendance)).toEqual([undefined, undefined, undefined, undefined]);
+    } finally {
+      fake.noAttendanceColumns = false;
     }
   });
 
