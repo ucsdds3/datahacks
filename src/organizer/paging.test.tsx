@@ -314,8 +314,8 @@ describe("ApplicationDetail", () => {
 });
 
 describe("ApplicationDetail expand", () => {
-  it("widens the drawer and remembers it for the next application", async () => {
-    window.localStorage.removeItem("og-drawer-expanded");
+  it("opens wide, and remembers being shrunk for the next application", async () => {
+    window.localStorage.removeItem("og-drawer-narrow");
     fake.tables.applications = [application(1)];
     const row = { ...Object.fromEntries(LIST_FIELDS.map(f => [f, (application(1) as Record<string, unknown>)[f] ?? null])), code: null, checkedIn: false, passSentAt: null } as unknown as Row;
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -326,16 +326,16 @@ describe("ApplicationDetail expand", () => {
     );
 
     const { unmount } = render(drawer());
-    expect(screen.getByRole("complementary")).not.toHaveClass("og-drawer-expanded");
-    fireEvent.click(screen.getByRole("button", { name: "Expand the application" }));
-    expect(screen.getByRole("complementary")).toHaveClass("og-drawer-expanded");
-    unmount();
-
-    render(drawer());
     expect(screen.getByRole("complementary")).toHaveClass("og-drawer-expanded");
     fireEvent.click(screen.getByRole("button", { name: "Shrink the application" }));
     expect(screen.getByRole("complementary")).not.toHaveClass("og-drawer-expanded");
-    window.localStorage.removeItem("og-drawer-expanded");
+    unmount();
+
+    render(drawer());
+    expect(screen.getByRole("complementary")).not.toHaveClass("og-drawer-expanded");
+    fireEvent.click(screen.getByRole("button", { name: "Expand the application" }));
+    expect(screen.getByRole("complementary")).toHaveClass("og-drawer-expanded");
+    window.localStorage.removeItem("og-drawer-narrow");
   });
 });
 

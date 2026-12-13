@@ -79,6 +79,17 @@ let rows: Sample[] = [
   hacker(7, "Gus", "Kim", "UC Davis", { status: "draft", submitted_at: null }),
   hacker(8, "Hana", "Sato", "UC San Diego", { decision: "rejected", decision_version: 1 }),
   hacker(9, "Wren", "Example", "UC San Diego", { status: "withdrawn", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z" }),
+  // More to review, with answers as long as real ones, so the drawer can be gone through like a real batch.
+  ...([["Ivy", "Park", "UC San Diego"], ["Jon", "Reyes", "UC Berkeley"], ["Kai", "Mori", "UC San Diego"], ["Lena", "Okafor", "Cal Poly SLO"], ["Milo", "Singh", "UC San Diego"], ["Noor", "Aziz", "UC Riverside"]] as const)
+    .map(([first, last, school], i) => hacker(20 + i, first, last, school, {
+      submitted_at: `2026-11-${10 + i}T14:00:00-08:00`, major: ["Data Science", "Cognitive Science", "Math-CS", "Statistics", "Bioinformatics", "Economics"][i],
+      minor: i % 2 ? "Design" : null, graduation_year: String(2027 + (i % 3)), hackathon_experience: ["None", "1-2", "3-5", "6+"][i % 4],
+      resume_url: "https://drive.google.com/file/d/example/view", devpost_url: i % 2 ? "https://devpost.com/example" : null,
+      wants_travel_stipend: i % 3 === 1, travel_region: i % 3 === 1 ? "Northern California" : null, travel_method: i % 3 === 1 ? "Flight" : null,
+      essay_proudest_project: "Last spring I built a dashboard for a campus food pantry that tracks what comes in and what runs out. I scraped two years of their paper sign-in sheets into a spreadsheet, cleaned it, and fit a simple seasonal model so volunteers know what to ask donors for each week.\n\nThe model was the easy part. The hard part was getting volunteers to trust it, so I added a page that shows last week's guess next to what actually happened. They still use it.",
+      essay_unique_thing: "I've spent three years tutoring intro statistics, so I'm good at explaining a result to someone who doesn't want to hear about p-values. On a team I'm usually the one who writes the README and gives the demo.",
+      essay_goal: "I want to finish something with strangers. Most of my projects are solo or with friends, and I'd like to learn how other people split up work when there are only 24 hours.",
+    })),
   staff(1, "Jane", "Doe", "mentor", "Qualcomm", { heard_about: ["Word of Mouth"] }),
   staff(2, "Raj", "Iyer", "hybrid", "Intuit", { decision: "accepted", heard_about: ["DataHacks Industry Sponsor", "MLH email"] }),
   staff(3, "Mia", "Lopez", "judge", "UC San Diego", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", code: "DH27-J001" }),
