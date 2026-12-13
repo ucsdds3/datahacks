@@ -1,0 +1,123 @@
+import { useEffect, useRef, useState } from "react";
+// The database explains a refusal in words ("Only accepted hackers…"); a network or sign-in failure gets plain English.
+import { errorKind, friendlyError } from "@/lib/friendlyError";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/context/AuthContext";
+import { supabase } from "@/lib/supabaseClient";
+import { currentEventId } from "@/portal/event";
+import { GENERAL_CONTACT_EMAIL, RSVP_DEADLINE_DAY } from "./config";
+
+/**
+ * On an accepted hacker's dashboard: "Are you coming to DataHacks?", so
+ * organizers know the headcount. Saved on their application
+ * (applications.attendance, through set_attendance). After "I'll be there" they
+ * can still say they can't make it; that's final here (it asks first), and
+ * changing it back means emailing us. Nothing is emailed and nothing else
+ * about their spot changes. It asks for an answer by TIMELINE.rsvpDeadline, a
+ * soft deadline: answers are still taken after it.
+ */
+
+export type Attendance = "confirmed" | "declined";
+
+async function fetchAttendance(userId: string): Promise<Attendance | null> {
+  const eventId = await currentEventId();
+  const { data, error } = await supabase
+    .from("applications")
+    .select("attendance")
+    .eq("user_id", userId)
+    .eq("event_id", eventId)
+    .eq("applicant_type", "hacker")
+    .maybeSingle();
+  if (error) throw error;
+  const answer = (data as { attendance: string | null } | null)?.attendance;
+  return answer === "confirmed" || answer === "declined" ? answer : null;
+}
+
+async function saveAttendance(answer: Attendance): Promise<Attendance> {
+  const eventId = await currentEventId();
+  const { data, error } = await supabase.rpc("set_attendance", { p_event_id: eventId, p_attendance: answer });
+  if (error) throw error;
+  return (data as { attendance: Attendance }).attendance;
+}
+
+export default function AttendanceCard({ preview = false }: { preview?: boolean }) {
+  const { session } = useAuth();
+  const userId = session?.user.id;
+  const client = useQueryClient();
+  const [previewAnswer, setPreviewAnswer] = useState<Attendance | null>(null);
+  // "I can't make it" asks first, since they can't take it back here.
+  const [askingToDecline, setAskingToDecline] = useState(false);
+  const question = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (askingToDecline) question.current?.focus(); }, [askingToDecline]);
+
+  const query = useQuery({
+    queryKey: ["attendance", userId],
+    queryFn: () => fetchAttendance(userId!),
+    enabled: !preview && !!userId,
+  });
+  const mutation = useMutation({
+    mutationFn: (answer: Attendance) => (preview ? Promise.resolve(answer) : saveAttendance(answer)),
+    onSuccess: answer => {
+      setAskingToDecline(false);
+      if (preview) setPreviewAnswer(answer);
+      else client.setQueryData(["attendance", userId], answer);
+    },
+    // Refused because it changed in another tab, say: show what's on file now.
+    onError: () => { if (!preview) void client.invalidateQueries({ queryKey: ["attendance", userId] }); },
+  });
+
+  // Not loaded (or the database doesn't have the column yet): show nothing rather than buttons that can't save.
+  if (!preview && !query.isSuccess) return null;
+  const answer = preview ? previewAnswer : query.data;
+  const saving = mutation.isPending;
+  const error = mutation.isError && (
+    <p className="sp-error" role="alert">Couldn't save that. {errorKind(mutation.error) === "other" ? mutation.error.message : friendlyError(mutation.error)}</p>
+  );
+
+  if (answer === "declined") {
+    return (
+      <section className="sp-card sp-attendance" data-attendance="declined" aria-labelledby="sp-attendance-heading">
+        <h2 id="sp-attendance-heading">Thanks for letting us know</h2>
+        <p role="status">You told us you can't make it to DataHacks.</p>
+        <p>Changed your mind? Email <a href={`mailto:${GENERAL_CONTACT_EMAIL}`}>{GENERAL_CONTACT_EMAIL}</a>.</p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="sp-card sp-attendance" data-attendance={askingToDecline ? "asking" : answer ?? "none"} aria-labelledby="sp-attendance-heading">
+      <h2 id="sp-attendance-heading">
+        {askingToDecline ? "Can't make it?" : answer === "confirmed" ? "See you at DataHacks!" : "Are you coming to DataHacks?"}
+      </h2>
+      {askingToDecline ? (
+        <>
+          <p ref={question} tabIndex={-1}>Are you sure? Once you tell us you can't make it, you can't change it here.</p>
+          <div className="sp-attendance-actions">
+            <button type="button" className="sp-button" disabled={saving} onClick={() => mutation.mutate("declined")}>
+              {saving ? "Saving…" : "Yes, I can't make it"}
+            </button>
+            <button type="button" className="sp-button" disabled={saving} onClick={() => setAskingToDecline(false)}>Go back</button>
+          </div>
+        </>
+      ) : answer === "confirmed" ? (
+        <>
+          <p role="status">You told us you'll be there.</p>
+          <div className="sp-attendance-actions">
+            <button type="button" className="sp-button" onClick={() => { mutation.reset(); setAskingToDecline(true); }}>I can't make it</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p>Please let us know by {RSVP_DEADLINE_DAY}.</p>
+          <div className="sp-attendance-actions">
+            <button type="button" className="sp-button primary" disabled={saving} onClick={() => mutation.mutate("confirmed")}>
+              {saving ? "Saving…" : "I'll be there"}
+            </button>
+            <button type="button" className="sp-button" disabled={saving} onClick={() => { mutation.reset(); setAskingToDecline(true); }}>I can't make it</button>
+          </div>
+        </>
+      )}
+      {error}
+    </section>
+  );
+}
