@@ -16,7 +16,6 @@ const navLinks = [
   { name: "Prizes", href: "#prizes" },
   { name: "Challenges", href: "#challenges" },
   { name: "Sponsors", href: "#sponsors" },
-  { name: "Judges", href: "#team" },
   { name: "FAQ", href: "#faq" },
   { name: "Contact", href: "#contact" },
 ];

@@ -187,7 +187,7 @@ export const STAFF_HEARD_ABOUT = [
 // ---------------------------------------------------------------------------
 
 /**
- * Like the portal's phone field (storedPhone): a US or Canadian number as (858) 370-2478,
+ * Like the portal's phone field (storedPhone): a US or Canadian number as (858) 555-0142,
  * dropping a leading country code 1; one written with "+" and another country code as
  * "+" and its 8-15 digits, no spaces ("+44 20 7946 0958" -> "+442079460958"). Null otherwise,
  * including a 10-digit number whose area code starts with 0 or 1 (likely from abroad, missing its "+").

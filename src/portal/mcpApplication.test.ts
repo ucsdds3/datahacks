@@ -91,8 +91,8 @@ describe("MCP application server matches the portal", () => {
   });
 
   it("reads phone numbers like the portal's phone field", () => {
-    const phones = ["8583702478", "(858) 370-2478", "858-370-2478", "+1 858 370 2478", "1-858-370-2478", "+90 507 101 36 40",
-      "+44 20 7946 0958", "+52 (664) 123-4567", "+91 98765 43210", "+44 1234", "0507 101 36 40", "(158) 370-2478", "+0 123 456 789", "555"];
+    const phones = ["8585550142", "(858) 555-0142", "858-555-0142", "+1 858 555 0142", "1-858-555-0142", "+44 7700 900123",
+      "+44 20 7946 0958", "+52 (664) 123-4567", "+91 98765 43210", "+44 1234", "07700 900123", "(158) 555-0142", "+0 123 456 789", "555"];
     for (const p of phones) {
       const typed = formatPhone(p);
       expect(mcp.toPhone(p), p).toBe(isValidPhone(typed) ? storedPhone(typed) : null);
@@ -176,7 +176,7 @@ describe("MCP application server matches the database", () => {
   it("sends phone numbers, from the US or abroad, that the phone checks accept", () => {
     for (const constraint of ["application_phone_check", "application_emergency_contact_phone_check"]) {
       const pattern = new RegExp(allowed(constraint)[0]);
-      for (const p of ["(858) 370-2478", "+1 858 370 2478", "+90 507 101 36 40", "+44 20 7946 0958"]) {
+      for (const p of ["(858) 555-0142", "+1 858 555 0142", "+44 7700 900123", "+44 20 7946 0958"]) {
         expect(pattern.test(mcp.toPhone(p)!), `${constraint} ${p}`).toBe(true);
       }
     }
@@ -264,8 +264,8 @@ describe("checkHacker", () => {
   });
 
   it("takes phone numbers from abroad, as + and the digits", () => {
-    const result = mcp.checkHacker({ ...hacker, phone: "+90 507 101 36 40", emergency_contact_phone: "+44 20 7946 0958" });
-    expect("row" in result && result.row).toMatchObject({ phone: "+905071013640", emergency_contact_phone: "+442079460958" });
+    const result = mcp.checkHacker({ ...hacker, phone: "+44 7700 900123", emergency_contact_phone: "+44 20 7946 0958" });
+    expect("row" in result && result.row).toMatchObject({ phone: "+447700900123", emergency_contact_phone: "+442079460958" });
   });
 
   it("is for people 18 and over", () => {
