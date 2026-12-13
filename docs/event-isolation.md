@@ -17,7 +17,7 @@ event's id.
 | `staff-portal/useStaffAccess.ts` (StaffGate, Dashboard, Questions) | Same filter. |
 | `HackerApplication.tsx`, `StaffApplication.tsx` | `insert` (never upsert) with `event_id: currentEventId()`. One application per user per event (`applications_user_event_key`); staff emails are unique per event. |
 | `staff-portal/Mentors.tsx` | `mentor_roster(currentEventId())`. |
-| `organizer/data.ts` | Reads filter on `event_id`; staging a decision filters on `event_id` too; release, email and passes take the event id. |
+| `organizer/data.ts` | Reads filter on `event_id`; staging a decision filters on `event_id` too; release, email, passes and travel reimbursement amounts take the event id. |
 | `organizer/OrganizersPanel.tsx` | `list/add/remove_organizer` take the event id. |
 | Waiver flag (localStorage) | Key includes `EVENT_CODE` and the user id. |
 
@@ -29,8 +29,13 @@ event's id.
 - Every RPC (`release_decisions`, `check_in_by_code`, `undo_check_in`,
   `check_in_attendee`, `mentor_roster`, `add/remove/list_organizers`,
   `withdraw_application`, `restore_application`, `withdrawals_and_edits`,
-  `apply_reminder_counts`) checks the caller against the event it's given and
-  only touches that event.
+  `apply_reminder_counts`, `travel_reimbursements`, `set_travel_reimbursement`)
+  checks the caller against the event it's given and only touches that event.
+- Travel reimbursement amounts (`travel_reimbursement_overrides`) are
+  organizer-only like `decision`: the API roles have no access to the table,
+  organizers go through the two functions above, and `send-email` reads the
+  amounts with the service role for the event it was given
+  (`travel_reimbursement_rows`). Tests: `supabase/tests/travel_reimbursement.test.sql`.
 - Triggers grant roles only in the application's own event (`promote_accepted`,
   `link_staff_applications`) or the invite's own event (`grant_invited_organizer`).
   `link_staff_applications` links unclaimed staff applications by email in every
@@ -43,7 +48,7 @@ event's id.
 
 **Edge functions**: `send-email` checks `is_event_staff(eventId)` and loads
 recipients with `event_id = eventId` (ids from other events are reported, not
-sent). `send-wallet-passes` does the same for the roster. `send-apply-reminder`
+sent); `{{travel}}` amounts are read for that event's applications only. `send-wallet-passes` does the same for the roster. `send-apply-reminder`
 (the "finish your application" reminder, for accounts with no application)
 checks `is_event_staff(eventId)` and takes its recipients from
 `apply_reminder_due(eventId)`, which only looks at that event's applications,

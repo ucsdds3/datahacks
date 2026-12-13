@@ -225,5 +225,21 @@ export const RSVP_DEADLINE_DAY = formatPacificDate(TIMELINE.rsvpDeadline, { week
  */
 export const HACKER_GOAL = 1500;
 
+/**
+ * Travel reimbursement: the three amounts organizers pick from for an accepted
+ * hacker, and how many accepted hackers the budget covers at each. The
+ * organizer console's Hackers table counts against these caps. Changing an
+ * amount here also needs the suggestion rule in the database to change
+ * (supabase/migrations/*_travel_reimbursement.sql).
+ */
+export const TRAVEL_REIMBURSEMENT_TIERS = [
+  { amount: 50, cap: 19 },
+  { amount: 100, cap: 10 },
+  { amount: 150, cap: 6 },
+] as const;
+
+/** The most an organizer can type as a custom amount, in dollars (the database refuses more). */
+export const TRAVEL_REIMBURSEMENT_MAX = 1000;
+
 export const applicationBatch = (submittedAt: string | null) =>
   submittedAt && new Date(submittedAt) <= TIMELINE.priorityDeadline ? "priority" : "regular";

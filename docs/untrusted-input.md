@@ -47,12 +47,20 @@ has its email address, so that address has to stay the one it was filed under.
   HTML, and collapses control characters in names and subjects, so a line
   break can't add a header. Recipients must be one plain address.
   `send-wallet-passes` does the same for names and only makes buttons from
-  https links.
+  https links. `{{travel}}` (the travel reimbursement sentence) carries only a
+  whole number that `send-email` reads from the database itself; the request
+  can't supply it.
   `send-apply-reminder` sends fixed wording: the only personal part is the
   profile's first name, with control characters collapsed and escaped in the
   HTML, and the request can't supply an address or any text. Its recipients
   have no application, so organizers get counts only, and addresses are taken
   out of SMTP errors before they're logged or shown.
+- **Travel reimbursement**: the suggested amount reads the applicant's
+  `travel_distance` (one of the form's options), and their free-text
+  `travel_region` and `city_of_residence` only to recognise East Coast place
+  names (`travel_is_east_coast`, `travel_is_california`). The text is matched, never run or shown in
+  the email, and a wrong or misleading answer changes a suggestion an
+  organizer sees and can override, not what anyone is paid.
 - **CSV**: `csvCell` puts `'` before text starting with `= + - @`, tab or CR, so
   a spreadsheet shows "=HYPERLINK(...)" instead of running it.
 

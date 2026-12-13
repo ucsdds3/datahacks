@@ -31,7 +31,12 @@
 // subject and body may use {{first_name}}, {{last_name}}, {{status}}, {{type}}
 // and {{code}} (the check-in code, once accepted). {{qr}} in the body becomes
 // that code as a QR image inside the email; people without a code are skipped
-// and reported.
+// and reported. {{travel}} becomes a sentence telling an accepted hacker the
+// most they can be reimbursed for travel ("You're eligible for up to $100 in
+// travel reimbursement. ..."), or nothing (taking its blank line with it) for
+// everyone else and for $0. The amount is read here from the database (the
+// organizer's amount, else the suggestion; *_travel_reimbursement.sql), never
+// taken from the request.
 //
 // Errors come back as { error, code } with a message meant for organizers;
 // database details are only logged.
@@ -53,6 +58,7 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.4
 import nodemailer from "npm:nodemailer@6.9.16";
 import QRCode from "npm:qrcode@1.5.4";
 import { emailKeys, isUuid, runSendLoop, sha256Hex, shortError, type ClaimResult } from "../_shared/sendLoop.ts";
+import { fillTravel, travelSentence, usesTravel } from "../_shared/travel.ts";
 
 class ConfigError extends Error {}
 
@@ -88,6 +94,8 @@ type Recipient = {
   status: string;
   released_at: string | null;
   code: string | null;
+  /** The most they can be reimbursed for travel, in dollars (0: nothing, or the template doesn't ask). */
+  travel: number;
 };
 
 const TYPE_LABEL: Record<string, string> = { hacker: "hacker", mentor: "mentor", judge: "judge", hybrid: "mentor and judge" };
@@ -107,8 +115,11 @@ const oneLine = (text: string | null | undefined) => (text ?? "").replace(/[\x00
 /** One plain address (the database enforces the same), so a value can't add recipients. */
 const isPlainEmail = (email: string) => email.length <= 254 && /^[A-Za-z0-9._+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(email);
 
+/** Only an accepted hacker is told an amount. */
+const travelText = (r: Recipient) => (r.applicant_type === "hacker" && r.status === "accepted" ? travelSentence(r.travel) : "");
+
 const fill = (template: string, r: Recipient) =>
-  template.replace(/\{\{\s*(first_name|last_name|status|type|code|qr)\s*\}\}/g, (_, key: string) => {
+  fillTravel(template, travelText(r)).replace(/\{\{\s*(first_name|last_name|status|type|code|qr)\s*\}\}/g, (_, key: string) => {
     switch (key) {
       case "first_name": return oneLine(r.first_name) || "there";
       case "last_name": return oneLine(r.last_name);
@@ -191,6 +202,15 @@ async function handle(req: Request): Promise<Response> {
     .select("application_id, code")
     .in("application_id", rows.map(r => r.id));
 
+  // Travel reimbursement amounts, only when the template mentions them. Read with the service role
+  // for this event's applications; if they can't be read, nothing is sent rather than leaving them out.
+  const travelFor = new Map<string, number>();
+  if (usesTravel(subject) || usesTravel(body)) {
+    const { data: travel, error: travelError } = await admin.rpc("travel_reimbursement_rows", { p_event_id: eventId, p_ids: rows.map(r => r.id) });
+    if (travelError) return dbFailure("load the travel reimbursement amounts", travelError);
+    for (const t of (travel ?? []) as { id: string; effective: number }[]) travelFor.set(t.id, Number(t.effective) || 0);
+  }
+
   const profileEmail = new Map((profiles ?? []).map(p => [p.id, p.email as string]));
   const codeFor = new Map((attendees ?? []).map(a => [a.application_id, a.code as string]));
   const byId = new Map(rows.map(r => [String(r.id).toLowerCase(), r]));
@@ -211,6 +231,7 @@ async function handle(req: Request): Promise<Response> {
       status: r.status,
       released_at: r.decision_released_at,
       code: codeFor.get(r.id) ?? null,
+      travel: travelFor.get(r.id) ?? 0,
     };
     if (!recipient.email) failed.push({ id, error: "No email address on file." });
     else if (!isPlainEmail(recipient.email)) failed.push({ id, error: "The email address on file isn't a single plain address." });
