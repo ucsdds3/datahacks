@@ -118,6 +118,18 @@ td .og-badge { margin-left: 0; }
 .og-auto { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--sp-muted); font-size: 13px; cursor: pointer; }
 .og-undo { margin: 8px 0 0; font-size: 13px; }
 .og-undo .og-link-button { padding: 0; border: 0; background: none; color: var(--sp-blue); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+/* Behind the wide drawer: the page dimmed and blurred, like frosted glass. Phones get the drawer full-screen instead. */
+.og-drawer-backdrop { display: none; }
+@media (min-width: 861px) {
+  .og-drawer-backdrop {
+    display: block; position: fixed; inset: 0; z-index: 39;
+    background: rgb(12 10 14 / 0.5); backdrop-filter: blur(10px) saturate(0.8); -webkit-backdrop-filter: blur(10px) saturate(0.8);
+    animation: og-backdrop-in 160ms ease-out both;
+  }
+}
+@keyframes og-backdrop-in { from { opacity: 0; } }
+@media (prefers-reduced-transparency: reduce) { .og-drawer-backdrop { background: rgb(12 10 14 / 0.85); backdrop-filter: none; -webkit-backdrop-filter: none; } }
+@media (prefers-reduced-motion: reduce) { .og-drawer-backdrop { animation: none; } }
 /* Wide (the default on a desktop): who they are on the left, their answers on the right, each scrolling by itself. */
 @media (min-width: 861px) {
   .og-drawer.og-drawer-expanded { width: min(1180px, 100vw); }

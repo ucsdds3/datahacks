@@ -156,6 +156,9 @@ export default function ApplicationDetail({ row, onClose, onChanged, nav }: { ro
   const batch = draft ? "Draft" : applicationBatch(row.submitted_at) === "priority" ? "Priority" : "Regular";
 
   return (
+    <>
+    {/* Frosted glass over the page behind while reviewing wide; a click on it closes the application. */}
+    {expanded && <div className="og-drawer-backdrop" aria-hidden="true" onClick={onClose} />}
     <aside className={expanded ? "og-drawer og-drawer-expanded" : "og-drawer"} aria-label={`Application from ${fullName(row)}`}>
       <header className="og-drawer-header">
         <div>
@@ -310,5 +313,6 @@ export default function ApplicationDetail({ row, onClose, onChanged, nav }: { ro
         {error && <p className="sp-error" role="alert">{error}</p>}
       </footer>
     </aside>
+    </>
   );
 }
