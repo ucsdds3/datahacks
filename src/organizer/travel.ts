@@ -99,7 +99,11 @@ export function suggestTravel(app: TravelAnswers): number {
       const from = [app.travel_region, app.city_of_residence].filter(Boolean).join(" ");
       return isCalifornia(from) ? 50 : isEastCoast(from) ? 150 : 100;
     }
-    case "200 500 miles": return 50;
+    case "200 500 miles": {
+      // People misjudge the distance, but they do say where they're coming from.
+      const from = [app.travel_region, app.city_of_residence].filter(Boolean).join(" ");
+      return !isCalifornia(from) && isEastCoast(from) ? 150 : 50;
+    }
     default: return 0;
   }
 }

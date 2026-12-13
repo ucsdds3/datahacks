@@ -62,6 +62,10 @@ describe("the suggested amount (a copy of the database's rule, for ?preview)", (
     expect(suggestTravel(asked("Over 500 miles", "home"))).toBe(100);
     // Still in California this far out is the Bay Area amount, even for a city with an East Coast namesake.
     expect(suggestTravel(asked("Over 500 miles", "Berkeley, CA"))).toBe(50);
+    // The place they name counts for "200–500 miles" too.
+    expect(suggestTravel(asked("200–500 miles", "Pittsburgh, Pennsylvania"))).toBe(150);
+    expect(suggestTravel(asked("200–500 miles", "Richmond, CA"))).toBe(50);
+    expect(suggestTravel(asked("200–500 miles", "Berkeley"))).toBe(50);
     expect(suggestTravel(asked("Over 500 miles", "Richmond, California"))).toBe(50);
     expect(suggestTravel(asked("Over 500 miles", "flying", { city_of_residence: "San Jose" }))).toBe(50);
   });
