@@ -85,7 +85,11 @@ const DECISION_KEY: Record<Decision, string> = { accepted: "A", waitlisted: "W",
  * Keys (not while typing in a field): A accept, W waitlist, R reject, C clear,
  * J or → next, K or ← previous, Z undo, Esc close.
  */
-export default function ApplicationDetail({ row, onClose, onChanged, nav }: { row: Row; onClose: () => void; onChanged: () => void; nav?: ReviewNav }) {
+export default function ApplicationDetail({ row, onClose, onChanged, nav, summary }: {
+  row: Row; onClose: () => void; onChanged: () => void; nav?: ReviewNav;
+  /** Shown under the name while reviewing (the table's travel reimbursement counter), since the drawer covers the table. */
+  summary?: React.ReactNode;
+}) {
   const event = useEventId();
   const full = useApplication(event.data, row.id);
   const app = full.data;
@@ -187,6 +191,7 @@ export default function ApplicationDetail({ row, onClose, onChanged, nav }: { ro
           <button className="og-icon-button" onClick={onClose} aria-label="Close" title="Close (Esc)"><X size={18} /></button>
         </div>
       </header>
+      {summary && <div className="og-drawer-summary">{summary}</div>}
 
       <div className="og-review" ref={body}>
         <div className="og-review-side">

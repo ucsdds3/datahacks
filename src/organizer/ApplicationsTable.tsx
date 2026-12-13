@@ -405,7 +405,10 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
         </div>
       )}
 
-      {open && <ApplicationDetail row={open} onClose={() => setOpenId(null)} onChanged={onChanged} nav={nav} />}
+      {open && (
+        <ApplicationDetail row={open} onClose={() => setOpenId(null)} onChanged={onChanged} nav={nav}
+          summary={kind === "hacker" && hasTravel(rows) ? <TravelCounter rows={rows} /> : undefined} />
+      )}
     </section>
   );
 }

@@ -1256,6 +1256,8 @@
 
 /* Travel reimbursement: the counter above the Hackers table and the drawer's amount dropdown, as wells like the MLH filter. */
 .sp-root.og-root.og-nether .og-travel-counter { border: 1px solid var(--og-well-edge); border-radius: 0; background: var(--og-well); color: var(--nether-text); font: 400 14px/1.4 var(--nether-font-body); }
+.sp-root.og-root.og-nether .og-drawer-summary { padding: 10px 22px; border-bottom: 1px solid var(--og-rule); }
+.sp-root.og-root.og-nether .og-drawer-summary .og-travel-counter { border: 0; background: none; }
 .sp-root.og-root.og-nether .og-travel-counter-title { color: var(--nether-text); font: 400 11px/1.4 var(--nether-font-display); letter-spacing: 0.08em; text-transform: uppercase; }
 .sp-root.og-root.og-nether .og-travel-counter-title em { color: var(--nether-muted); font-size: 11px; }
 .sp-root.og-root.og-nether .og-travel-tier strong { color: var(--nether-glowstone); }
