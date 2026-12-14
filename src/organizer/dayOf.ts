@@ -62,6 +62,16 @@ export function openAfterMarking(o: Overview): number | null {
   return Math.max(cap - o.checked_in - (o.expected - markable(o).length), 0);
 }
 
+/**
+ * How many more hackers hold a spot than the capacity allows (0 when within it,
+ * or with no capacity). Undoing no-shows whose spots were already offered to the
+ * waitlist does this; open_spots alone stops at 0 and hides it.
+ */
+export function overCapacity(o: Overview): number {
+  const cap = o.settings.hacker_capacity;
+  return cap === null ? 0 : Math.max(o.checked_in + o.expected - cap, 0);
+}
+
 /** Exactly who "Offer N spots" gives a spot to right now: the front of the queue, one per open spot. */
 export const nextOffers = (o: Overview) => o.queue.slice(0, Math.max(o.open_spots ?? 0, 0));
 

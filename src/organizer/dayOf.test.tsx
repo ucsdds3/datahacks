@@ -62,7 +62,7 @@ vi.mock("@/portal/event", () => ({ currentEventId: async () => "event-1", EVENT_
 
 import DayOfPage from "./DayOfPage";
 import {
-  emailOffers, fromEventInput, markable, nextOffers, openAfterMarking, phaseOf, toEventInput, unemailedOffers, withDeadline,
+  emailOffers, fromEventInput, markable, nextOffers, openAfterMarking, overCapacity, phaseOf, toEventInput, unemailedOffers, withDeadline,
   type Overview,
 } from "./dayOf";
 import { SPOT_OFFER_TEMPLATE } from "./templates";
@@ -115,6 +115,14 @@ describe("capacity math", () => {
     expect(openAfterMarking(overview())).toBe(2);
     expect(openAfterMarking(overview({ settings: { ...overview().settings, hacker_capacity: 7 } }))).toBe(0);
     expect(openAfterMarking(overview({ settings: { ...overview().settings, hacker_capacity: null } }))).toBeNull();
+  });
+
+  it("counts hackers over capacity (no-shows put back after their spots were offered)", () => {
+    // 10 spots, 6 here + 4 expected: exactly full.
+    expect(overCapacity(overview())).toBe(0);
+    expect(overCapacity(overview({ expected: 7 }))).toBe(3);
+    expect(overCapacity(overview({ checked_in: 2 }))).toBe(0);
+    expect(overCapacity(overview({ expected: 7, settings: { ...overview().settings, hacker_capacity: null } }))).toBe(0);
   });
 
   it("offers exactly the front of the queue, one per open spot, never more", () => {
@@ -186,6 +194,20 @@ function renderPage(o: Overview) {
 }
 
 describe("Day-of page", () => {
+  it("says how far over capacity it is, instead of 'Open spots 0'", async () => {
+    renderPage(overview({ expected: 7, open_spots: 0 }));
+    const over = (await screen.findByText("Over capacity")).parentElement!;
+    expect(within(over).getByText("3")).toBeTruthy();
+    expect(screen.queryByText("Open spots")).toBeNull();
+  });
+
+  it("shows open spots as before when within capacity", async () => {
+    renderPage(overview({ checked_in: 5, open_spots: 1 }));
+    const open = (await screen.findByText("Open spots")).parentElement!;
+    expect(within(open).getByText("1")).toBeTruthy();
+    expect(screen.queryByText("Over capacity")).toBeNull();
+  });
+
   it("shows the counts and who is past their deadline", async () => {
     renderPage(overview());
     expect(await screen.findByText("Checked in")).toBeTruthy();
