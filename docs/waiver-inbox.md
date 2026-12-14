@@ -18,8 +18,8 @@ the fallback.
 
 ## What gets recorded
 
-Only a notice that Gmail verified as sent by docusign.net (DKIM and DMARC pass),
-whose subject starts with "Completed:" and ends with `(name, email)`. The email
+Only a notice that Gmail verified as sent by docusign.net (DKIM or SPF pass),
+whose subject starts with "Completed:" and ends with `(name, email)`. UC San Diego's mail filter rewrites links, which breaks DKIM, so the check that passes in practice is Gmail's SPF result for a docusign.net envelope sender. The email
 is the one DocuSign verified by code before signing. The portal records it only
 when exactly one accepted person at the event uses that email (application or
 login email). Anything else gets the Gmail label `dh-waiver/needs-review`;

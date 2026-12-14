@@ -25,14 +25,36 @@ function parseSubject(subject) {
   return m ? { name: m[1].trim(), email: m[2].trim().toLowerCase() } : null;
 }
 
-/** True when Gmail's own checks say DocuSign really sent it. */
+/**
+ * True when Gmail's own check says DocuSign's servers sent it. Takes the raw
+ * headers. Only the top-most "Authentication-Results: mx.google.com" counts:
+ * Gmail adds it last, so a sender can't put one above it. Either of:
+ *   - DKIM passes for docusign.net, or
+ *   - SPF passes for an envelope sender at docusign.net.
+ * UC San Diego's mail filter rewrites links before Gmail sees the message, which
+ * breaks the DKIM body hash ("dkim=neutral"), so in practice SPF is the one that
+ * passes. Gmail checks SPF against the original sending server.
+ */
+function trustedHeaders(headers) {
+  var lines = String(headers || "").replace(/\r\n/g, "\n").split(/\n(?=\S)/);
+  for (var i = 0; i < lines.length; i++) {
+    var m = /^Authentication-Results:\s*mx\.google\.com;([\s\S]*)$/i.exec(lines[i]);
+    if (!m) continue;
+    var auth = m[1].replace(/\s+/g, " ");
+    var dkim = /(^|;)\s*dkim=pass\b[^;]*\bheader\.i=@docusign\.net(\s|;|$)/i.test(auth);
+    var spf = /(^|;)\s*spf=pass\b[^;]*\bsmtp\.mailfrom=\S*@([a-z0-9-]+\.)*docusign\.net(\s|;|$)/i.test(auth);
+    return dkim || spf;
+  }
+  return false;
+}
+
+/** True when the message is From docusign.net and Gmail vouches for it. */
 function fromDocuSign(message) {
-  var from = (/<([^>]+)>/.exec(message.getFrom()) || [null, message.getFrom()])[1].trim().toLowerCase();
+  var from = (/<([^>]+)>\s*$/.exec(message.getFrom()) || [null, message.getFrom()])[1].trim().toLowerCase();
   if (!/@docusign\.net$/.test(from)) return false;
   var raw = message.getRawContent();
-  var headers = raw.slice(0, raw.search(/\r?\n\r?\n/));
-  var auth = (/^Authentication-Results:[\s\S]*?(?=^\S)/m.exec(headers + "\nX:") || [""])[0];
-  return /dkim=pass[^;]*header\.i=@docusign\.net/i.test(auth) && /dmarc=pass/i.test(auth);
+  var end = raw.search(/\r?\n\r?\n/);
+  return trustedHeaders(end > 0 ? raw.slice(0, end) : raw);
 }
 
 function label_(name) {
@@ -61,7 +83,7 @@ function scoop() {
     var query = 'from:docusign.net subject:"Completed:" subject:"' + props.SUBJECT_MARK + '" -label:' + DONE.replace("/", "-") + " -label:" + REVIEW.replace("/", "-") + " newer_than:60d";
     var threads = GmailApp.search(query, 0, MAX_PER_RUN);
     for (var i = 0; i < threads.length; i++) {
-      var ok = true, sure = true;
+      var sure = true;
       var messages = threads[i].getMessages();
       for (var j = 0; j < messages.length; j++) {
         var m = messages[j];
@@ -71,7 +93,7 @@ function scoop() {
         if (status !== "recorded" && status !== "already_on_file") { sure = false; console.log(status + ": " + m.getId()); }
       }
       // A failed call throws before this, so the thread is retried next minute.
-      threads[i].addLabel(ok && sure ? done : review);
+      threads[i].addLabel(sure ? done : review);
     }
   } finally {
     lock.releaseLock();
