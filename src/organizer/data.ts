@@ -466,7 +466,7 @@ type SendReply = {
   skipped?: { id: string; reason: SkipReason }[];
   failed?: { id: string; error: string }[];
   remaining?: string[];
-  stopped?: "time" | "daily_limit" | null;
+  stopped?: "time" | "daily_limit" | "failing" | null;
   quota?: Quota | null;
 };
 
@@ -476,7 +476,9 @@ type SendReply = {
  * browser can only email people at the organizer's own event, and it records
  * each email the moment it's sent, so calling this again for the same people
  * only reaches those who haven't had it. expectStatus (decisions) skips anyone
- * whose released decision isn't that one.
+ * whose released decision isn't that one. When the function reports that
+ * emails keep failing in a row (Gmail refusing the account), this stops with a
+ * SendError instead of trying everyone left.
  */
 export async function sendEmails(
   eventId: string,
@@ -515,6 +517,16 @@ export async function sendEmails(
       total.notSent = [...remaining, ...queue];
       break;
     }
+    if (reply.stopped === "failing") {
+      // Several emails in a row failed, so the function stopped: the account or the service, not these people.
+      // Asking again straight away would only pile more attempts onto a Gmail account that's refusing them.
+      total.notSent = [...remaining, ...queue];
+      const why = total.failed.at(-1)?.error;
+      throw new SendError(
+        `Emails kept failing one after another${why ? ` (${why})` : ""}, so sending stopped to avoid hammering Gmail. ` +
+        "Anyone already emailed is recorded. Wait a few minutes, then send again to reach the rest.",
+        total, "failing");
+    }
     if (remaining.length > 0) {
       // Out of time: the rest go first in the next request. Three requests in a row that get nowhere means something's wrong.
       stalled = remaining.length === chunk.length ? stalled + 1 : 0;
@@ -535,7 +547,7 @@ export type WalletPassResult = {
   notSent?: string[];
   stopped?: "daily_limit" | null;
 };
-type WalletPassRound = WalletPassResult & { remaining: number; remainingIds?: string[] };
+type WalletPassRound = Omit<WalletPassResult, "stopped"> & { remaining: number; remainingIds?: string[]; stopped?: "time" | "daily_limit" | "failing" | null };
 
 /**
  * Chosen people per request. The function takes up to 40 but also stops itself
@@ -613,6 +625,11 @@ export async function sendWalletPasses(
         total.notSent = [...left, ...queue];
         break;
       }
+      if (round.stopped === "failing") {
+        // Several passes in a row failed (see sendEmails): stop rather than try everyone left.
+        total.notSent = [...left, ...queue];
+        throw new PassSendError("Passes kept failing one after another, so sending stopped. Wait a few minutes, then send again.", total);
+      }
       if (left.length > 0) {
         stalled = left.length === chunk.length ? stalled + 1 : 0;
         if (stalled >= 3) throw new PassSendError("The passes service keeps running out of time without sending anything. Anyone already sent a pass is recorded; try again later.", total);
@@ -627,7 +644,7 @@ export async function sendWalletPasses(
     total.sent += round.sent;
     onProgress?.(total.sent);
     if (round.stopped === "daily_limit") total.stopped = "daily_limit";
-    if (round.remaining === 0 || round.sent === 0 || round.stopped === "daily_limit") {
+    if (round.remaining === 0 || round.sent === 0 || round.stopped === "daily_limit" || round.stopped === "failing") {
       total.failed = round.failed;
       return total;
     }

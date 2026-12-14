@@ -16,6 +16,25 @@ export function fillTemplate(text: string, vars: TemplateVars): string {
   return fillTravel(text, vars.travel ?? "").replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_, name: string) => vars[name as Placeholder] ?? "");
 }
 
+const KNOWN_PLACEHOLDERS = new Set<string>(PLACEHOLDERS);
+
+/**
+ * What's wrong with a decision email before it goes to a whole group, or null.
+ * The send-email function refuses an empty subject or message, and that would
+ * only show after the decisions are already released. It fills only the
+ * placeholders above and leaves anything else in {{braces}} as written, so a
+ * typo like {{firstname}} would reach everyone.
+ */
+export function templateProblem(t: Template): string | null {
+  if (!t.subject.trim()) return "has no subject";
+  if (!t.body.trim()) return "has no message";
+  const unknown = [...new Set([...`${t.subject}\n${t.body}`.matchAll(/\{\{([^{}]*)\}\}/g)]
+    .map(m => m[1]).filter(name => !KNOWN_PLACEHOLDERS.has(name.trim())))];
+  return unknown.length
+    ? `has ${unknown.map(u => `{{${u}}}`).join(", ")}, which ${unknown.length === 1 ? "isn't a placeholder" : "aren't placeholders"} and would be sent exactly as written`
+    : null;
+}
+
 const STATUS_WORD: Record<string, string> = {
   accepted: "accepted",
   waitlisted: "waitlisted",

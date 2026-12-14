@@ -12,6 +12,8 @@ const fake = vi.hoisted(() => ({
   emailCalls: [] as { ids: string[]; subject: string; body: string; kind: string; expectStatus?: string }[],
   // Per call: how many go out before it fails with a network error (null = all).
   emailFailAfter: [] as (number | null)[],
+  // People whose email another request has claimed and not finished (the function answers "in_progress").
+  emailBusy: [] as string[],
 }));
 vi.mock("@/portal/event", () => ({ EVENT_CODE: "DH27" }));
 vi.mock("./data", () => {
@@ -37,6 +39,7 @@ vi.mock("./data", () => {
           result.notSent = ids.slice(i);
           throw new SendError("Couldn't reach the email service (a network problem, or it timed out). Anyone already sent to is recorded, so sending again only reaches the rest.", result, "network");
         }
+        if (fake.emailBusy.includes(id)) { result.skipped.push({ id, reason: "in_progress" }); continue; }
         result.sent++;
         const row = fake.fresh.find(r => r.id === id);
         if (row) row.decision_emailed_at = "2026-12-10T00:00:00Z";
@@ -80,6 +83,7 @@ beforeEach(() => {
   fake.releaseCalls = [];
   fake.emailCalls = [];
   fake.emailFailAfter = [];
+  fake.emailBusy = [];
   fake.fresh = afterRelease(before);
   fake.release = async targets => ({ released: targets.map(t => released(before.find(r => r.id === t.id)!)), notReleased: [] });
 });
@@ -168,6 +172,54 @@ describe("ReleaseDialog", () => {
 
     // Reset goes back to the defaults.
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
+  });
+
+  it("doesn't call someone 'already emailed' when another request only claimed their email (found by the release stress test)", async () => {
+    // A request cut off mid-send keeps its claim for 10 minutes; a retry in that time is told "in_progress".
+    fake.emailBusy = ["dee"];
+    open();
+    confirm("Release 4 decisions");
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByText("4 released, 1 email still to send.")).toBeInTheDocument();
+    expect(alert).toHaveTextContent("1 email is marked as being sent by another request");
+    expect(alert).toHaveTextContent("If it's still listed in 10 minutes, send again.");
+    expect(document.body.textContent).not.toContain("already had this email");
+    expect(screen.getByText(/emails? sent/).textContent).toBe("3 emails sent.");
+
+    // Once the claim has lapsed, the retry reaches them.
+    fake.emailBusy = [];
+    fireEvent.click(screen.getByRole("button", { name: "Send the 1 email still to send" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    expect(fake.emailCalls.at(-1)!.ids).toEqual(["dee"]);
+  });
+
+  it("won't release while an email has a typo'd placeholder or is empty (found by the release stress test)", () => {
+    open();
+    const release = () => screen.getByRole("button", { name: "Release 4 decisions" });
+    const type = () => fireEvent.change(screen.getByRole("textbox", { name: /Type DH27 to confirm/ }), { target: { value: "DH27" } });
+    type();
+    expect(release()).toBeEnabled();
+
+    fireEvent.click(screen.getByText(/Rejected hackers:/));
+    const subject = screen.getAllByRole("textbox", { name: "Subject" })[0];
+    const body = screen.getAllByRole("textbox", { name: "Body" })[0];
+    // The function only fills the placeholders it knows, so this would reach everyone as written.
+    fireEvent.change(body, { target: { value: "Hi {{firstname}},\n\nSorry." } });
+    expect(screen.getByText("The email to rejected hackers has {{firstname}}, which isn't a placeholder and would be sent exactly as written. Fix it to release.")).toBeInTheDocument();
+    expect(release()).toBeDisabled();
+    fireEvent.click(release());
+    expect(fake.releaseCalls).toEqual([]);
+
+    // The function refuses an empty message, which used to show only after the decisions were released.
+    fireEvent.change(body, { target: { value: "   " } });
+    expect(screen.getByText("The email to rejected hackers has no message. Fix it to release.")).toBeInTheDocument();
+    expect(release()).toBeDisabled();
+    fireEvent.change(body, { target: { value: "Hi {{ first_name }}, sorry." } });
+    fireEvent.change(subject, { target: { value: "" } });
+    expect(screen.getByText("The email to rejected hackers has no subject. Fix it to release.")).toBeInTheDocument();
+    fireEvent.change(subject, { target: { value: "Your application" } });
+    expect(screen.queryByText(/Fix it to release/)).not.toBeInTheDocument();
+    expect(release()).toBeEnabled();
   });
 
   it("warns before sending more than today's Gmail limit allows", () => {

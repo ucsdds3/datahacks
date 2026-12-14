@@ -5,7 +5,7 @@ import { SendError, fetchApplicationRows, releaseDecisions, sendEmails, sendWall
 import EmailPreview from "./EmailPreview";
 import { previewDecisionEmail } from "./emailPreviews";
 import { errorText } from "./errors";
-import { PLACEHOLDERS, type Template } from "./templates";
+import { PLACEHOLDERS, templateProblem, type Template } from "./templates";
 import { loadDecisionTemplates, saveDecisionTemplates, type DecisionTemplates } from "./templateStore";
 import { isStaged, kindOf, passTargets, unsentDecisionRows, type ApplicantType, type Decision, type Kind, type Row } from "./types";
 import QuotaNote from "./QuotaNote";
@@ -64,6 +64,11 @@ type Outcome = {
   sent: number;
   /** Already had this decision's email, so not emailed again. */
   skipped: number;
+  /**
+   * Claimed by another request that hasn't finished: another organizer's tab sending right now, or a
+   * request that was cut off mid-send (its claim lasts 10 minutes). Not emailed here, and maybe not at all yet.
+   */
+  inProgress: number;
   failed: { id: string; error: string }[];
   emailError: string | null;
   stoppedAtLimit: boolean;
@@ -76,7 +81,7 @@ type Outcome = {
 };
 
 const emptyOutcome = (): Outcome => ({
-  releasedIds: [], notReleased: 0, releaseInterrupted: null, sent: 0, skipped: 0, failed: [], emailError: null,
+  releasedIds: [], notReleased: 0, releaseInterrupted: null, sent: 0, skipped: 0, inProgress: 0, failed: [], emailError: null,
   stoppedAtLimit: false, stillToSend: null, passes: null, pickedPasses: null, quota: null,
 });
 
@@ -193,8 +198,10 @@ export default function ReleaseDialog({ mode: initialMode, eventId, rows, passPi
       try {
         const sent = await sendEmails(eventId, ids, templates[key].subject, templates[key].body, "decision",
           done => setProgress(`Emailing ${label} (${done} of ${ids.length})…`), { expectStatus: key.split(":")[0] as Decision });
+        const busy = sent.skipped.filter(x => x.reason === "in_progress").length;
         result.sent += sent.sent;
-        result.skipped += sent.skipped.length;
+        result.skipped += sent.skipped.length - busy;
+        result.inProgress += busy;
         result.failed.push(...sent.failed);
         result.quota = sent.quota ?? result.quota;
         if (sent.stopped === "daily_limit") {
@@ -203,8 +210,10 @@ export default function ReleaseDialog({ mode: initialMode, eventId, rows, passPi
         }
       } catch (e) {
         if (e instanceof SendError) {
+          const busy = e.partial.skipped.filter(x => x.reason === "in_progress").length;
           result.sent += e.partial.sent;
-          result.skipped += e.partial.skipped.length;
+          result.skipped += e.partial.skipped.length - busy;
+          result.inProgress += busy;
           result.failed.push(...e.partial.failed);
         }
         result.emailError = errorText(e);
@@ -225,7 +234,7 @@ export default function ReleaseDialog({ mode: initialMode, eventId, rows, passPi
   };
 
   const finish = async (result: Outcome, emailedIds: string[]) => {
-    if (result.emailError || result.failed.length > 0 || result.stoppedAtLimit) {
+    if (result.emailError || result.failed.length > 0 || result.stoppedAtLimit || result.inProgress > 0) {
       setProgress("Checking who still needs an email…");
       const left = await stillToSend(emailedIds);
       result.stillToSend = left.count;
@@ -333,7 +342,12 @@ export default function ReleaseDialog({ mode: initialMode, eventId, rows, passPi
     await finish(result, unsent.map(r => r.id));
   };
 
-  const canConfirm = typed.trim() === EVENT_CODE && targets.length > 0;
+  // Checked before anything is released: a bad template would otherwise only show once the decisions are out.
+  const templateProblems = presentKeys.flatMap(k => {
+    const problem = templateProblem(templates[k]);
+    return problem ? [{ key: k, problem }] : [];
+  });
+  const canConfirm = typed.trim() === EVENT_CODE && targets.length > 0 && templateProblems.length === 0;
   const title = mode === "release" ? "Release decisions" : "Send unsent decision emails";
   const remaining = quota.data?.remaining;
   const overQuota = typeof remaining === "number" && targets.length > remaining;
@@ -375,6 +389,13 @@ export default function ReleaseDialog({ mode: initialMode, eventId, rows, passPi
                   </strong>
                   {outcome.emailError && <p>{outcome.emailError}</p>}
                   {outcome.stoppedAtLimit && <p>Gmail's daily sending limit is reached, so the rest wait. Send them once it frees up.</p>}
+                  {outcome.inProgress > 0 && (
+                    <p>
+                      {plural(outcome.inProgress, "email")} {outcome.inProgress === 1 ? "is" : "are"} marked as being sent by another request (another
+                      organizer's tab, or one that was cut off), so {outcome.inProgress === 1 ? "it wasn't" : "they weren't"} sent from here. If {outcome.inProgress === 1 ? "it's" : "they're"} still
+                      listed in 10 minutes, send again.
+                    </p>
+                  )}
                   <p>
                     The decisions are saved.
                     {!outcome.emailError && " Everyone already emailed is recorded, so sending again only reaches the people still waiting."}
@@ -463,6 +484,10 @@ export default function ReleaseDialog({ mode: initialMode, eventId, rows, passPi
                     <label>Body<textarea rows={8} value={templates[k].body} onChange={e => editTemplate(k, "body", e.target.value)} disabled={phase === "working"} /></label>
                     <DecisionPreview label={GROUP_LABEL[k]} group={k} template={templates[k]} />
                   </details>
+                ))}
+
+                {templateProblems.map(({ key, problem }) => (
+                  <p key={key} className="sp-error">The email to {GROUP_LABEL[key].toLowerCase()} {problem}. Fix it to {mode === "release" ? "release" : "send"}.</p>
                 ))}
 
                 {accepting && (

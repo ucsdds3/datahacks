@@ -46,7 +46,7 @@ export type ReminderSendResult = {
 type Reply = {
   sent?: number;
   failed?: { id: string; error: string }[];
-  stopped?: "time" | "daily_limit" | null;
+  stopped?: "time" | "daily_limit" | "failing" | null;
   stillDue?: number | null;
   quota?: Quota | null;
 };
@@ -94,7 +94,8 @@ export async function sendApplyReminders(eventId: string, onProgress?: (sent: nu
     total.quota = reply.quota ?? total.quota;
     onProgress?.(total.sent, total.stillDue);
     if (reply.stopped === "daily_limit") { total.stopped = "daily_limit"; break; }
-    if (!reply.sent || !total.stillDue) break;
+    // "failing": several in a row failed (Gmail refusing the account), so asking again now would only add attempts.
+    if (reply.stopped === "failing" || !reply.sent || !total.stillDue) break;
   }
   return total;
 }
