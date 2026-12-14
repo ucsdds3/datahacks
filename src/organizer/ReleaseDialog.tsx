@@ -142,7 +142,9 @@ export default function ReleaseDialog({ mode: initialMode, eventId, rows, passPi
   const [progress, setProgress] = useState("");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [sendPasses, setSendPasses] = useState(true);
+  // Off unless an organizer ticks it: passes normally go out later, from the Passes page.
+  // Coming from the Passes page, sending passes is the point, so it starts ticked there.
+  const [sendPasses, setSendPasses] = useState(Boolean(passPick));
   const quota = useEmailQuota(eventId);
   const refreshQuota = useRefreshQuota();
   const accepting = mode === "release" && (groups.has("accepted:hacker") || groups.has("accepted:staff"));
