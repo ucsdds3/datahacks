@@ -39,8 +39,10 @@ describe("what it says", () => {
       "This is a one-time reminder. If you'd rather not hear from us again, reply to this email and let us know.\n\n" +
       "The DataHacks team\nData Science Student Society at UC San Diego\ninfo@ds3.club",
     );
-    expect(email.html).toContain('<a href="https://datahacks.ds3ucsd.com/portal">https://datahacks.ds3ucsd.com/portal</a>');
-    expect(email.html).toMatch(/^<div style="font-family: sans-serif; line-height: 1.5"><p>Hi Ada,<\/p>/);
+    // The designed layout (emailLayout.ts) of the same words: the portal line is the button, with the address still under it.
+    expect(email.html).toMatch(/<a href="https:\/\/datahacks\.ds3ucsd\.com\/portal"[^>]*>Open your portal<\/a>/);
+    expect(email.html).toMatch(/<a href="https:\/\/datahacks\.ds3ucsd\.com\/portal"[^>]*>https:\/\/datahacks\.ds3ucsd\.com\/portal<\/a>/);
+    expect(email.html).toMatch(/<p [^>]*>Hi Ada,<\/p>/);
     expect(email.html).toContain("haven&#39;t received");
   });
 

@@ -39,6 +39,18 @@
 // organizer's amount, else the suggestion; *_travel_reimbursement.sql), never
 // taken from the request.
 //
+// POST { eventId, test: { to, sample }, subject, body }
+//   ->  { test: true, sent: 1, sample, quota }
+// One test copy instead (_shared/testEmail.ts): the template filled for a
+// made-up person ("Alex Example") of the class `sample` names, subject marked
+// "[Test]", sent only if `to` is an organizer of the event
+// (email_test_recipient). It reads no application and marks nothing; it's
+// claimed as kind 'test' (claim_test_email: counts towards the daily limit,
+// and at most 30 per organizer in 10 minutes).
+//
+// The HTML of every email is the designed layout in _shared/emailLayout.ts,
+// made from the same filled text that goes out as the plain-text alternative.
+//
 // Errors come back as { error, code } with a message meant for organizers;
 // database details are only logged.
 //
@@ -58,8 +70,11 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
 import nodemailer from "npm:nodemailer@6.9.16";
 import QRCode from "npm:qrcode@1.5.4";
+import { QR_CID, buildMessage, usesQr, type MessageRecipient } from "../_shared/emailMessage.ts";
+import { isPlainEmail } from "../_shared/receivedEmail.ts";
 import { emailKeys, isUuid, runSendLoop, sha256Hex, shortError, type ClaimResult } from "../_shared/sendLoop.ts";
-import { fillTravel, travelLine, usesTravel } from "../_shared/travel.ts";
+import { testClaimRefusal, testEmailKey, testMessage, testRequest, withoutAddresses } from "../_shared/testEmail.ts";
+import { usesTravel } from "../_shared/travel.ts";
 
 class ConfigError extends Error {}
 
@@ -86,57 +101,15 @@ const KINDS = ["decision", "offer", "blast"] as const;
 type Kind = (typeof KINDS)[number];
 const DECISIONS = ["accepted", "waitlisted", "rejected"];
 
-type Recipient = {
+type Recipient = MessageRecipient & {
   id: string;
   email: string | null;
-  first_name: string | null;
-  last_name: string | null;
-  applicant_type: string;
-  status: string;
   released_at: string | null;
-  code: string | null;
-  /**
-   * The most they can be reimbursed for travel, in dollars; 0 when they asked and get nothing.
-   * Null when they never asked or can't get one (or the template doesn't use {{travel}}).
-   */
-  travel: number | null;
 };
 
-const TYPE_LABEL: Record<string, string> = { hacker: "hacker", mentor: "mentor", judge: "judge", hybrid: "mentor and judge" };
-
-/** Where {{qr}} was: replaced by an image in the HTML and by the code in plain text. */
-const QR_MARK = "\u0000qr\u0000";
-const usesQr = (text: string) => /\{\{\s*qr\s*\}\}/.test(text);
-
-/**
- * Applicant-typed text is untrusted (docs/untrusted-input.md): a name could hold
- * a line break meant to add email headers, or a QR_MARK to plant an image.
- * Control characters become spaces; the HTML is escaped separately below.
- */
-// deno-lint-ignore no-control-regex
-const oneLine = (text: string | null | undefined) => (text ?? "").replace(/[\x00-\x1f\x7f]+/g, " ").trim();
-
-/** One plain address (the database enforces the same), so a value can't add recipients. */
-const isPlainEmail = (email: string) => email.length <= 254 && /^[A-Za-z0-9._+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(email);
-
-/** Only an accepted hacker is told an amount. */
-const travelText = (r: Recipient) => (r.applicant_type === "hacker" && r.status === "accepted" ? travelLine(r.travel) : "");
-
-const fill = (template: string, r: Recipient) =>
-  fillTravel(template, travelText(r)).replace(/\{\{\s*(first_name|last_name|status|type|code|qr)\s*\}\}/g, (_, key: string) => {
-    switch (key) {
-      case "first_name": return oneLine(r.first_name) || "there";
-      case "last_name": return oneLine(r.last_name);
-      case "status": return r.status;
-      case "type": return TYPE_LABEL[r.applicant_type] ?? r.applicant_type;
-      case "code": return r.code ?? "";
-      case "qr": return QR_MARK;
-      default: return "";
-    }
-  });
-
-const escapeHtml = (text: string) =>
-  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+/** The check-in QR code as the image attached to an email that uses {{qr}}. */
+const qrAttachment = async (code: string) =>
+  ({ filename: `datahacks-checkin-${code}.png`, content: await QRCode.toBuffer(code, { width: 480, margin: 2 }), cid: QR_CID });
 
 /** Logs a database error and returns the generic answer for the console. */
 const dbFailure = (what: string, error: { message?: string; code?: string }) => {
@@ -150,17 +123,107 @@ async function quota(admin: SupabaseClient) {
   return { used: used.data as number, limit: limit.data as number, remaining: Math.max(0, (limit.data as number) - (used.data as number)) };
 }
 
+const gmailTransport = (from: string, pooled: boolean) =>
+  nodemailer.createTransport({
+    host: "smtp.gmail.com",
+    port: 465,
+    secure: true,
+    // Real sends reuse one connection for the whole request. Timeouts so a stuck send can't run past the platform's limit.
+    ...(pooled ? { pool: true, maxConnections: 1, maxMessages: 100 } : {}),
+    connectionTimeout: 15_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 30_000,
+    auth: { user: from, pass: env("GMAIL_APP_PASSWORD").replace(/\s+/g, "") },
+  });
+
+/**
+ * One test copy (_shared/testEmail.ts): a made-up person's email, marked
+ * "[Test]", to an organizer of the event and nobody else. Reads no application
+ * and marks nothing: the only rows it touches are its own email_log claim.
+ */
+async function handleTest(req: Request, input: unknown): Promise<Response> {
+  const plan = testRequest(input);
+  if (!plan.ok) return fail(plan.status, plan.code, plan.error);
+
+  // Who is asking: their Supabase session, verified by the Auth server, and an organizer of this event.
+  const authorization = req.headers.get("Authorization") ?? "";
+  const token = authorization.replace(/^Bearer\s+/i, "");
+  const caller = createClient(env("SUPABASE_URL"), env("SUPABASE_ANON_KEY"), {
+    global: { headers: { Authorization: authorization } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: who, error: authError } = token ? await caller.auth.getUser(token) : { data: null, error: null };
+  if (authError) console.error("getUser:", authError.status ?? "", authError.message);
+  const userId = who?.user?.id ?? null;
+  if (!userId) return fail(401, "auth", "Your sign-in couldn't be checked. Sign in again and retry. Nothing was sent.");
+  const { data: isStaff, error: staffError } = await caller.rpc("is_event_staff", { eid: plan.eventId });
+  if (staffError) {
+    console.error("is_event_staff:", staffError.code, staffError.message);
+    return fail(401, "auth", "Your sign-in couldn't be checked. Sign in again and retry. Nothing was sent.");
+  }
+  if (isStaff !== true) return fail(403, "forbidden", "Only organizers of this event can send email.");
+
+  // Where it goes: only an address the database says is an organizer of this event.
+  const admin = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false, autoRefreshToken: false } });
+  const found = await admin.rpc("email_test_recipient", { p_event_id: plan.eventId, p_email: plan.to });
+  if (found.error) {
+    console.error("email_test_recipient:", found.error.code, found.error.message);
+    return fail(500, "db_error", "Couldn't check that address, so nothing was sent. Try again in a minute.");
+  }
+  const organizer = ((found.data ?? []) as { user_id: string; email: string | null }[])[0];
+  if (!organizer?.email || !isPlainEmail(organizer.email)) {
+    return fail(403, "not_organizer", "A test copy only goes to an organizer of this event who has signed in. Nothing was sent.");
+  }
+
+  const message = testMessage(plan.sample, { subject: plan.subject, body: plan.body });
+  if (!message) return fail(400, "no_code", "This sample person has no check-in code (only accepted people get one), so an email with {{qr}} can't be shown for them. Nothing was sent.");
+
+  const from = env("GMAIL_ADDRESS");
+  const transport = gmailTransport(from, false);
+  const key = testEmailKey(plan.eventId, userId, plan.sample, Date.now());
+  try {
+    const claim = await admin.rpc("claim_test_email", { p_event_id: plan.eventId, p_key: key, p_by: userId });
+    if (claim.error) {
+      console.error("claim_test_email:", claim.error.code, claim.error.message);
+      return fail(500, "db_error", "Couldn't record the test in the database, so it wasn't sent. Try again in a minute.");
+    }
+    const refused = testClaimRefusal(claim.data);
+    if (refused) return fail(refused.status, refused.code, refused.error);
+    try {
+      await transport.sendMail({
+        from: `DataHacks Team <${from}>`,
+        to: organizer.email,
+        subject: message.subject,
+        text: message.text,
+        html: message.html,
+        attachments: message.qrCode ? [await qrAttachment(message.qrCode)] : [],
+      });
+    } catch (error) {
+      const why = withoutAddresses(shortError(error));
+      await admin.rpc("finish_email", { p_key: key, p_ok: false, p_error: why });
+      return fail(502, "smtp", `Gmail didn't accept the test: ${why}`);
+    }
+    const done = await admin.rpc("finish_email", { p_key: key, p_ok: true, p_error: null });
+    if (done.error) console.error("finish_email:", done.error.code, done.error.message);
+    return json({ test: true, sent: 1, sample: plan.sample, quota: await quota(admin) });
+  } finally {
+    transport.close();
+  }
+}
+
 async function handle(req: Request): Promise<Response> {
   const startedAt = Date.now();
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return fail(405, "method", "Method not allowed");
 
-  let input: { eventId?: unknown; applicationIds?: unknown; subject?: unknown; body?: unknown; kind?: unknown; expectStatus?: unknown };
+  let input: { eventId?: unknown; applicationIds?: unknown; subject?: unknown; body?: unknown; kind?: unknown; expectStatus?: unknown; test?: unknown };
   try {
     input = await req.json();
   } catch {
     return fail(400, "bad_request", "Expected a JSON body.");
   }
+  // A test copy is a different request altogether: it never gets as far as the applications below.
+  if (input && typeof input === "object" && input.test !== undefined) return await handleTest(req, input);
 
   const { eventId, applicationIds, subject, body } = input;
   const kind: Kind = KINDS.includes(input.kind as Kind) ? input.kind as Kind : "blast";
@@ -247,20 +310,7 @@ async function handle(req: Request): Promise<Response> {
   }
 
   const from = env("GMAIL_ADDRESS");
-  const password = env("GMAIL_APP_PASSWORD").replace(/\s+/g, "");
-  const transport = nodemailer.createTransport({
-    host: "smtp.gmail.com",
-    port: 465,
-    secure: true,
-    // One connection reused for the whole request, with timeouts so a stuck send can't run past the platform's limit.
-    pool: true,
-    maxConnections: 1,
-    maxMessages: 100,
-    connectionTimeout: 15_000,
-    greetingTimeout: 10_000,
-    socketTimeout: 30_000,
-    auth: { user: from, pass: password },
-  });
+  const transport = gmailTransport(from, true);
   const delayMs = Math.max(0, Number(Deno.env.get("SEND_DELAY_SECONDS") ?? "1")) * 1000;
   const budgetMs = Math.max(10, Number(Deno.env.get("SEND_BUDGET_SECONDS") ?? "90")) * 1000;
   const textHash = kind === "blast" ? await sha256Hex(`${eventId}\u0000${subject}\u0000${body}`) : "";
@@ -277,20 +327,15 @@ async function handle(req: Request): Promise<Response> {
         return data as ClaimResult;
       },
       deliver: async r => {
-        const filled = fill(body, r);
-        const text = filled.split(QR_MARK).join(`Check-in code: ${r.code ?? ""}`);
-        const img = `<img src="cid:checkin-qr" alt="Check-in QR code ${escapeHtml(r.code ?? "")}" width="240" height="240" style="display:block">`;
-        const html = escapeHtml(filled).replace(/\r?\n/g, "<br>").split(QR_MARK).join(img);
+        // The words as written (the plain text) and the designed HTML of the same words (_shared/emailLayout.ts).
+        const message = buildMessage({ subject, body }, r, kind);
         await transport.sendMail({
           from: `DataHacks Team <${from}>`,
           to: r.email!,
-          // One line: no CR/LF from a name (or the template) can start a new header.
-          subject: oneLine(fill(subject, r).split(QR_MARK).join("")),
-          text,
-          html: `<div style="font-family: sans-serif; line-height: 1.5">${html}</div>`,
-          attachments: withQr
-            ? [{ filename: `datahacks-checkin-${r.code}.png`, content: await QRCode.toBuffer(r.code!, { width: 480, margin: 2 }), cid: "checkin-qr" }]
-            : [],
+          subject: message.subject,
+          text: message.text,
+          html: message.html,
+          attachments: withQr ? [await qrAttachment(r.code!)] : [],
         });
       },
       finish: async (r, ok, error) => {

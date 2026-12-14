@@ -50,6 +50,15 @@ has its email address, so that address has to stay the one it was filed under.
   https links. `{{travel}}` (the travel reimbursement sentence) carries only a
   whole number that `send-email` reads from the database itself; the request
   can't supply it.
+  Every email's HTML comes from one place, `_shared/emailLayout.ts`: it
+  escapes all of the text first, and only makes links out of http(s)
+  addresses and plain email addresses it finds in that text (so a name like
+  `evil.example/x` stays text, and nothing becomes a `javascript:` link).
+  The one image besides the QR code is a fixed file on the site. The console
+  previews that HTML in an iframe with `sandbox=""` (no scripts, no forms).
+  Test copies (`send-email` with `test`) go only to the confirmed login
+  address of an organizer of that event (`email_test_recipient`), use made-up
+  sample data and never read or change an application.
   `send-apply-reminder` sends fixed wording: the only personal part is the
   profile's first name, with control characters collapsed and escaped in the
   HTML, and the request can't supply an address or any text. Its recipients

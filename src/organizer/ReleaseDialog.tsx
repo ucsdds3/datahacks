@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, RotateCcw, X } from "lucide-react";
 import { EVENT_CODE } from "@/portal/event";
 import { SendError, fetchApplicationRows, releaseDecisions, sendEmails, sendWalletPasses, useEmailQuota, useRefreshQuota, type Quota } from "./data";
+import EmailPreview from "./EmailPreview";
+import { previewDecisionEmail } from "./emailPreviews";
 import { errorText } from "./errors";
 import { PLACEHOLDERS, type Template } from "./templates";
 import { loadDecisionTemplates, saveDecisionTemplates, type DecisionTemplates } from "./templateStore";
@@ -32,6 +34,17 @@ function groupIds(items: { id: string; decision: string | null; type: string }[]
     groups.set(key, [...(groups.get(key) ?? []), item.id]);
   }
   return groups;
+}
+
+/** The designed email for a group, opened on request (the frame isn't built until then). */
+function DecisionPreview({ label, group, template }: { label: string; group: GroupKey; template: Template }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="og-template-preview">
+      <button type="button" className="sp-button" onClick={() => setOpen(o => !o)} aria-expanded={open}>{open ? "Hide preview" : "Preview"}</button>
+      {open && <EmailPreview html={previewDecisionEmail(group, template).html} title={`Preview: ${label}`} />}
+    </div>
+  );
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -448,6 +461,7 @@ export default function ReleaseDialog({ mode: initialMode, eventId, rows, passPi
                     <summary>{GROUP_LABEL[k]}: <em>{templates[k].subject}</em></summary>
                     <label>Subject<input value={templates[k].subject} onChange={e => editTemplate(k, "subject", e.target.value)} disabled={phase === "working"} /></label>
                     <label>Body<textarea rows={8} value={templates[k].body} onChange={e => editTemplate(k, "body", e.target.value)} disabled={phase === "working"} /></label>
+                    <DecisionPreview label={GROUP_LABEL[k]} group={k} template={templates[k]} />
                   </details>
                 ))}
 

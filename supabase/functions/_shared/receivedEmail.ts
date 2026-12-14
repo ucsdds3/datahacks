@@ -10,6 +10,7 @@
 // server's submit tools.
 
 import { MLH_ENABLED, MLH_LINKS } from "../mcp/application.ts";
+import { renderEmail } from "./emailLayout.ts";
 import { isUuid, runSendLoop, type ClaimResult, type SendLoopOptions, type SendLoopResult } from "./sendLoop.ts";
 
 // ---------------------------------------------------------------------------
@@ -73,9 +74,6 @@ export type ReceivedMessage = { subject: string; text: string; html: string };
 // eslint-disable-next-line no-control-regex
 const oneLine = (text: string | null | undefined) => (text ?? "").replace(/[\x00-\x1f\x7f]+/g, " ").replace(/\s+/g, " ").trim();
 
-const escapeHtml = (text: string) =>
-  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-
 /** A paragraph: text, links (shown as their address in the plain text) and line breaks. */
 type Part = string | { href: string; text: string } | { br: true };
 const link = (href: string, text = href): Part => ({ href, text });
@@ -136,21 +134,13 @@ export function receivedEmail(
   ];
 
   const asText = (part: Part) => (typeof part === "string" ? part : "br" in part ? "\n" : part.text);
-  const asHtml = (part: Part) =>
-    typeof part === "string"
-      ? escapeHtml(part)
-      : "br" in part
-      ? "<br>"
-      : `<a href="${escapeHtml(part.href)}">${escapeHtml(part.text)}</a>`;
-
   const subject = hacker
     ? `We've received your ${EVENT_NAME} application`
     : `We've received your ${EVENT_NAME} ${TYPE_LABEL[type]} application`;
-  return {
-    subject,
-    text: paragraphs.map(p => p.map(asText).join("")).join("\n\n"),
-    html: `<div style="font-family: sans-serif; line-height: 1.5">${paragraphs.map(p => `<p>${p.map(asHtml).join("")}</p>`).join("")}</div>`,
-  };
+  const text = paragraphs.map(p => p.map(asText).join("")).join("\n\n");
+  // The designed version of the same words (emailLayout.ts): the portal's address on its own line becomes
+  // the button, other addresses become links, and everything is escaped.
+  return { subject, text, html: renderEmail(text, { subject, tone: "neutral" }) };
 }
 
 // ---------------------------------------------------------------------------
