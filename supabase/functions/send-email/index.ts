@@ -33,8 +33,9 @@
 // that code as a QR image inside the email; people without a code are skipped
 // and reported. {{travel}} becomes a sentence telling an accepted hacker the
 // most they can be reimbursed for travel ("You're eligible for up to $100 in
-// travel reimbursement. ..."), or nothing (taking its blank line with it) for
-// everyone else and for $0. The amount is read here from the database (the
+// travel reimbursement. ..."), a sentence saying there is none for an accepted
+// hacker who asked and gets $0, or nothing (taking its blank line with it) for
+// everyone else (UC San Diego, or never asked). The amount is read here from the database (the
 // organizer's amount, else the suggestion; *_travel_reimbursement.sql), never
 // taken from the request.
 //
@@ -58,7 +59,7 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.4
 import nodemailer from "npm:nodemailer@6.9.16";
 import QRCode from "npm:qrcode@1.5.4";
 import { emailKeys, isUuid, runSendLoop, sha256Hex, shortError, type ClaimResult } from "../_shared/sendLoop.ts";
-import { fillTravel, travelSentence, usesTravel } from "../_shared/travel.ts";
+import { fillTravel, travelLine, usesTravel } from "../_shared/travel.ts";
 
 class ConfigError extends Error {}
 
@@ -94,8 +95,11 @@ type Recipient = {
   status: string;
   released_at: string | null;
   code: string | null;
-  /** The most they can be reimbursed for travel, in dollars (0: nothing, or the template doesn't ask). */
-  travel: number;
+  /**
+   * The most they can be reimbursed for travel, in dollars; 0 when they asked and get nothing.
+   * Null when they never asked or can't get one (or the template doesn't use {{travel}}).
+   */
+  travel: number | null;
 };
 
 const TYPE_LABEL: Record<string, string> = { hacker: "hacker", mentor: "mentor", judge: "judge", hybrid: "mentor and judge" };
@@ -116,7 +120,7 @@ const oneLine = (text: string | null | undefined) => (text ?? "").replace(/[\x00
 const isPlainEmail = (email: string) => email.length <= 254 && /^[A-Za-z0-9._+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(email);
 
 /** Only an accepted hacker is told an amount. */
-const travelText = (r: Recipient) => (r.applicant_type === "hacker" && r.status === "accepted" ? travelSentence(r.travel) : "");
+const travelText = (r: Recipient) => (r.applicant_type === "hacker" && r.status === "accepted" ? travelLine(r.travel) : "");
 
 const fill = (template: string, r: Recipient) =>
   fillTravel(template, travelText(r)).replace(/\{\{\s*(first_name|last_name|status|type|code|qr)\s*\}\}/g, (_, key: string) => {
@@ -231,7 +235,7 @@ async function handle(req: Request): Promise<Response> {
       status: r.status,
       released_at: r.decision_released_at,
       code: codeFor.get(r.id) ?? null,
-      travel: travelFor.get(r.id) ?? 0,
+      travel: travelFor.get(r.id) ?? null,
     };
     if (!recipient.email) failed.push({ id, error: "No email address on file." });
     else if (!isPlainEmail(recipient.email)) failed.push({ id, error: "The email address on file isn't a single plain address." });

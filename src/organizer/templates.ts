@@ -1,4 +1,5 @@
-import { fillTravel, travelSentence } from "../../supabase/functions/_shared/travel";
+import { fillTravel, travelLine } from "../../supabase/functions/_shared/travel";
+import { RSVP_DEADLINE_DAY } from "../staff-portal/config";
 import { TYPE_LABEL, fullName, type Decision, type Kind, type Row } from "./types";
 
 export type Template = { subject: string; body: string };
@@ -32,8 +33,9 @@ export function varsFor(row: Row): TemplateVars {
     code: row.code ?? "",
     // The email itself gets an image; the preview shows where it goes.
     qr: row.code ? `[QR code for ${row.code}]` : "[no check-in code yet]",
-    // Accepted hackers only, as the email function fills it; empty when there's nothing to reimburse.
-    travel: row.applicant_type === "hacker" && row.status === "accepted" ? travelSentence(row.travel?.effective ?? 0) : "",
+    // Accepted hackers only, as the email function fills it: their amount, "none this year" for
+    // someone who asked and gets $0, and empty for someone who never asked.
+    travel: row.applicant_type === "hacker" && row.status === "accepted" ? travelLine(row.travel ? row.travel.effective : null) : "",
   };
 }
 
@@ -47,15 +49,16 @@ export const DEFAULT_TEMPLATES: Record<`${Decision}:${Kind}`, Template> = {
     body:
       "Hi {{first_name}},\n\n" +
       "Congratulations, you've been accepted to DataHacks 2027! It runs Saturday and Sunday, January 16–17, at UC San Diego.\n\n" +
-      "Your check-in code is {{code}}. Keep it handy: you'll show it when you arrive.\n\n" +
-      // The most they can be reimbursed for travel; the whole line goes when that's nothing.
-      "{{travel}}\n\n" +
-      "Before the event, please sign in to the portal to:\n" +
-      "- sign the liability waiver (required to attend)\n" +
-      "- read the hacker handbook\n" +
-      "- check the run of show\n\n" +
+      // What the portal asks of an accepted hacker today: the "Are you coming?" card and the waiver.
+      "Two things to do in the portal now:\n" +
+      `- tell us whether you're coming, by ${RSVP_DEADLINE_DAY}\n` +
+      "- sign the liability waiver (required to attend)\n\n" +
       PORTAL + "\n\n" +
-      "Can't make it anymore? Reply to this email so we can offer your spot to someone on the waitlist.\n\n" +
+      // Their travel reimbursement amount, or that there is none; the whole line goes for anyone who never asked.
+      "{{travel}}\n\n" +
+      // Passes are sent later from the Passes page, not at release.
+      "Your check-in code is {{code}}. Your check-in pass will arrive in a separate email closer to the event, and you'll show it when you arrive.\n\n" +
+      "Can't make it anymore? Press \"I can't make it\" in the portal so we can offer your spot to someone on the waitlist.\n\n" +
       "We can't wait to see what you build." +
       SIGN_OFF,
   },
