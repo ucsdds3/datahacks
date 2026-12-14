@@ -39,7 +39,7 @@ export type ReceivedSendResult = {
 type Reply = {
   sent?: number;
   failed?: { id: string; error: string }[];
-  stopped?: "time" | "daily_limit" | null;
+  stopped?: "time" | "daily_limit" | "failing" | null;
   stillDue?: number | null;
 };
 
@@ -80,7 +80,8 @@ export async function sendReceivedDue(eventId: string, onProgress?: (sent: numbe
     total.stillDue = typeof reply.stillDue === "number" ? reply.stillDue : null;
     onProgress?.(total.sent);
     if (reply.stopped === "daily_limit") { total.stopped = "daily_limit"; break; }
-    if (!reply.sent || !total.stillDue) break;
+    // "failing": several in a row failed (Gmail refusing the account), so asking again now would only add attempts.
+    if (reply.stopped === "failing" || !reply.sent || !total.stillDue) break;
   }
   return total;
 }

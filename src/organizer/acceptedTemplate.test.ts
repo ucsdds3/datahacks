@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_TEMPLATES, fillTemplate } from "./templates";
+import { DEFAULT_TEMPLATES, fillTemplate, templateProblem } from "./templates";
 
 // The acceptance email has to match what the portal offers an accepted hacker.
 describe("the hacker acceptance email", () => {
@@ -26,5 +26,27 @@ describe("the hacker acceptance email", () => {
     expect(text).not.toContain("{{");
     expect(text).not.toMatch(/\n\n\n/);
     expect(fillTemplate(body, { first_name: "Sam", travel: "You're eligible for up to $100." })).toContain("\n\nYou're eligible for up to $100.\n\n");
+  });
+});
+
+// Checked in the release dialog before anything is released (templates.ts templateProblem).
+describe("templateProblem", () => {
+  it("passes every default decision email", () => {
+    for (const [group, template] of Object.entries(DEFAULT_TEMPLATES)) expect([group, templateProblem(template)]).toEqual([group, null]);
+  });
+
+  it("allows the placeholders the send-email function fills, spaces inside the braces included", () => {
+    expect(templateProblem({ subject: "{{type}} {{status}}", body: "{{ first_name }} {{last_name}} {{code}} {{qr}} {{travel}}" })).toBeNull();
+  });
+
+  it("names anything else in double braces, which the function would send as written", () => {
+    expect(templateProblem({ subject: "Hi {{firstname}}", body: "x" })).toBe("has {{firstname}}, which isn't a placeholder and would be sent exactly as written");
+    expect(templateProblem({ subject: "s", body: "{{First_Name}} {{deadline}} {{first name}} {{deadline}}" }))
+      .toBe("has {{First_Name}}, {{deadline}}, {{first name}}, which aren't placeholders and would be sent exactly as written");
+  });
+
+  it("refuses an empty subject or message, as the function does", () => {
+    expect(templateProblem({ subject: "  ", body: "x" })).toBe("has no subject");
+    expect(templateProblem({ subject: "s", body: "\n " })).toBe("has no message");
   });
 });
