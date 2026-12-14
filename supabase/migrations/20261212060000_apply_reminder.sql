@@ -1,5 +1,5 @@
 -- "Finish your application" reminder (edge function send-apply-reminder, the
--- console's Email page). A wider email_log.kind check, two new functions, and
+-- console's Email page). A wider email_log.kind check, four new functions, and
 -- finish_email recreated with one fix (at the bottom); nothing else changes.
 --
 -- Many people make an account and never submit an application. Application
@@ -33,7 +33,8 @@
 -- and a second click, a second organizer or a retry sends nothing. The key
 -- doesn't include the wording, so changing the email's text can't send it to
 -- the same person again. claim_email is unchanged, and already handles a kind
--- with no application to mark.
+-- with no application to mark; reminders are claimed through
+-- claim_apply_reminder, which first checks the person is still due.
 
 -- email_log.kind: add 'reminder', and 'reminder_test' for a test copy (below). Found by what it checks, as in
 -- 20261109234804_received_email.sql.
@@ -114,6 +115,38 @@ end $$;
 
 revoke all on function public.apply_reminder_due(uuid, integer) from public, anon, authenticated;
 grant execute on function public.apply_reminder_due(uuid, integer) to service_role;
+
+
+-- Claims one person's reminder, checking again that they're still due. The
+-- list above is read once per request and the emails then go out one a
+-- second, so without this someone who submitted their application (or was
+-- made an organizer, or whose event closed applications) after the list was
+-- read would still get "we haven't received an application from you". Returns
+-- what claim_email does, plus
+--   'not_due'  no longer due (applied, got a role, applications closed, or
+--              already sent or being sent): send nothing
+-- The whole check and the claim run under claim_email's lock, so two requests
+-- can't both find the same person due and both claim. Service role only.
+create or replace function public.claim_apply_reminder(p_event_id uuid, p_user_id uuid, p_by uuid default null)
+  returns text
+  language plpgsql security definer
+  set search_path to ''
+as $$
+declare
+  v_key text := 'reminder:' || p_event_id::text || ':' || p_user_id::text;
+begin
+  perform pg_advisory_xact_lock(hashtext('public.email_log'));
+  if exists (select 1 from public.email_log l where l.dedupe_key = v_key and l.status = 'sent') then
+    return 'sent';
+  end if;
+  if not exists (select 1 from public.apply_reminder_due(p_event_id, null) d where d.user_id = p_user_id) then
+    return 'not_due';
+  end if;
+  return public.claim_email(p_event_id, 'reminder', v_key, null, p_by);
+end $$;
+
+revoke all on function public.claim_apply_reminder(uuid, uuid, uuid) from public, anon, authenticated;
+grant execute on function public.claim_apply_reminder(uuid, uuid, uuid) to service_role;
 
 
 -- For the console: how many are due and how many have had it. Counts only.

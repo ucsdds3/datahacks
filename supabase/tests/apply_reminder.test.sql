@@ -96,9 +96,10 @@ create function pg_temp.due(p_event uuid, p_limit integer default null) returns 
 create function pg_temp.counts(p_sub uuid, p_event uuid) returns text language sql as $$
   select pg_temp.val_as(p_sub, 'authenticated', format(
     $q$select concat_ws('/', c ->> 'due', c ->> 'reminded', c ->> 'open') from apply_reminder_counts(%L) c$q$, p_event)) $$;
+-- As the edge function claims: claim_apply_reminder, which checks they're still due first.
 create function pg_temp.claim(p_event uuid, p_email text) returns text language sql as $$
-  select pg_temp.val_as(null, 'service_role', format('select claim_email(%L, %L, %L, null, %L)',
-    p_event, 'reminder', 'reminder:' || p_event || ':' || pg_temp.id_of(p_email), '77777777-0000-0000-0000-000000000001')) $$;
+  select pg_temp.val_as(null, 'service_role', format('select claim_apply_reminder(%L, %L, %L)',
+    p_event, pg_temp.id_of(p_email), '77777777-0000-0000-0000-000000000001')) $$;
 create function pg_temp.finish(p_event uuid, p_email text, p_ok boolean) returns text language sql as $$
   select pg_temp.val_as(null, 'service_role', format('select finish_email(%L, %L, %L)::text',
     'reminder:' || p_event || ':' || pg_temp.id_of(p_email), p_ok, case when p_ok then null else 'SMTP 550 no such user' end)) $$;
@@ -162,7 +163,9 @@ select pg_temp.expect('the other event has its own list',
 select pg_temp.expect('claim', pg_temp.claim(:'ev', 'plain@example.edu'), 'claimed');
 select pg_temp.expect('while it''s being sent they aren''t listed again',
   pg_temp.due(:'ev'), 'named@example.edu=Nia otheronly@example.edu returning@example.edu');
-select pg_temp.expect('a second organizer''s click is busy', pg_temp.claim(:'ev', 'plain@example.edu'), 'busy');
+select pg_temp.expect('a second organizer''s click sends nothing', pg_temp.claim(:'ev', 'plain@example.edu'), 'not_due');
+select pg_temp.expect('(claim_email itself answers busy)',
+  pg_temp.val_as(null, 'service_role', format('select claim_email(%L, %L, %L, null)', :'ev', 'reminder', 'reminder:' || :'ev' || ':' || pg_temp.id_of('plain@example.edu'))), 'busy');
 select pg_temp.finish(:'ev', 'plain@example.edu', true);
 select pg_temp.expect('once sent: not due, counted as reminded', pg_temp.counts(:org, :'ev'), '3/1/true');
 select pg_temp.expect('a retry finds it sent', pg_temp.claim(:'ev', 'plain@example.edu'), 'sent');
@@ -201,6 +204,28 @@ values (:'ev', pg_temp.id_of('returning@example.edu'), 'hacker', 'submitted', 'R
 select pg_temp.expect('applying takes you off the list', pg_temp.counts(:org, :'ev'), '1/2/true');
 select pg_temp.expect('one person left', pg_temp.due(:'ev'), 'otheronly@example.edu');
 
+-- The list is read once per request and the emails go out over the next minute
+-- or so: someone who stops being due in between is refused at the claim.
+select pg_temp.expect('someone who applied after the list was read isn''t claimed',
+  pg_temp.claim(:'ev', 'returning@example.edu'), 'not_due');
+select pg_temp.expect('nor someone who had an application all along', pg_temp.claim(:'ev', 'submitted@example.edu'), 'not_due');
+select pg_temp.expect('nor a mentor matched by address', pg_temp.claim(:'ev', 'mentor@example.edu'), 'not_due');
+select pg_temp.expect('nor an organizer', pg_temp.claim(:'ev', 'org@example.edu'), 'not_due');
+select pg_temp.expect('nor an unconfirmed account', pg_temp.claim(:'ev', 'unconfirmed@example.edu'), 'not_due');
+select pg_temp.expect('nor an account that doesn''t exist',
+  pg_temp.val_as(null, 'service_role', format('select claim_apply_reminder(%L, %L)', :'ev', '77777777-0000-0000-0000-0000000009ff')), 'not_due');
+select pg_temp.expect('none of those left a claim behind',
+  (select count(*)::text from email_log where event_id = :'ev' and status = 'sending'), '0');
+select pg_temp.expect('an organizer can''t claim',
+  pg_temp.val_as(:org, 'authenticated', format('select claim_apply_reminder(%L, %L)', :'ev', pg_temp.id_of('otheronly@example.edu'))), '42501: %');
+select pg_temp.expect('anon can''t claim',
+  pg_temp.val_as(null, 'anon', format('select claim_apply_reminder(%L, %L)', :'ev', pg_temp.id_of('otheronly@example.edu'))), '42501: %');
+-- Made an organizer between the list and the claim.
+insert into public.event_roles (event_id, user_id, role) values (:'ev', pg_temp.id_of('otheronly@example.edu'), 'organizer');
+select pg_temp.expect('made an organizer after the list was read: not claimed', pg_temp.claim(:'ev', 'otheronly@example.edu'), 'not_due');
+delete from public.event_roles where user_id = pg_temp.id_of('otheronly@example.edu');
+select pg_temp.expect('still one person left', pg_temp.due(:'ev'), 'otheronly@example.edu');
+
 
 -- 5. The daily limit and closed applications -------------------------------------------
 
@@ -213,6 +238,7 @@ delete from email_log where dedupe_key like 'filler:%';
 
 update public.events set applications_open = false where id = :'other';
 select pg_temp.expect('applications closed: nobody is due', pg_temp.due(:'other'), 'nobody');
+select pg_temp.expect('and a claim for someone listed before they closed is refused', pg_temp.claim(:'other', 'plain@example.edu'), 'not_due');
 select pg_temp.expect('and the console is told so', pg_temp.counts(:otherorg, :'other'), '0/0/false');
 
 select pg_temp.expect('an event that doesn''t exist has nobody due',

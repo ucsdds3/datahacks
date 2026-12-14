@@ -29,7 +29,9 @@
 //
 // Exactly one per account per event, ever: each email is claimed in
 // public.email_log (kind 'reminder', key reminder:<event id>:<user id>) before
-// it's sent and marked sent the moment Gmail accepts it. A second click,
+// it's sent and marked sent the moment Gmail accepts it. The claim
+// (claim_apply_reminder) checks again that the person is still due, so someone
+// who applied while the batch was going out gets nothing. A second click,
 // another organizer or a retry gets "busy" or "sent" and sends nothing, and
 // the key doesn't depend on the wording. Claims count towards
 // email_daily_limit() like every other email; at the limit nothing is marked,
@@ -44,9 +46,9 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import nodemailer from "npm:nodemailer@6.9.16";
-import { reminderRequest, sendApplyReminders, testReminderEmail, testReminderKey, withoutAddresses, type ReminderRecipient } from "../_shared/applyReminder.ts";
+import { reminderRequest, sendApplyReminders, testClaimRefusal, testReminderEmail, testReminderKey, withoutAddresses, type ReminderClaim, type ReminderRecipient } from "../_shared/applyReminder.ts";
 import { ConfigError, env, serviceClient } from "../_shared/receivedSend.ts";
-import { shortError, type ClaimResult } from "../_shared/sendLoop.ts";
+import { shortError } from "../_shared/sendLoop.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -96,8 +98,8 @@ async function sendTest(admin: ReturnType<typeof serviceClient>, eventId: string
   try {
     const claim = await admin.rpc("claim_email", { p_event_id: eventId, p_kind: "reminder_test", p_key: key, p_application_id: null, p_by: by });
     if (claim.error) throw dbError("claim_email", claim.error);
-    if (claim.data === "daily_limit") return fail(429, "daily_limit", "Gmail's daily limit is reached, so the test wasn't sent.");
-    if (claim.data !== "claimed") return fail(409, "busy", "That test is already on its way.");
+    const refused = testClaimRefusal(claim.data);
+    if (refused) return fail(refused.status, refused.code, refused.error);
     const message = testReminderEmail(person.first_name);
     try {
       await transport.sendMail({ from: `DataHacks Team <${from}>`, to: person.email, subject: message.subject, text: message.text, html: message.html });
@@ -182,12 +184,11 @@ async function handle(req: Request): Promise<Response> {
           auth: { user: from, pass: password },
         });
       },
-      claim: async key => {
-        const { data, error } = await admin.rpc("claim_email", {
-          p_event_id: eventId, p_kind: "reminder", p_key: key, p_application_id: null, p_by: userId,
-        });
-        if (error) throw dbError("claim_email", error);
-        return data as ClaimResult;
+      // The database checks again that they're still due (they may have applied since the list was read), then claims.
+      claim: async (_key, user) => {
+        const { data, error } = await admin.rpc("claim_apply_reminder", { p_event_id: eventId, p_user_id: user, p_by: userId });
+        if (error) throw dbError("claim_apply_reminder", error);
+        return data as ReminderClaim;
       },
       deliver: async (to, message) => {
         await transport!.sendMail({ from: `DataHacks Team <${from}>`, to, subject: message.subject, text: message.text, html: message.html });

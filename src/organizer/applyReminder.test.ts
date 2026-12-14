@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   APPLICATIONS_CLOSE, CONTACT_EMAIL, EVENT_DATES, EVENT_NAME, PORTAL_URL, REMINDER_BODY, REMINDER_SUBJECT,
-  isPlainEmail, reminderEmail, reminderKey, reminderRequest, sendApplyReminders, testReminderEmail, testReminderKey, withoutAddresses,
-  type ReminderDeps, type ReminderMessage, type ReminderRecipient,
+  isPlainEmail, reminderEmail, reminderKey, reminderRequest, sendApplyReminders, testClaimRefusal, testReminderEmail, testReminderKey, withoutAddresses,
+  type ReminderClaim, type ReminderDeps, type ReminderMessage, type ReminderRecipient,
 } from "../../supabase/functions/_shared/applyReminder";
 import * as received from "../../supabase/functions/_shared/receivedEmail";
 import type { ClaimResult } from "../../supabase/functions/_shared/sendLoop";
@@ -108,12 +108,12 @@ describe("who may ask", () => {
 
 describe("the send", () => {
   /** A fake database and SMTP server: who is due, what was claimed, what went out. */
-  function world(due: ReminderRecipient[], claims: Record<string, ClaimResult> = {}) {
-    const log = { out: [] as { to: string; message: ReminderMessage }[], claimed: [] as string[], finished: [] as string[], asked: [] as string[], ready: 0 };
+  function world(due: ReminderRecipient[], claims: Record<string, ReminderClaim> = {}) {
+    const log = { out: [] as { to: string; message: ReminderMessage }[], claimed: [] as string[], claimedFor: [] as string[], finished: [] as string[], asked: [] as string[], ready: 0 };
     const deps: ReminderDeps = {
       due: async (eventId, limit) => { log.asked.push(`${eventId} ${limit}`); return due.slice(0, limit); },
       ready: () => { log.ready++; },
-      claim: async key => { log.claimed.push(key); return claims[key] ?? "claimed"; },
+      claim: async (key, userId) => { log.claimed.push(key); log.claimedFor.push(userId); return claims[key] ?? "claimed"; },
       deliver: async (to, message) => {
         if (to.startsWith("bounce")) throw new Error(`550 5.1.1 <${to}> The email account that you tried to reach does not exist`);
         log.out.push({ to, message });
@@ -150,6 +150,24 @@ describe("the send", () => {
     const result = await sendApplyReminders(deps, EVENT, options);
     expect(log.out.map(o => o.to)).toEqual(["c@example.edu"]);
     expect(result.skipped).toEqual([{ id: USER(1), reason: "already_sent" }, { id: USER(2), reason: "in_progress" }]);
+  });
+
+  it("sends nothing to someone who applied after the list was read (the claim says not_due)", async () => {
+    const { deps, log } = world([person(1, "a@example.edu"), person(2, "b@example.edu")], { [reminderKey(EVENT, USER(1))]: "not_due" });
+    const result = await sendApplyReminders(deps, EVENT, { ...options, limit: 40 });
+    expect(log.out.map(o => o.to)).toEqual(["b@example.edu"]);
+    expect(result.sent).toEqual([USER(2)]);
+    expect(result.failed).toEqual([]);
+    // The claim is asked about the account itself, so the database can check it.
+    expect(log.claimedFor).toEqual([USER(1), USER(2)]);
+    expect(log.finished).toEqual([`${reminderKey(EVENT, USER(2))} true`]);
+  });
+
+  it("a test copy: the daily limit is reported as the daily limit (claim_email says quota)", () => {
+    expect(testClaimRefusal("claimed")).toBeNull();
+    expect(testClaimRefusal("quota")).toMatchObject({ status: 429, code: "daily_limit" });
+    expect(testClaimRefusal("busy")).toMatchObject({ status: 409, code: "busy" });
+    expect(testClaimRefusal(null)).toMatchObject({ status: 409 });
   });
 
   it("stops at the daily limit and leaves the rest for later", async () => {

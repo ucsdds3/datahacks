@@ -141,6 +141,19 @@ export const isPlainEmail = (email: string) => email.length <= 254 && /^[A-Za-z0
  */
 export const withoutAddresses = (text: string) => text.replace(/[^\s<>()[\]"',;:]+@[^\s<>()[\]"',;:]+/g, "[address]");
 
+/** What claim_apply_reminder answers: claim_email's answers, or "not_due". */
+export type ReminderClaim = ClaimResult | "not_due";
+
+/**
+ * Why a test copy can't be claimed, for the console; null when it can.
+ * (claim_email says "quota" at the daily limit.)
+ */
+export function testClaimRefusal(claim: unknown): { status: number; code: string; error: string } | null {
+  if (claim === "claimed") return null;
+  if (claim === "quota") return { status: 429, code: "daily_limit", error: "Gmail's daily limit is reached, so the test wasn't sent." };
+  return { status: 409, code: "busy", error: "That test is already on its way." };
+}
+
 /** Someone due the reminder, as apply_reminder_due returns them. */
 export type ReminderRecipient = { user_id: string; email: string | null; first_name: string | null };
 
@@ -149,8 +162,12 @@ export type ReminderDeps = {
   due(eventId: string, limit: number): Promise<ReminderRecipient[]>;
   /** Called once there's something to send, before any claim: throws if email isn't configured. */
   ready?(): void | Promise<void>;
-  /** claim_email(event, 'reminder', reminderKey(event, user), no application). */
-  claim(key: string): Promise<ClaimResult>;
+  /**
+   * claim_apply_reminder(event, user): checks the person is still due, then
+   * claims reminderKey(event, user) as claim_email does. "not_due": they
+   * applied (or stopped being due some other way) since the list was read.
+   */
+  claim(key: string, userId: string): Promise<ReminderClaim>;
   deliver(to: string, message: ReminderMessage): Promise<void>;
   /** finish_email(key, ok, error). */
   finish(key: string, ok: boolean, error?: string): Promise<void>;
@@ -165,8 +182,9 @@ export type ReminderResult = SendLoopResult & {
  * Sends the reminder to everyone the database says is due in the event (at
  * most `limit`), each at most once ever: claimed in email_log first (another
  * organizer or a retry gets "busy" or "sent"), marked the moment Gmail accepts
- * it. Stops at the daily limit; whoever wasn't sent it stays due for the next
- * request. Ids in the result are account ids, never addresses.
+ * it. Each person is checked again as they're claimed, so someone who applied
+ * after the list was read gets nothing. Stops at the daily limit; whoever
+ * wasn't sent it stays due for the next request. Ids in the result are account ids, never addresses.
  */
 export async function sendApplyReminders(
   deps: ReminderDeps,
@@ -192,7 +210,11 @@ export async function sendApplyReminders(
 
   await deps.ready?.();
   const loop = await runSendLoop(jobs, {
-    claim: job => deps.claim(reminderKey(eventId, job.id)),
+    // No longer due (they applied a moment ago, say): skipped like one already sent, and nothing goes out.
+    claim: async job => {
+      const claim = await deps.claim(reminderKey(eventId, job.id), job.id);
+      return claim === "not_due" ? "sent" : claim;
+    },
     deliver: async job => {
       try {
         await deps.deliver(job.to, reminderEmail(job.firstName));
