@@ -36,7 +36,7 @@
 // travel reimbursement. ..."), a sentence saying there is none for an accepted
 // hacker who asked and gets $0, or nothing (taking its blank line with it) for
 // everyone else (UC San Diego, or never asked). The amount is read here from the database (the
-// organizer's amount, else the suggestion; *_travel_reimbursement.sql), never
+// organizer's saved amount, else $0; *_travel_only_set_amounts.sql), never
 // taken from the request.
 //
 // POST { eventId, test: { to, sample }, subject, body }

@@ -113,7 +113,9 @@ async function fetchMlhConsent(eventId: string): Promise<Map<string, MlhConsent>
 
 type TravelRow = Travel & { id: string };
 
-const toTravel = (r: TravelRow): Travel => ({ suggested: r.suggested ?? 0, override: r.override ?? null, effective: r.effective ?? 0 });
+// effective is worked out here the way the database does it (the saved amount, else 0), so the console
+// is right even while the database still has the older rule.
+const toTravel = (r: TravelRow): Travel => ({ suggested: r.suggested ?? 0, override: r.override ?? null, effective: r.override ?? 0 });
 
 /**
  * Travel reimbursement amounts (*_travel_reimbursement.sql) for the hackers who
@@ -133,7 +135,7 @@ async function fetchTravel(eventId: string): Promise<Map<string, Travel> | null>
 
 /**
  * Saves the most one hacker can be reimbursed (whole dollars, 0 for none), or
- * with null goes back to the suggestion. The database refuses anyone who can't
+ * with null removes it (nothing saved is $0). The database refuses anyone who can't
  * get one (UCSD, or didn't ask) and applications at other events.
  */
 export async function setTravelAmount(eventId: string, id: string, amount: number | null): Promise<Travel> {

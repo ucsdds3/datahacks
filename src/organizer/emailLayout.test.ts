@@ -153,7 +153,7 @@ describe("the message send-email builds", () => {
   it("accepted hacker who asked and gets none: the \"none this year\" sentence", () => {
     const m = buildMessage(accepted, alex({ travel: 0 }), "decision");
     expect(m.text).toContain(TRAVEL_NONE_SENTENCE);
-    expect(visible(m.html)).toContain("we aren&#39;t able to offer you one this year");
+    expect(visible(m.html)).toContain("unfortunately we aren&#39;t able to offer you travel reimbursement. We&#39;d still love to see you at DataHacks.");
     expect(m.html).not.toContain("eligible for up to");
   });
 

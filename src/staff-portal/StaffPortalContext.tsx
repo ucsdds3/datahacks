@@ -23,6 +23,8 @@ type StaffPortalState = {
    * message to show if DocuSign has no signature, or it couldn't be recorded.
    */
   submitWaiver: (envelopeId: string | null) => Promise<void>;
+  /** Reads "waiver on file" from the database again now (the waiver page does, while it waits for a signature). */
+  recheckWaiver: () => void;
   /** Dev `?preview` mode: mock data and a simulated DocuSign. */
   preview: boolean;
   /** Preview only: forget the submitted waiver so the flow can be tried again. */
@@ -94,6 +96,12 @@ export function StaffPortalProvider({ application, preview, children }: { applic
     setCached(true);
   }, [key, preview, queryClient, userId]);
 
+  const refetchOnFile = onFile.refetch;
+  const recheckWaiver = useCallback(() => {
+    // One read at a time: a check already on its way isn't restarted.
+    if (!preview && userId) void refetchOnFile({ cancelRefetch: false });
+  }, [preview, userId, refetchOnFile]);
+
   const resetWaiver = useCallback(() => {
     writeWaiver(key, false);
     setCached(false);
@@ -106,7 +114,7 @@ export function StaffPortalProvider({ application, preview, children }: { applic
     id: application.id ?? "",
   };
   return (
-    <StaffPortalContext.Provider value={{ portal, basePath: `/portal/${portal}`, fullName, status: application.status, submittedAt: application.submittedAt, waiverSubmitted, signer, submitWaiver, preview, resetWaiver }}>
+    <StaffPortalContext.Provider value={{ portal, basePath: `/portal/${portal}`, fullName, status: application.status, submittedAt: application.submittedAt, waiverSubmitted, signer, submitWaiver, recheckWaiver, preview, resetWaiver }}>
       {children}
     </StaffPortalContext.Provider>
   );

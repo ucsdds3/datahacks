@@ -20,7 +20,7 @@ import { isUuid, runSendLoop, type ClaimResult, type SendLoopOptions, type SendL
 export const EVENT_NAME = "DataHacks 2027";
 /** TIMELINE.eventDates.hacker. */
 export const EVENT_DATES = "Saturday–Sunday, January 16–17, 2027";
-/** TIMELINE.regularDeadline: when applications close. */
+/** TIMELINE.regularDeadline: when applications close. The one stated deadline: DH27's events.applications_close_at is this moment (migration *_applications_close_at.sql; a test fails when they drift). */
 export const APPLICATIONS_CLOSE = new Date("2026-12-21T23:59:59-08:00");
 export const PORTAL_URL = "https://datahacks.ds3ucsd.com/portal";
 export const CONTACT_EMAIL = "info@ds3.club";

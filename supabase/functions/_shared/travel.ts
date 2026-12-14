@@ -11,7 +11,7 @@ export const travelSentence = (amount: number): string =>
 
 /** What an accepted hacker who asked for travel reimbursement is told when they aren't getting any. */
 export const TRAVEL_NONE_SENTENCE =
-  "You asked about travel reimbursement. Our travel budget is limited, and we aren't able to offer you one this year.";
+  "We received many competitive applications this year, and unfortunately we aren't able to offer you travel reimbursement. We'd still love to see you at DataHacks.";
 
 /**
  * The {{travel}} text for an accepted hacker. `amount` is null for someone who

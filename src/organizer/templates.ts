@@ -52,7 +52,7 @@ export function varsFor(row: Row): TemplateVars {
     code: row.code ?? "",
     // The email itself gets an image; the preview shows where it goes.
     qr: row.code ? `[QR code for ${row.code}]` : "[no check-in code yet]",
-    // Accepted hackers only, as the email function fills it: their amount, "none this year" for
+    // Accepted hackers only, as the email function fills it: their amount, the "not able to offer" sentence for
     // someone who asked and gets $0, and empty for someone who never asked.
     travel: row.applicant_type === "hacker" && row.status === "accepted" ? travelLine(row.travel ? row.travel.effective : null) : "",
   };

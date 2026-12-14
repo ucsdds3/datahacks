@@ -229,12 +229,12 @@ export const HACKER_GOAL = 1500;
  * hacker, and how many accepted hackers the budget covers at each. The
  * organizer console's Hackers table counts against these caps. Changing an
  * amount here also needs the suggestion rule in the database to change
- * (supabase/migrations/*_travel_reimbursement.sql).
+ * (supabase/migrations/*_travel_reimbursement.sql). The plan is 19 + 10 + 7 = 36.
  */
 export const TRAVEL_REIMBURSEMENT_TIERS = [
   { amount: 50, cap: 19 },
   { amount: 100, cap: 10 },
-  { amount: 150, cap: 6 },
+  { amount: 150, cap: 7 },
 ] as const;
 
 /** The most an organizer can type as a custom amount, in dollars (the database refuses more). */
