@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Send } from "lucide-react";
 import { SendError, sendEmails, useEmailQuota, useRefreshQuota, type SendResult } from "./data";
+import ApplyReminderCard from "./ApplyReminderCard";
 import { errorText } from "./errors";
 import QuotaNote from "./QuotaNote";
 import ReceivedEmailsCard from "./ReceivedEmailsCard";
@@ -78,6 +79,7 @@ export default function EmailComposer({ eventId, rows }: { eventId: string; rows
   return (
     <div className="og-email">
       <ReceivedEmailsCard eventId={eventId} />
+      <ApplyReminderCard eventId={eventId} />
 
       <section className="sp-card">
         <div className="sp-card-header"><h2>Start from</h2></div>
