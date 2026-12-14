@@ -69,9 +69,9 @@ export const DEFAULT_TEMPLATES: Record<`${Decision}:${Kind}`, Template> = {
       "Hi {{first_name}},\n\n" +
       "Congratulations, you've been accepted to DataHacks 2027! It runs Saturday and Sunday, January 16–17, at UC San Diego.\n\n" +
       // What the portal asks of an accepted hacker today: the "Are you coming?" card and the waiver.
-      "Two things to do in the portal now:\n" +
-      `- tell us whether you're coming, by ${RSVP_DEADLINE_DAY}\n` +
-      "- sign the liability waiver (required to attend)\n\n" +
+      // **...** is shown bold in the designed email (emailLayout.ts) and without the asterisks in the plain text.
+      `Your spot isn't confirmed until you tell us you're coming. **Do that by ${RSVP_DEADLINE_DAY}**, and sign the liability waiver (required to attend), both in the portal.\n\n` +
+      "We'll email you again before the event with the schedule, parking, what to bring and everything else.\n\n" +
       PORTAL + "\n\n" +
       // Their travel reimbursement amount, or that there is none; the whole line goes for anyone who never asked.
       "{{travel}}\n\n" +

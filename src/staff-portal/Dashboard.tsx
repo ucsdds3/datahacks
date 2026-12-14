@@ -28,7 +28,20 @@ const DECISION_TEXT: Record<ApplicationStatus, string> = {
   withdrawn: `Your application was withdrawn. Questions? Email ${GENERAL_CONTACT_EMAIL}.`,
 };
 
+/** What an accepted hacker is asked to do next: the two things on this page (not the handbook or the run of show). */
+const HACKER_ACCEPTED_TEXT = "You're in! Sign the liability waiver and tell us if you're coming.";
+
 type Step = { title: string; detail: string; done: boolean };
+
+/**
+ * Hackers: which step is the one they're at. With a decision out that's "Decision", and
+ * "DataHacks" is still ahead until the event starts (only someone accepted goes on to it).
+ */
+function hackerStepStates(status: ApplicationStatus, now = new Date()): ("done" | "current" | "")[] {
+  if (status === "pending") return ["done", "current", "", ""];
+  const eventOn = status === "accepted" && now.getTime() >= TIMELINE.eventStart.getTime();
+  return ["done", "done", eventOn ? "done" : "current", eventOn ? "current" : ""];
+}
 
 /** The portal's home page: where the application stands and what happens next. */
 export default function Dashboard() {
@@ -57,9 +70,13 @@ export default function Dashboard() {
         : "Our mentor and judge coordinators review every application.",
       done: decided,
     },
-    { title: "Decision", detail: DECISION_TEXT[status], done: decided },
+    { title: "Decision", detail: portal === "hacker" && status === "accepted" ? HACKER_ACCEPTED_TEXT : DECISION_TEXT[status], done: decided },
     { title: "DataHacks", detail: TIMELINE.eventDates[portal], done: false },
   ];
+  // Mentors and judges keep the older marking: every step that's over is done, and the next one is current.
+  const states = portal === "hacker"
+    ? hackerStepStates(status)
+    : steps.map((step, i) => (step.done ? "done" : i === steps.findIndex(s => !s.done) ? "current" : ""));
 
   return (
     <div className="sp-page">
@@ -91,8 +108,8 @@ export default function Dashboard() {
         </div>
         <ol className="sp-progress">
           {steps.map((step, i) => (
-            <li key={step.title} className={step.done ? "done" : i === steps.findIndex(s => !s.done) ? "current" : ""}>
-              <span className="sp-step-marker" aria-hidden>{step.done ? <Check size={14} /> : i + 1}</span>
+            <li key={step.title} className={states[i]} aria-current={states[i] === "current" ? "step" : undefined}>
+              <span className="sp-step-marker" aria-hidden>{states[i] === "done" ? <Check size={14} /> : i + 1}</span>
               <div>
                 <strong>{step.title}</strong>
                 <p>{step.detail}</p>

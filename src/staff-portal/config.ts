@@ -72,6 +72,27 @@ export type HackerGuideSlug = Exclude<(typeof HACKER_GUIDE_PAGES)[number]["slug"
 /** The hacker pages drawn from handbookContent (everything but the run of show). */
 export const HACKER_GUIDE_SLUGS = HACKER_GUIDE_PAGES.map(p => p.slug).filter((s): s is HackerGuideSlug => s !== "schedule");
 
+/**
+ * What an accepted hacker's portal has besides Status and the Liability Waiver
+ * (Mohak, 2026-12-14). Each is one switch: true brings the page back, in the
+ * sidebar and at its address.
+ *   overview, tracks, mentors   hidden for now: no sidebar item, and their addresses go to Status.
+ *   runOfShow                   false shows "Run of show" in the sidebar greyed out and not
+ *                               clickable, with no page behind it; true makes it a page again.
+ * Travel isn't a switch: it shows only to a hacker with a travel reimbursement amount.
+ * Mentors' and judges' portals don't read this.
+ */
+export const HACKER_PORTAL_PAGES: { overview: boolean; tracks: boolean; mentors: boolean; runOfShow: boolean } = {
+  overview: false,
+  tracks: false,
+  mentors: false,
+  runOfShow: false,
+};
+
+/** The hacker handbook pages that are open, in order: what "previous / next" moves through. */
+export const openHackerGuidePages = (hasTravel: boolean) => HACKER_GUIDE_PAGES.filter(p =>
+  p.slug === "travel" ? hasTravel : p.slug === "schedule" ? HACKER_PORTAL_PAGES.runOfShow : HACKER_PORTAL_PAGES[p.slug]);
+
 export const hasMentorAccess =(portal: PortalRole) => portal === "mentor" || portal === "hybrid";
 export const hasJudgeAccess = (portal: PortalRole) => portal === "judge" || portal === "hybrid";
 
@@ -207,14 +228,15 @@ export const TIMELINE = {
    */
   mentorsTabOpens: new Date("2027-01-16T08:00:00-08:00"),
   /**
-   * Accepted hackers are asked to say whether they're coming by then (Mohak,
-   * 2026-12-04): the first Sunday of January, 11:59 PM Pacific. A soft
-   * deadline: the portal shows it, and answers are still taken after it.
+   * Accepted hackers are asked to say whether they're coming by then: Sunday,
+   * December 20, 11:59 PM Pacific, for this batch (Mohak, 2026-12-14; it was
+   * January 3). A soft deadline: the portal, the console and the acceptance
+   * email state it (all from here), and answers are still taken after it.
    */
-  rsvpDeadline: new Date("2027-01-03T23:59:59-08:00"),
+  rsvpDeadline: new Date("2026-12-20T23:59:59-08:00"),
 };
 
-/** "Sunday, January 3": the RSVP deadline as the portal and the console show it. */
+/** "Sunday, December 20": the RSVP deadline as the portal and the console show it. */
 export const RSVP_DEADLINE_DAY = formatPacificDate(TIMELINE.rsvpDeadline, { weekday: "long", month: "long", day: "numeric" });
 
 /**

@@ -46,13 +46,32 @@ const QUESTIONS: HandbookSection = {
   content: <p>Email us at {EMAIL}.</p>,
 };
 
-// The hacker portal's handbook pages (see HACKER_GUIDE_PAGES). Sections marked draft are
-// placeholders for organizers to fill in.
+// The hacker portal's handbook pages (see HACKER_GUIDE_PAGES).
 
-export type GuideSection = HandbookSection & { draft?: boolean };
+export type GuideSection = HandbookSection;
 export type GuidePage = { title: string; intro: string; sections: GuideSection[] };
 
-export const HACKER_GUIDE: Record<HackerGuideSlug, GuidePage> = {
+/**
+ * The Travel page, for a hacker with a travel reimbursement amount (nobody else can open it):
+ * the same words as their acceptance email (travelSentence in supabase/functions/_shared/travel.ts).
+ */
+export const travelGuide = (amount: number): GuidePage => ({
+  title: "Travel",
+  intro: "Your travel reimbursement.",
+  sections: [
+    {
+      id: "reimbursement",
+      title: "Travel reimbursement",
+      content: <>
+        <p>You're eligible for up to <strong>${amount}</strong> in travel reimbursement.</p>
+        <p>Please keep your travel receipts, and we'll follow up with how to claim it.</p>
+      </>,
+    },
+  ],
+});
+
+/** The hacker pages with fixed content (Travel is travelGuide, above). */
+export const HACKER_GUIDE: Record<Exclude<HackerGuideSlug, "travel">, GuidePage> = {
   overview: {
     title: "Overview",
     intro: "The basics: dates, venue, check-in, food and sleep.",
@@ -82,20 +101,6 @@ export const HACKER_GUIDE: Record<HackerGuideSlug, GuidePage> = {
         </>,
       },
       QUESTIONS,
-    ],
-  },
-  travel: {
-    title: "Travel",
-    intro: "How travel reimbursement works.",
-    sections: [
-      {
-        id: "reimbursement",
-        title: "Travel reimbursement",
-        content: <>
-          <p>Travel reimbursement isn't guaranteed. It's decided case by case.</p>
-          <p>If you asked for it on your application, we'll email you the next steps.</p>
-        </>,
-      },
     ],
   },
   tracks: {
