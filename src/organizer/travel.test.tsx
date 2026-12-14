@@ -272,14 +272,14 @@ describe("the {{travel}} placeholder", () => {
   it("becomes the sentence for an accepted hacker with an amount", () => {
     expect(travelSentence(100)).toBe("You're eligible for up to $100 in travel reimbursement. Please keep your travel receipts, and we'll follow up with how to claim it.");
     const filled = fillTemplate(DEFAULT_TEMPLATES["accepted:hacker"].body, varsFor(released(amount(150, 100))));
-    expect(filled).toContain("you'll show it when you arrive.\n\nYou're eligible for up to $150 in travel reimbursement. Please keep your travel receipts, and we'll follow up with how to claim it.\n\nBefore the event");
+    expect(filled).toContain("https://datahacks.ds3ucsd.com/portal\n\nYou're eligible for up to $150 in travel reimbursement. Please keep your travel receipts, and we'll follow up with how to claim it.\n\nYour check-in code is");
     expect(filled).not.toContain("{{");
   });
 
   it("leaves no blank paragraph when there's nothing to reimburse", () => {
     for (const r of [released(amount(0, 100)), released(null), released(undefined as unknown as null)]) {
       const filled = fillTemplate(DEFAULT_TEMPLATES["accepted:hacker"].body, varsFor(r));
-      expect(filled).toContain("you'll show it when you arrive.\n\nBefore the event");
+      expect(filled).toContain("https://datahacks.ds3ucsd.com/portal\n\nYour check-in code is");
       expect(filled).not.toMatch(/\n\n\n/);
       expect(filled).not.toContain("reimbursement");
     }
