@@ -186,6 +186,27 @@ td .og-badge { margin-left: 0; }
 .og-preview { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--sp-border); border-radius: 8px; background: var(--sp-bg); }
 .og-preview pre { margin: 8px 0 0; white-space: pre-wrap; font: inherit; font-size: 14px; color: #3b4448; }
 .og-send-row { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+/* The designed email, in a sandboxed frame (EmailPreview.tsx): as wide as an inbox shows it. */
+.og-email-frame { display: block; width: 100%; max-width: 660px; margin: 10px auto 0; border: 1px solid var(--sp-border); background: #f3e8d5; }
+.og-email-frame.narrow { max-width: 380px; }
+.og-template-preview { margin-top: 10px; }
+/* (i): the few sentences of explanation the console has, shown on hover, focus or tap (InfoTip.tsx). */
+.og-info { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-left: 4px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; opacity: 0.7; cursor: help; vertical-align: middle; }
+.og-info:hover, .og-info:focus-visible { opacity: 1; }
+.og-info:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.og-info-text { max-width: 320px; font-size: 13px; line-height: 1.45; background: #1e2925; color: #f0efe4; border-color: #1e2925; }
+/* Testing */
+.og-testing-to { align-items: center; }
+.og-testing-to label { min-width: 0; margin: 0; }
+.og-testing-to input { flex: 1 1 240px; max-width: 340px; }
+.og-testing-table { width: 100%; margin-top: 14px; border-collapse: collapse; }
+.og-testing-table th, .og-testing-table td { padding: 8px 8px; border-top: 1px solid var(--sp-border); text-align: left; vertical-align: middle; font-weight: 500; }
+.og-testing-n { width: 28px; color: var(--sp-muted); font-variant-numeric: tabular-nums; }
+.og-testing-state { font-size: 13px; }
+.og-testing-state .sp-error, .og-testing-state .og-success { margin: 0; font-size: 13px; }
+.og-testing-actions { width: 1%; white-space: nowrap; text-align: right; }
+.og-testing-actions .sp-button + .sp-button { margin-left: 6px; }
+.og-testing-preview td { padding: 6px 8px 16px; border-top: 0; }
 .og-success { margin: 0; color: var(--sp-green); font-weight: 600; }
 
 @media (max-width: 860px) {

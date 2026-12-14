@@ -4,9 +4,11 @@ import { Send } from "lucide-react";
 // The wording itself, from the file the edge function sends from, so this shows exactly what goes out.
 import { APPLICATIONS_CLOSE, REMINDER_SUBJECT, reminderEmail } from "../../supabase/functions/_shared/applyReminder";
 import { useEmailQuota, useRefreshQuota } from "./data";
+import EmailPreview from "./EmailPreview";
 import { errorText } from "./errors";
+import InfoTip from "./InfoTip";
 import QuotaNote from "./QuotaNote";
-import { ReminderSendError, countApplyReminders, sendApplyReminders, sendTestReminder, type ReminderSendResult } from "./applyReminders";
+import { ReminderSendError, countApplyReminders, sendApplyReminders, type ReminderSendResult } from "./applyReminders";
 
 const people = (n: number) => `${n.toLocaleString()} ${n === 1 ? "person" : "people"}`;
 
@@ -27,7 +29,8 @@ function summary(result: ReminderSendResult): string {
  * On the Email page: people who made an account but never submitted an
  * application, and a button (with a confirm step) to send them one reminder to
  * finish applying. The console only ever gets counts: the server picks the
- * recipients and sends the fixed wording shown here. Shows nothing while
+ * recipients and sends the fixed wording shown here. Its test copy is on the
+ * Testing page. Shows nothing while
  * there's nobody to remind and nobody has been (or they can't be counted).
  */
 export default function ApplyReminderCard({ eventId }: { eventId: string }) {
@@ -39,9 +42,6 @@ export default function ApplyReminderCard({ eventId }: { eventId: string }) {
   const [sending, setSending] = useState(false);
   const [progress, setProgress] = useState<{ sent: number; of: number } | null>(null);
   const [outcome, setOutcome] = useState<{ ok: boolean; text: string } | null>(null);
-  const [testTo, setTestTo] = useState("");
-  const [testing, setTesting] = useState(false);
-  const [tested, setTested] = useState<{ ok: boolean; text: string } | null>(null);
 
   if (!counts.data) return null;
   const { due, reminded, open } = counts.data;
@@ -70,52 +70,27 @@ export default function ApplyReminderCard({ eventId }: { eventId: string }) {
     }
   };
 
-  const sendTest = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const to = testTo.trim();
-    if (!to || testing) return;
-    setTesting(true);
-    setTested(null);
-    try {
-      await sendTestReminder(eventId, to);
-      setTested({ ok: true, text: `Sent a test copy to ${to}.` });
-    } catch (e) {
-      setTested({ ok: false, text: errorText(e) });
-    } finally {
-      setTesting(false);
-      refreshQuota();
-    }
-  };
-
   return (
     <section className="sp-card" aria-labelledby="og-reminder-heading">
-      <div className="sp-card-header"><h2 id="og-reminder-heading">Reminder to finish applying</h2></div>
+      <div className="sp-card-header">
+        <h2 id="og-reminder-heading">
+          Reminder to finish applying
+          <InfoTip label="About this reminder">
+            Each person gets it once, ever. It skips anyone with an application of any kind (hackers, mentors, judges, withdrawn), organizers
+            and unconfirmed addresses. Only counts are shown: these people have no application, so the server picks who it goes to. The
+            preview is the exact email, as someone called Alex gets it; without a name on their profile it starts "Hi there,".
+          </InfoTip>
+        </h2>
+      </div>
       <p>
         <strong>{people(due)}</strong> made an account for this event but {due === 1 ? "hasn't" : "haven't"} applied, and {due === 1 ? "hasn't" : "haven't"} had
         this reminder. <strong>{people(reminded)}</strong> {reminded === 1 ? "has" : "have"} already been sent it.
       </p>
-      <p className="og-hint">
-        Each person gets it once, ever. It skips anyone with an application of any kind (hackers, mentors, judges, withdrawn), organizers and
-        unconfirmed addresses. You only see counts here: these people have no application, so the server picks who it goes to.
-      </p>
 
-      <div className="og-preview" aria-label="The reminder email">
+      <div className="og-preview">
         <strong>{REMINDER_SUBJECT}</strong>
-        <pre>{sample.text}</pre>
+        <EmailPreview html={sample.html} title="The reminder email" />
       </div>
-      <p className="og-hint">
-        The exact email, as someone called Alex gets it; without a name on their profile it starts "Hi there,". To change the wording, edit
-        REMINDER_BODY in supabase/functions/_shared/applyReminder.ts.
-      </p>
-
-      <form className="og-send-row" onSubmit={sendTest}>
-        <label htmlFor="og-reminder-test">Send a test copy to an organizer</label>
-        <input id="og-reminder-test" className="sp-input" type="email" placeholder="organizer@ucsd.edu" value={testTo}
-          onChange={e => setTestTo(e.target.value)} disabled={testing} />
-        <button className="sp-button" type="submit" disabled={testing || !testTo.trim()}>{testing ? "Sending…" : "Send test"}</button>
-      </form>
-      <p className="og-hint">Only goes to someone who is an organizer of this event and has signed in. It's marked [Test] and doesn't count as anyone's reminder.</p>
-      {tested && <p className={tested.ok ? "og-success" : "sp-error"} role="status">{tested.text}</p>}
 
       {due > 0 && <QuotaNote quota={quota.data ?? null} need={due} />}
       {due > 0 && !closed && typeof remaining === "number" && due > remaining && (

@@ -954,6 +954,9 @@
 }
 .sp-root.og-root.og-nether .og-preview pre { color: #e3d8ca; font-family: var(--nether-font-body); font-size: 15px; line-height: 1.5; }
 .sp-root.og-root.og-nether .og-send-row > span { color: var(--nether-text); }
+.sp-root.og-root.og-nether .og-email-frame { border-color: var(--og-well-edge); }
+.sp-root.og-root.og-nether .og-testing-table :is(th, td) { border-top-color: var(--og-well-edge); color: var(--nether-text); }
+.sp-root.og-root.og-nether .og-testing-n { color: var(--nether-muted); }
 
 /* ---------------------------------------------------------------------------
    Passes, and the people lists on Day of and Check-in that share its rows

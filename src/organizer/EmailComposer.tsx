@@ -5,9 +5,12 @@ import ApplyReminderCard from "./ApplyReminderCard";
 import { errorText } from "./errors";
 import QuotaNote from "./QuotaNote";
 import ReceivedEmailsCard from "./ReceivedEmailsCard";
-import { PLACEHOLDERS, fillTemplate, varsFor } from "./templates";
+import { PLACEHOLDERS } from "./templates";
 import { ATTENDANCE_LABEL, TAB_LABEL, attendanceOf, fullName, isDraft, isWithdrawn, kindOf, tabOf, type AttendanceState, type Row, type Tab } from "./types";
 import { BLASTS, hasBlanks, type Audience } from "./blasts";
+import { loadBlastDraft, saveBlastDraft } from "./blastDraft";
+import EmailPreview from "./EmailPreview";
+import { previewEmail } from "./emailPreviews";
 const AUDIENCE_LABEL: Record<Audience, string> = { all: "Everyone", hacker: "Hackers", staff: "Mentors & judges" };
 
 /** Writes one message to a filtered group and sends it from the console. */
@@ -16,8 +19,11 @@ export default function EmailComposer({ eventId, rows }: { eventId: string; rows
   const [status, setStatus] = useState<Tab | "any">("accepted");
   // Accepted hackers only: whether they said they're coming (the portal's "Are you coming?" card).
   const [coming, setComing] = useState<"all" | AttendanceState>("all");
-  const [subject, setSubject] = useState("");
-  const [body, setBody] = useState("Hi {{first_name}},\n\n\n\nThe DataHacks team\ninfo@ds3.club");
+  // Kept while the console is open (blastDraft.ts), so the Testing page can send a test copy of it.
+  const [subject, setSubjectState] = useState(() => loadBlastDraft(eventId).subject);
+  const [body, setBodyState] = useState(() => loadBlastDraft(eventId).body);
+  const setSubject = (value: string) => { setSubjectState(value); saveBlastDraft(eventId, { subject: value, body }); };
+  const setBody = (value: string) => { setBodyState(value); saveBlastDraft(eventId, { subject, body: value }); };
   const [blastId, setBlastId] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
@@ -36,6 +42,8 @@ export default function EmailComposer({ eventId, rows }: { eventId: string; rows
   );
   const canFilterComing = status === "accepted" && audience !== "staff";
   const sample = recipients[0];
+  // Built by the code the server sends with, so this is the email as it goes out.
+  const preview = useMemo(() => (sample ? previewEmail({ subject, body }, sample, "blast") : null), [subject, body, sample]);
   const blanks = hasBlanks(subject, body);
   const usesQr = /\{\{\s*qr\s*\}\}/.test(body);
   const withoutCode = usesQr ? recipients.filter(r => !r.code).length : 0;
@@ -51,8 +59,9 @@ export default function EmailComposer({ eventId, rows }: { eventId: string; rows
     setAudience(preset.audience);
     setStatus(preset.status);
     setComing("all");
-    setSubject(preset.subject);
-    setBody(preset.body);
+    setSubjectState(preset.subject);
+    setBodyState(preset.body);
+    saveBlastDraft(eventId, { subject: preset.subject, body: preset.body });
   };
 
   const send = async () => {
@@ -145,8 +154,8 @@ export default function EmailComposer({ eventId, rows }: { eventId: string; rows
         <section className="sp-card">
           <div className="sp-card-header"><h2>Preview</h2><span className="og-hint">as {fullName(sample)} will see it</span></div>
           <div className="og-preview">
-            <strong>{fillTemplate(subject, varsFor(sample)) || "(no subject)"}</strong>
-            <pre>{fillTemplate(body, varsFor(sample))}</pre>
+            <strong>{preview?.subject || "(no subject)"}</strong>
+            {preview && <EmailPreview html={preview.html} title="Email preview" />}
           </div>
         </section>
       )}

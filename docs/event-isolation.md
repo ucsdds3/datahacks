@@ -48,7 +48,10 @@ event's id.
 
 **Edge functions**: `send-email` checks `is_event_staff(eventId)` and loads
 recipients with `event_id = eventId` (ids from other events are reported, not
-sent); `{{travel}}` amounts are read for that event's applications only. `send-wallet-passes` does the same for the roster. `send-apply-reminder`
+sent); `{{travel}}` amounts are read for that event's applications only. Its
+test copies check `is_event_staff(eventId)` too, only go to an organizer of
+that event (`email_test_recipient(eventId, address)`), and are logged against
+that event as kind `test` (`claim_test_email`). `send-wallet-passes` does the same for the roster. `send-apply-reminder`
 (the "finish your application" reminder, for accounts with no application)
 checks `is_event_staff(eventId)` and takes its recipients from
 `apply_reminder_due(eventId)`, which only looks at that event's applications,

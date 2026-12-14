@@ -51,9 +51,11 @@ describe("ApplyReminderCard", () => {
     expect(screen.getByText("0 people")).toBeInTheDocument();
     expect(fake.rpcs).toContainEqual({ name: "apply_reminder_counts", args: { p_event_id: "event-1" } });
 
-    const preview = screen.getByLabelText("The reminder email");
-    expect(preview).toHaveTextContent(REMINDER_SUBJECT);
-    expect(preview.querySelector("pre")?.textContent).toBe(reminderEmail("Alex").text);
+    // The designed email, in a frame that can run nothing.
+    const preview = screen.getByTitle("The reminder email");
+    expect(screen.getByText(REMINDER_SUBJECT)).toBeInTheDocument();
+    expect(preview.getAttribute("srcdoc")).toBe(reminderEmail("Alex").html);
+    expect(preview.getAttribute("sandbox")).toBe("");
     expect(await screen.findByText(/Gmail sending:/)).toHaveTextContent("1,700 of 1,800 left");
 
     fireEvent.click(screen.getByRole("button", { name: /Send the reminder/ }));
@@ -91,20 +93,13 @@ describe("ApplyReminderCard", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: /Send the reminder|Yes, send/ })).toBeNull());
   });
 
-  it("sends a test copy to the address typed, and shows a refusal", async () => {
-    fake.invoke.mockResolvedValueOnce({ data: { test: true, sent: 1 }, error: null });
+  it("keeps to labels and buttons: the explanation sits behind the (i), and the test copy is on the Testing page", async () => {
     renderCard();
-    const box = await screen.findByLabelText("Send a test copy to an organizer");
-    expect(screen.getByRole("button", { name: "Send test" })).toBeDisabled();
-    fireEvent.change(box, { target: { value: " org@example.edu " } });
-    fireEvent.click(screen.getByRole("button", { name: "Send test" }));
-    await screen.findByText("Sent a test copy to org@example.edu.");
-    expect(fake.invoke).toHaveBeenCalledWith("send-apply-reminder", { body: { eventId: "event-1", testTo: "org@example.edu" } });
-
-    fake.invoke.mockResolvedValueOnce({ data: null, error: new Error("nope") });
-    fireEvent.click(screen.getByRole("button", { name: "Send test" }));
-    await waitFor(() => expect(document.querySelector(".sp-error")).not.toBeNull());
-    expect(fake.invoke).toHaveBeenCalledTimes(2);
+    const info = await screen.findByRole("button", { name: "About this reminder" });
+    expect(info).toHaveAccessibleDescription(/Each person gets it once, ever/);
+    expect(screen.queryByText(/REMINDER_BODY|supabase\/functions/)).toBeNull();
+    expect(document.querySelector(".og-hint")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Send test/ })).toBeNull();
   });
 
   it("warns beforehand when the quota won't cover everyone, and says so when it runs out", async () => {

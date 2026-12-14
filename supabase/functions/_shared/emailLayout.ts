@@ -17,6 +17,8 @@
 //   - other web addresses and email addresses become links
 //   - where {{qr}} was (QR_MARK), the check-in QR code image
 //   - the last short block (the sign-off) is set apart, words unchanged
+//   - the first sentence after the greeting is repeated, hidden, as the line
+//     an inbox shows next to the subject
 // The heading above the text is the email's own subject. Nothing is added to
 // what the email says except the footer (who sent it and how to reach us).
 //
@@ -79,8 +81,13 @@ const MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Courier New', mono
 
 const WIDTH = 600;
 const PAD = 32;
-/** public/email/datahacks-2027.png: 1200 x 300, shown at half size. */
-const BANNER = { path: "/email/datahacks-2027.png", width: WIDTH, height: 150, alt: "DataHacks 2027" };
+/**
+ * The header image, and the only one: public/email/datahacks-2027.png, 1200 x
+ * 400 (3:1), shown at half size. To change the header, replace that file (keep
+ * it a PNG at a path that never changes: sent emails keep pointing at it) and
+ * these numbers.
+ */
+const BANNER = { path: "/email/datahacks-2027.png", width: WIDTH, height: 200, alt: "DataHacks 2027" };
 
 export const escapeHtml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -154,12 +161,13 @@ const isSignOff = (group: Block[]) =>
 
 const P = `margin:0 0 16px;font-family:${SANS};font-size:16px;line-height:1.6;color:${C.ink}`;
 
-function button(url: string): string {
+function button(url: string, large: boolean): string {
   const href = escapeHtml(url);
+  const size = large ? "padding:15px 34px;font-size:17px" : "padding:13px 28px;font-size:16px";
   return (
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 10px"><tr>` +
     `<td align="center" bgcolor="${C.button}" style="background-color:${C.button};border-radius:6px">` +
-    `<a href="${href}" target="_blank" style="display:inline-block;padding:13px 28px;font-family:${SANS};font-size:16px;font-weight:bold;line-height:1.25;color:${C.buttonText};text-decoration:none;border-radius:6px">${PORTAL_BUTTON_LABEL}</a>` +
+    `<a href="${href}" target="_blank" style="display:inline-block;${size};font-family:${SANS};font-weight:bold;line-height:1.25;color:${C.buttonText};text-decoration:none;border-radius:6px">${PORTAL_BUTTON_LABEL}</a>` +
     `</td></tr></table>` +
     `<p style="margin:0 0 16px;font-family:${SANS};font-size:13px;line-height:1.5;color:${C.muted}">Or use this link: <a href="${href}" style="${linkStyle};color:${C.muted}">${href}</a></p>`
   );
@@ -195,8 +203,8 @@ export function renderEmail(text: string, options: EmailLayoutOptions): string {
       const lines = (group[0] as { lines: string[] }).lines;
       return (
         `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:26px 0 0"><tr>` +
-        `<td style="border-top:1px solid ${C.edge};padding:18px 0 0;font-family:${SANS};font-size:14px;line-height:1.6;color:${C.muted}">` +
-        lines.map((l, i) => (i === 0 ? `<span style="font-size:16px;font-weight:bold;color:${C.ink}">${inline(l)}</span>` : inline(l))).join("<br>") +
+        `<td style="border-top:1px solid ${C.edge};padding:18px 0 0;font-family:${SANS};font-size:15px;line-height:1.6;color:${C.muted}">` +
+        lines.map(inline).join("<br>") +
         `</td></tr></table>`
       );
     }
@@ -216,12 +224,20 @@ export function renderEmail(text: string, options: EmailLayoutOptions): string {
           // One primary button; a second portal line is a plain link.
           if (buttonUsed) return `<p style="${P}">${inline(block.url)}</p>`;
           buttonUsed = true;
-          return button(block.url);
+          return button(block.url, tone === "accepted");
         case "qr":
           return qrImage(options.qr);
       }
     }).join("");
   }).join("");
+
+  // What an inbox shows after the subject: the email's own first sentence
+  // (past the greeting), not shown in the email itself.
+  const opening = groups.flat().filter((b): b is { kind: "text"; lines: string[] } => b.kind === "text").map(b => b.lines.join(" "));
+  const first = (opening.find(t => !/^.{0,40},$/.test(t)) ?? "").match(/^.*?[.!?](?=\s|$)/)?.[0] ?? "";
+  const preheader = first
+    ? `<div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:${C.page};mso-hide:all">${escapeHtml(first.slice(0, 160))}</div>`
+    : "";
 
   const subject = options.subject.replace(/\s+/g, " ").trim();
   const accepted = tone === "accepted";
@@ -247,6 +263,7 @@ export function renderEmail(text: string, options: EmailLayoutOptions): string {
     `<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only">` +
     `<title>${escapeHtml(subject || "DataHacks 2027")}</title></head>` +
     `<body style="margin:0;padding:0;background-color:${C.page};-webkit-text-size-adjust:100%">` +
+    preheader +
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="${C.page}" style="background-color:${C.page}"><tr>` +
     `<td align="center" style="padding:24px 12px 32px">` +
     note +

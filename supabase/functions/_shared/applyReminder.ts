@@ -10,6 +10,7 @@
 // migration *_apply_reminder.sql); nothing in a request can choose a
 // recipient or any text.
 
+import { renderEmail } from "./emailLayout.ts";
 import { isUuid, runSendLoop, type ClaimResult, type SendLoopOptions, type SendLoopResult } from "./sendLoop.ts";
 
 // ---------------------------------------------------------------------------
@@ -33,7 +34,8 @@ const deadline = (date: Date) =>
 // ===========================================================================
 // THE EMAIL. This is the whole of what goes out: review and edit it here.
 // {{first_name}} becomes the first name on the person's profile, or "there".
-// A line that is only a link becomes a clickable link in the HTML version.
+// The HTML version is the same words in the designed layout (emailLayout.ts):
+// the portal's address on a line of its own becomes the button.
 // Changing the wording never sends it again to someone who already had it.
 // ===========================================================================
 
@@ -60,17 +62,11 @@ export type ReminderMessage = { subject: string; text: string; html: string };
 // eslint-disable-next-line no-control-regex
 const oneLine = (text: string | null | undefined) => (text ?? "").replace(/[\x00-\x1f\x7f]+/g, " ").replace(/\s+/g, " ").trim();
 
-const escapeHtml = (text: string) =>
-  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-
-/** The reminder for one person. The plain text is REMINDER_BODY with the name filled in; the HTML is that text, escaped. */
+/** The reminder for one person. The plain text is REMINDER_BODY with the name filled in; the HTML is that text in the designed layout. */
 export function reminderEmail(firstName?: string | null): ReminderMessage {
   const name = oneLine(firstName).slice(0, 100) || "there";
   const text = REMINDER_BODY.replace("{{first_name}}", () => name);
-  const htmlLine = (line: string) =>
-    line === PORTAL_URL ? `<a href="${escapeHtml(line)}">${escapeHtml(line)}</a>` : escapeHtml(line);
-  const html = text.split("\n\n").map(p => `<p>${p.split("\n").map(htmlLine).join("<br>")}</p>`).join("");
-  return { subject: REMINDER_SUBJECT, text, html: `<div style="font-family: sans-serif; line-height: 1.5">${html}</div>` };
+  return { subject: REMINDER_SUBJECT, text, html: renderEmail(text, { subject: REMINDER_SUBJECT, tone: "neutral" }) };
 }
 
 // ---------------------------------------------------------------------------
@@ -118,7 +114,7 @@ export function testReminderEmail(firstName?: string | null): ReminderMessage {
   return {
     subject: `[Test] ${real.subject}`,
     text: `${TEST_NOTE}\n\n${real.text}`,
-    html: `<p style="font-family: sans-serif; color: #666"><em>${escapeHtml(TEST_NOTE)}</em></p>${real.html}`,
+    html: renderEmail(real.text, { subject: real.subject, tone: "neutral", note: TEST_NOTE.replace(/^\[|\]$/g, "") }),
   };
 }
 

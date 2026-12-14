@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
-import { BarChart3, ClipboardCheck, DoorOpen, FileSignature, Mail, PanelLeftClose, PanelLeftOpen, Send, ShieldCheck, Ticket, Users, UserCog } from "lucide-react";
+import { BarChart3, ClipboardCheck, DoorOpen, FileSignature, FlaskConical, Mail, PanelLeftClose, PanelLeftOpen, Send, ShieldCheck, Ticket, Users, UserCog } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { EVENT_CODE } from "@/portal/event";
 import { portal } from "@/portal/paths";
@@ -21,6 +21,7 @@ import PassesPage from "./PassesPage";
 import { useStoredFlag } from "./storedFlag";
 import DayOfPage from "./DayOfPage";
 import WaiversPage from "./WaiversPage";
+import TestingPage from "./TestingPage";
 import StatsPage from "./StatsPage";
 import { useApplications, useEventId, useRefreshApplications } from "./data";
 import { isPreview } from "./preview";
@@ -28,7 +29,7 @@ import { isStaged, kindOf, passDue, unsentDecisionRows } from "./types";
 import "@/staff-portal/staff-portal.css";
 import "./organizer.css";
 
-type Section = "stats" | "hackers" | "staff" | "passes" | "waivers" | "checkin" | "dayof" | "email" | "organizers";
+type Section = "stats" | "hackers" | "staff" | "passes" | "waivers" | "checkin" | "dayof" | "email" | "testing" | "organizers";
 
 function Gate({ title, children }: { title: string; children?: React.ReactNode }) {
   // The Nether uses the portal's own sign-in screen (wall, lava, the switch); the End keeps the console's card.
@@ -54,6 +55,7 @@ const SECTIONS: { id: Section; label: string; icon: React.ReactNode; title: stri
   { id: "checkin", label: "Check-in", icon: <ClipboardCheck size={18} />, title: "Check-in" },
   { id: "dayof", label: "Day of", icon: <DoorOpen size={18} />, title: "Event day: no-shows & waitlist" },
   { id: "email", label: "Email", icon: <Mail size={18} />, title: "Email" },
+  { id: "testing", label: "Testing", icon: <FlaskConical size={18} />, title: "Testing" },
   { id: "organizers", label: "Organizers", icon: <ShieldCheck size={18} />, title: "Organizers" },
 ];
 
@@ -180,6 +182,8 @@ export default function OrganizerConsole() {
             ? <DayOfPage eventId={event.data} onChanged={refresh} />
             : section === "email"
             ? <EmailComposer eventId={event.data} rows={rows} />
+            : section === "testing"
+            ? <TestingPage eventId={event.data} myEmail={session.user.email ?? ""} />
             : <ApplicationsTable
                 key={section}
                 kind={section === "hackers" ? "hacker" : "staff"}
