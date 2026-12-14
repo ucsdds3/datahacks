@@ -27,6 +27,8 @@
 //                   application at the event, or nothing is sent. Chosen people who
 //                   aren't on the check-in roster come back in failed. Leave it out
 //                   to send to everyone accepted who has no pass yet.
+//                   A withdrawn application never gets a pass (its roster row is only
+//                   left if they had checked in); chosen ones come back in failed.
 //   resend          include people who already have emailed_at set
 //   limit           most to send in this request (default and max 40); call again while remaining > 0
 //
@@ -201,6 +203,15 @@ async function handle(req: Request): Promise<Response> {
     }
   }
 
+  // Withdrawn applications (a handful at most) never get a pass.
+  const { data: withdrawnApps, error: withdrawnError } = await admin
+    .from("applications")
+    .select("id")
+    .eq("event_id", eventId)
+    .eq("status", "withdrawn");
+  if (withdrawnError) return dbFailure("load the check-in roster", withdrawnError);
+  const withdrawn = new Set((withdrawnApps ?? []).map(a => String(a.id).toLowerCase()));
+
   let query = admin
     .from("attendees")
     .select("id, application_id, code, name, email, roles, team, emailed_at")
@@ -215,7 +226,9 @@ async function handle(req: Request): Promise<Response> {
   const queue: Attendee[] = [];
   for (const r of rows ?? []) {
     const email = (r.email ?? "").trim();
-    if (!email) failed.push({ code: r.code, email: "", error: "No email address on the roster." });
+    if (withdrawn.has(String(r.application_id).toLowerCase())) {
+      if (chosen) failed.push({ code: r.code, email: "", error: "Withdrawn, so no pass was sent." });
+    } else if (!email) failed.push({ code: r.code, email: "", error: "No email address on the roster." });
     else if (!isPlainEmail(email)) failed.push({ code: r.code, email: "", error: "The roster email isn't a single plain address." });
     else {
       queue.push({

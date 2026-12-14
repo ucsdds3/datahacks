@@ -68,11 +68,11 @@ select pg_temp.expect('applicants can read both',
     where has_column_privilege('authenticated', 'public.applications', c, 'SELECT')
       and has_column_privilege('anon', 'public.applications', c, 'SELECT')),
   'suggested_activity,suggested_food');
-select pg_temp.expect('the review columns are still the only unreadable ones',
+select pg_temp.expect('only the organizer-only columns are unreadable (review, withdraw and edit)',
   (select string_agg(attname, ',' order by attname) from pg_attribute
     where attrelid = 'public.applications'::regclass and attnum > 0 and not attisdropped
       and not has_column_privilege('authenticated', 'public.applications', attname, 'SELECT')),
-  'decided_at,decided_by,decision,decision_version');
+  'decided_at,decided_by,decision,decision_version,edited_by,withdraw_reason,withdrawn_by,withdrawn_from_status');
 
 
 -- 2. Saving and reading them back ---------------------------------------------

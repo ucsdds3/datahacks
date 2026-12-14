@@ -1,6 +1,8 @@
 // Portal content that isn't stored in Supabase (schedule, contacts, DocuSign setup).
 // Swap the values here; no component needs to change.
 
+import { formatPacificDate } from "@/lib/pacificTime";
+
 export type DocuSignConfig = {
   /**
    * "powerform": the waiver page links to a PowerForm on UC San Diego's DocuSign
@@ -44,7 +46,8 @@ export const DOCUSIGN: DocuSignConfig = {
  */
 export const PREVIEW_WAIVER_PDF = "/dev/waiver-test.pdf";
 
-export type ApplicationStatus = "pending" | "accepted" | "waitlisted" | "rejected";
+/** "withdrawn": an organizer withdrew the application (it isn't decided or emailed). */
+export type ApplicationStatus = "pending" | "accepted" | "waitlisted" | "rejected" | "withdrawn";
 /** Which portal someone gets: their application's applicant_type. Hybrids get everything mentors and judges get. */
 export type PortalRole = "hacker" | "mentor" | "judge" | "hybrid";
 
@@ -157,16 +160,6 @@ export const MENTOR_ONSITE_ACKNOWLEDGEMENT =
  */
 export const JUDGING_HOURS = { start: "12:00 PM", end: "4:00 PM" };
 
-export type Contact = { initials: string; name: string; role: string; email: string; phone?: string };
-
-/** Lead organizers. Shared with their OK (Mohak, 2026-10-23); roles as in the 2026 Hacker Handbook. */
-export const CONTACTS: Contact[] = [
-  { initials: "MP", name: "Mohak Prakash", role: "DataHacks Co-Director", email: "mprakash@ucsd.edu", phone: "(858) 370-2478" },
-  { initials: "TC", name: "Tijil Chhabra", role: "DataHacks Director", email: "tchhabra@ucsd.edu", phone: "(619) 953-7870" },
-  { initials: "AB", name: "Ansh Bhatnagar", role: "DS3 President", email: "abhatnagar@ucsd.edu", phone: "(510) 709-6583" },
-  { initials: "PS", name: "Praveen Sharma", role: "DS3 VP of External Relations", email: "p4sharma@ucsd.edu", phone: "(858) 729-4474" },
-];
-
 export const GENERAL_CONTACT_EMAIL = "info@ds3.club";
 
 /**
@@ -213,7 +206,16 @@ export const TIMELINE = {
    * applied while organizers test the tab; re-enable it in StaffPortalLayout's navItems.
    */
   mentorsTabOpens: new Date("2027-01-16T08:00:00-08:00"),
+  /**
+   * Accepted hackers are asked to say whether they're coming by then (Mohak,
+   * 2026-12-04): the first Sunday of January, 11:59 PM Pacific. A soft
+   * deadline: the portal shows it, and answers are still taken after it.
+   */
+  rsvpDeadline: new Date("2027-01-03T23:59:59-08:00"),
 };
+
+/** "Sunday, January 3": the RSVP deadline as the portal and the console show it. */
+export const RSVP_DEADLINE_DAY = formatPacificDate(TIMELINE.rsvpDeadline, { weekday: "long", month: "long", day: "numeric" });
 
 /**
  * DataHacks 2027 applicant goal: submitted hacker applications (drafts don't
@@ -221,6 +223,22 @@ export const TIMELINE = {
  * Not the homepage's "450+ hackers", which is how many come to the event.
  */
 export const HACKER_GOAL = 1500;
+
+/**
+ * Travel reimbursement: the three amounts organizers pick from for an accepted
+ * hacker, and how many accepted hackers the budget covers at each. The
+ * organizer console's Hackers table counts against these caps. Changing an
+ * amount here also needs the suggestion rule in the database to change
+ * (supabase/migrations/*_travel_reimbursement.sql).
+ */
+export const TRAVEL_REIMBURSEMENT_TIERS = [
+  { amount: 50, cap: 19 },
+  { amount: 100, cap: 10 },
+  { amount: 150, cap: 6 },
+] as const;
+
+/** The most an organizer can type as a custom amount, in dollars (the database refuses more). */
+export const TRAVEL_REIMBURSEMENT_MAX = 1000;
 
 export const applicationBatch = (submittedAt: string | null) =>
   submittedAt && new Date(submittedAt) <= TIMELINE.priorityDeadline ? "priority" : "regular";

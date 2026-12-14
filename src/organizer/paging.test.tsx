@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 // A fake Supabase client: every query chain is recorded, and `tables` answers
@@ -11,6 +11,7 @@ type Call = {
   order: string[];
   range?: [number, number];
   in?: [string, unknown[]];
+  not?: [string, string, unknown];
   update?: unknown;
   single?: boolean;
 };
@@ -24,19 +25,25 @@ const fake = vi.hoisted(() => ({
   noWaiverColumn: false,
   /** Act like a database from before the MLH migration (no applications.mlh_* columns). */
   noMlhColumns: false,
+  /** Act like a database from before the RSVP migration (no applications.attendance). */
+  noAttendanceColumns: false,
 }));
 
 vi.mock("@/lib/supabaseClient", () => {
   const MAX_ROWS = 1000;
   const answer = (call: Call) => {
     const rows = (fake.tables[call.table] ?? []).filter(row =>
-      call.eq.every(([column, value]) => (row as Record<string, unknown>)[column] === value));
+      call.eq.every(([column, value]) => (row as Record<string, unknown>)[column] === value)
+      && (!call.not || (row as Record<string, unknown>)[call.not[0]] != null));
     if (call.update !== undefined) return { data: null, error: null };
     if (fake.noWaiverColumn && call.select?.includes("waiver_signed_at")) {
       return { data: null, error: { code: "42703", message: "column attendees.waiver_signed_at does not exist" } };
     }
     if (fake.noMlhColumns && call.select?.includes("mlh_")) {
       return { data: null, error: { code: "42703", message: "column applications.mlh_data_sharing_at does not exist" } };
+    }
+    if (fake.noAttendanceColumns && call.select?.includes("attendance")) {
+      return { data: null, error: { code: "42703", message: "column applications.attendance does not exist" } };
     }
     if (call.single) return { data: rows[0] ?? null, error: null };
     const [from, to] = call.range ?? [0, rows.length - 1];
@@ -49,7 +56,7 @@ vi.mock("@/lib/supabaseClient", () => {
       update: (value: unknown) => { call.update = value; return builder; },
       eq: (column: string, value: unknown) => { call.eq.push([column, value]); return builder; },
       in: (column: string, values: unknown[]) => { call.in = [column, values]; return builder; },
-      not: () => builder,
+      not: (column: string, op: string, value: unknown) => { call.not = [column, op, value]; return builder; },
       order: (column: string) => { call.order.push(column); return builder; },
       range: (from: number, to: number) => { call.range = [from, to]; return builder; },
       maybeSingle: () => { call.single = true; return builder; },
@@ -142,8 +149,8 @@ describe("fetchApplicationRows", () => {
     expect(rows[5]).toMatchObject({ id: id(5), code: "DH-5", checkedIn: true });
     expect(rows[1500]).toMatchObject({ code: null, checkedIn: false });
 
-    // The list (MLH consent is a read of its own, below).
-    const appCalls = fake.calls.filter(c => c.table === "applications" && !c.select?.includes("mlh_"));
+    // The list (MLH consent and "Coming?" answers are reads of their own, below).
+    const appCalls = fake.calls.filter(c => c.table === "applications" && !c.select?.includes("mlh_") && !c.select?.includes("attendance"));
     expect(appCalls.map(c => c.range)).toEqual([[0, 999], [1000, 1999], [2000, 2999]]);
     expect(appCalls[0].order).toEqual(["created_at", "id"]);
     expect(appCalls[0].select).not.toMatch(/essay|bio|gender/);
@@ -171,6 +178,39 @@ describe("fetchApplicationRows", () => {
       expect(older.map(r => r.mlh)).toEqual([undefined, undefined]);
     } finally {
       fake.noMlhColumns = false;
+    }
+  });
+
+  it("adds accepted hackers' \"Coming?\" answers, and loads without them on a database from before them", async () => {
+    fake.tables.applications = [
+      application(1, { status: "accepted", attendance: "confirmed", attendance_at: "2027-01-02T00:00:00Z" }),
+      application(2, { status: "accepted", attendance: "declined", attendance_at: "2027-01-03T00:00:00Z" }),
+      application(3, { status: "accepted", attendance: null, attendance_at: null }),
+      application(4, { applicant_type: "mentor", status: "accepted" }),
+    ];
+    fake.tables.attendees = [];
+    const rows = await fetchApplicationRows("event-1");
+    expect(rows.map(r => r.attendance)).toEqual([
+      { answer: "confirmed", at: "2027-01-02T00:00:00Z" },
+      { answer: "declined", at: "2027-01-03T00:00:00Z" },
+      null,
+      undefined, // mentors and judges aren't asked
+    ]);
+    const call = fake.calls.find(c => c.table === "applications" && c.select?.includes("attendance"))!;
+    expect(call.select).toBe("id, attendance, attendance_at");
+    expect(call.eq).toEqual([["event_id", "event-1"], ["applicant_type", "hacker"]]);
+    expect(call.not).toEqual(["attendance", "is", null]);
+    expect(call.order).toEqual(["created_at", "id"]);
+
+    fake.noAttendanceColumns = true;
+    fake.tables.applications = fake.tables.applications.map(a => { const { attendance: _, attendance_at: __, ...rest } = a as Record<string, unknown>; return rest; });
+    try {
+      const older = await fetchApplicationRows("event-1");
+      expect(older).toHaveLength(4);
+      // Unknown, not "no answer".
+      expect(older.map(r => r.attendance)).toEqual([undefined, undefined, undefined, undefined]);
+    } finally {
+      fake.noAttendanceColumns = false;
     }
   });
 
@@ -278,6 +318,8 @@ describe("ApplicationDetail", () => {
       major: "Cognitive Science", essay_proudest_project: "A model that predicts shuttle delays.",
       essay_goal: "Ship something end to end.", heard_about: ["Instagram"],
       suggested_food: "Poke bowls", suggested_activity: "Smash tournament",
+      funniest_joke: "Why do programmers prefer dark mode? Light attracts bugs.", lifetime_goal: null,
+      birthdate: "2005-11-24", attended_before: true,
     });
     fake.tables.applications = [full, application(8)];
     // What the table hands the drawer: the list columns only.
@@ -296,11 +338,44 @@ describe("ApplicationDetail", () => {
     expect(screen.getByText("Ship something end to end.")).toBeInTheDocument();
     expect(screen.getByText("Suggested food").nextSibling).toHaveTextContent("Poke bowls");
     expect(screen.getByText("Suggested activity").nextSibling).toHaveTextContent("Smash tournament");
+    // The optional questions: what they wrote, or that they skipped it.
+    expect(screen.getByText("Funniest joke").nextSibling).toHaveTextContent("Why do programmers prefer dark mode? Light attracts bugs.");
+    expect(screen.getByText("A lifetime goal").nextSibling).toHaveTextContent("(left blank)");
+    expect(screen.getByText("Devpost").nextSibling).toHaveTextContent("(left blank)");
+    expect(screen.getByText("Birthdate").nextSibling).toHaveTextContent("2005-11-24");
+    expect(screen.getByText("Been to DataHacks before").nextSibling).toHaveTextContent("Yes");
     const detail = fake.calls.find(c => c.table === "applications" && c.single)!;
     expect(detail.eq).toEqual([["id", id(7)], ["event_id", "event-1"]]);
     expect(detail.select).toMatch(/essay_proudest_project/);
     expect(detail.select).toMatch(/suggested_food, suggested_activity/);
+    expect(detail.select).toMatch(/funniest_joke, lifetime_goal, birthdate, attended_before/);
     await waitFor(() => expect(screen.queryByText(/Loading the application/)).not.toBeInTheDocument());
+  });
+});
+
+describe("ApplicationDetail expand", () => {
+  it("opens wide, and remembers being shrunk for the next application", async () => {
+    window.localStorage.removeItem("og-drawer-narrow");
+    fake.tables.applications = [application(1)];
+    const row = { ...Object.fromEntries(LIST_FIELDS.map(f => [f, (application(1) as Record<string, unknown>)[f] ?? null])), code: null, checkedIn: false, passSentAt: null } as unknown as Row;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const drawer = () => (
+      <QueryClientProvider client={client}>
+        <ApplicationDetail row={row} onClose={() => {}} onChanged={() => {}} />
+      </QueryClientProvider>
+    );
+
+    const { unmount } = render(drawer());
+    expect(screen.getByRole("complementary")).toHaveClass("og-drawer-expanded");
+    fireEvent.click(screen.getByRole("button", { name: "Shrink the application" }));
+    expect(screen.getByRole("complementary")).not.toHaveClass("og-drawer-expanded");
+    unmount();
+
+    render(drawer());
+    expect(screen.getByRole("complementary")).not.toHaveClass("og-drawer-expanded");
+    fireEvent.click(screen.getByRole("button", { name: "Expand the application" }));
+    expect(screen.getByRole("complementary")).toHaveClass("og-drawer-expanded");
+    window.localStorage.removeItem("og-drawer-narrow");
   });
 });
 

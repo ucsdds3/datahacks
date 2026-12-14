@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import { Send } from "lucide-react";
 import { SendError, sendEmails, useEmailQuota, useRefreshQuota, type SendResult } from "./data";
+import ApplyReminderCard from "./ApplyReminderCard";
 import { errorText } from "./errors";
 import QuotaNote from "./QuotaNote";
 import ReceivedEmailsCard from "./ReceivedEmailsCard";
 import { PLACEHOLDERS, fillTemplate, varsFor } from "./templates";
-import { TAB_LABEL, fullName, isDraft, kindOf, tabOf, type Row, type Tab } from "./types";
+import { ATTENDANCE_LABEL, TAB_LABEL, attendanceOf, fullName, isDraft, isWithdrawn, kindOf, tabOf, type AttendanceState, type Row, type Tab } from "./types";
 import { BLASTS, hasBlanks, type Audience } from "./blasts";
 const AUDIENCE_LABEL: Record<Audience, string> = { all: "Everyone", hacker: "Hackers", staff: "Mentors & judges" };
 
@@ -13,6 +14,8 @@ const AUDIENCE_LABEL: Record<Audience, string> = { all: "Everyone", hacker: "Hac
 export default function EmailComposer({ eventId, rows }: { eventId: string; rows: Row[] }) {
   const [audience, setAudience] = useState<Audience>("all");
   const [status, setStatus] = useState<Tab | "any">("accepted");
+  // Accepted hackers only: whether they said they're coming (the portal's "Are you coming?" card).
+  const [coming, setComing] = useState<"all" | AttendanceState>("all");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("Hi {{first_name}},\n\n\n\nThe DataHacks team\ninfo@ds3.club");
   const [blastId, setBlastId] = useState("");
@@ -24,11 +27,14 @@ export default function EmailComposer({ eventId, rows }: { eventId: string; rows
   const quota = useEmailQuota(eventId);
   const refreshQuota = useRefreshQuota();
 
-  // Never drafts: they haven't applied yet.
+  // Never drafts (they haven't applied yet) or withdrawn applications.
   const recipients = useMemo(
-    () => rows.filter(r => !isDraft(r) && (audience === "all" || kindOf(r.applicant_type) === audience) && (status === "any" || tabOf(r.status) === status)),
-    [rows, audience, status],
+    () => rows.filter(r => !isDraft(r) && !isWithdrawn(r) && (audience === "all" || kindOf(r.applicant_type) === audience) && (status === "any" || tabOf(r.status) === status)
+      // Only accepted hackers have an answer, so any choice but "all" leaves everyone else out.
+      && (coming === "all" || attendanceOf(r) === coming)),
+    [rows, audience, status, coming],
   );
+  const canFilterComing = status === "accepted" && audience !== "staff";
   const sample = recipients[0];
   const blanks = hasBlanks(subject, body);
   const usesQr = /\{\{\s*qr\s*\}\}/.test(body);
@@ -44,6 +50,7 @@ export default function EmailComposer({ eventId, rows }: { eventId: string; rows
     if (!preset) return;
     setAudience(preset.audience);
     setStatus(preset.status);
+    setComing("all");
     setSubject(preset.subject);
     setBody(preset.body);
   };
@@ -72,6 +79,7 @@ export default function EmailComposer({ eventId, rows }: { eventId: string; rows
   return (
     <div className="og-email">
       <ReceivedEmailsCard eventId={eventId} />
+      <ApplyReminderCard eventId={eventId} />
 
       <section className="sp-card">
         <div className="sp-card-header"><h2>Start from</h2></div>
@@ -90,16 +98,24 @@ export default function EmailComposer({ eventId, rows }: { eventId: string; rows
         <div className="sp-card-header"><h2>Recipients</h2></div>
         <div className="og-filters">
           <label>Who
-            <select value={audience} onChange={e => { setAudience(e.target.value as Audience); setConfirming(false); }}>
+            <select value={audience} onChange={e => { setAudience(e.target.value as Audience); setComing("all"); setConfirming(false); }}>
               {(Object.keys(AUDIENCE_LABEL) as Audience[]).map(a => <option key={a} value={a}>{AUDIENCE_LABEL[a]}</option>)}
             </select>
           </label>
           <label>Status
-            <select value={status} onChange={e => { setStatus(e.target.value as Tab | "any"); setConfirming(false); }}>
+            <select value={status} onChange={e => { setStatus(e.target.value as Tab | "any"); setComing("all"); setConfirming(false); }}>
               <option value="any">Any status</option>
               {(Object.keys(TAB_LABEL) as Tab[]).map(t => <option key={t} value={t}>{TAB_LABEL[t]}</option>)}
             </select>
           </label>
+          {canFilterComing && (
+            <label>Coming?
+              <select value={coming} onChange={e => { setComing(e.target.value as "all" | AttendanceState); setConfirming(false); }}>
+                <option value="all">All</option>
+                {(Object.keys(ATTENDANCE_LABEL) as AttendanceState[]).map(a => <option key={a} value={a}>{ATTENDANCE_LABEL[a]}</option>)}
+              </select>
+            </label>
+          )}
           <p className="og-recipient-count"><strong>{recipients.length}</strong> recipient{recipients.length === 1 ? "" : "s"}</p>
         </div>
         <QuotaNote quota={quota.data ?? null} need={recipients.length} />

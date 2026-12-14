@@ -20,8 +20,13 @@ const testAccount = import.meta.env.DEV && typeof window !== 'undefined' ? (() =
   }
 })() : null
 
-export const supabase = createClient(
-  supabaseUrl,
-  supabaseAnonKey,
-  testAccount ? { auth: { storage: window.sessionStorage, storageKey: `sb-test-${testAccount}` } } : undefined,
-)
+// PKCE, not the library's default implicit flow: Google sends back a one-time
+// ?code= that only the browser which started the sign-in can exchange. With the
+// implicit flow, tokens in a link's #access_token= signed anyone who opened it
+// into that account (security review, 2026-12-04).
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    flowType: 'pkce',
+    ...(testAccount ? { storage: window.sessionStorage, storageKey: `sb-test-${testAccount}` } : {}),
+  },
+})

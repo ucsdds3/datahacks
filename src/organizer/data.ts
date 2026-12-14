@@ -2,12 +2,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabaseClient";
 import { currentEventId } from "@/portal/event";
 import { errorText, functionErrorMessage } from "./errors";
-import { LIST_FIELDS, NO_REVIEW, type Application, type Decision, type ListApplication, type MlhConsent, type Review, type Row } from "./types";
+import { LIST_FIELDS, NO_REVIEW, type Application, type Attendance, type Decision, type ListApplication, type MlhConsent, type Review, type Row, type Travel } from "./types";
 import { MLH_EXPORT_COLUMNS, type MlhExportApp } from "./mlhExport";
 import { STATS_FIELDS, type StatsRow } from "./stats";
 import {
   PREVIEW_EVENT_ID, isPreview, previewApplication, previewMlhExport, previewQuota, previewRelease, previewRows, previewSendEmails,
-  previewSendPasses, previewStage,
+  previewSendPasses, previewSetTravel, previewStage,
 } from "./preview";
 
 /** Everything ApplicationDetail shows, loaded for one application at a time. */
@@ -16,7 +16,8 @@ const DETAIL_COLUMNS = [
   "first_name", "last_name", "email", "phone",
   "school", "level_of_study", "major", "minor", "graduation_year",
   "organization", "role_title", "resume_url", "linkedin_url", "devpost_url",
-  "judging_track", "bio", "essay_proudest_project", "essay_unique_thing", "essay_goal",
+  "judging_track", "bio", "ucsd_affiliation", "essay_proudest_project", "essay_unique_thing", "essay_goal",
+  "funniest_joke", "lifetime_goal", "birthdate", "attended_before",
   "suggested_food", "suggested_activity", "heard_about",
   "emergency_contact_name", "emergency_contact_phone", "emergency_contact_relation", "dietary_restrictions",
   "shirt_size", "overnight_stay", "team_matching", "logistics_source",
@@ -110,6 +111,62 @@ async function fetchMlhConsent(eventId: string): Promise<Map<string, MlhConsent>
   }
 }
 
+type TravelRow = Travel & { id: string };
+
+const toTravel = (r: TravelRow): Travel => ({ suggested: r.suggested ?? 0, override: r.override ?? null, effective: r.effective ?? 0 });
+
+/**
+ * Travel reimbursement amounts (*_travel_reimbursement.sql) for the hackers who
+ * can get one, by application id. Organizer-only, so they come from a function
+ * like the decisions. Null on a database from before them (or if the read
+ * fails): the console then shows no amounts or counter.
+ */
+async function fetchTravel(eventId: string): Promise<Map<string, Travel> | null> {
+  try {
+    const { data, error } = await supabase.rpc("travel_reimbursements", { p_event_id: eventId });
+    if (error || !Array.isArray(data)) return null;
+    return new Map((data as TravelRow[]).map(r => [r.id, toTravel(r)]));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Saves the most one hacker can be reimbursed (whole dollars, 0 for none), or
+ * with null goes back to the suggestion. The database refuses anyone who can't
+ * get one (UCSD, or didn't ask) and applications at other events.
+ */
+export async function setTravelAmount(eventId: string, id: string, amount: number | null): Promise<Travel> {
+  if (isPreview()) return previewSetTravel(id, amount);
+  const { data, error } = await supabase.rpc("set_travel_reimbursement", { p_event_id: eventId, p_application_id: id, p_amount: amount });
+  if (error) throw error;
+  return toTravel(data as TravelRow);
+}
+
+type AttendanceRow = { id: string; attendance: string | null; attendance_at: string | null };
+
+/**
+ * Hackers' answers to "Are you coming to DataHacks?" (*_hacker_rsvp.sql), by
+ * application id; only people who answered. Null on a database from before
+ * the columns (or if the read fails): the console then shows no answers rather
+ * than "No answer" for everyone.
+ */
+async function fetchAttendance(eventId: string): Promise<Map<string, { answer: Attendance; at: string }> | null> {
+  try {
+    const rows = await fetchAllPages<AttendanceRow>((from, to) =>
+      supabase.from("applications").select("id, attendance, attendance_at")
+        .eq("event_id", eventId).eq("applicant_type", "hacker").not("attendance", "is", null)
+        .order("created_at", { ascending: true }).order("id", { ascending: true }).range(from, to) as unknown as Page<AttendanceRow>);
+    const answers = new Map<string, { answer: Attendance; at: string }>();
+    for (const r of rows) {
+      if ((r.attendance === "confirmed" || r.attendance === "declined") && r.attendance_at) answers.set(r.id, { answer: r.attendance, at: r.attendance_at });
+    }
+    return answers;
+  } catch {
+    return null;
+  }
+}
+
 /** What the MLH export needs for every hacker who agreed to share their data with MLH. */
 export async function fetchMlhExport(eventId: string): Promise<MlhExportApp[]> {
   if (isPreview()) return previewMlhExport();
@@ -136,7 +193,7 @@ const bySubmitted = (a: ListApplication, b: ListApplication) => {
  */
 export async function fetchApplicationRows(eventId: string): Promise<Row[]> {
   if (isPreview()) return previewRows();
-  const [apps, reviews, attendees, mlh] = await Promise.all([
+  const [apps, reviews, attendees, mlh, attendance, travel] = await Promise.all([
     fetchAllPages<Omit<ListApplication, keyof Review>>((from, to) =>
       supabase.from("applications").select(LIST_COLUMNS).eq("event_id", eventId)
         .order("created_at", { ascending: true }).order("id", { ascending: true }).range(from, to) as unknown as Page<Omit<ListApplication, keyof Review>>),
@@ -147,6 +204,8 @@ export async function fetchApplicationRows(eventId: string): Promise<Row[]> {
       .catch(() => fetchRoster(eventId, false))
       .catch(() => [] as RosterEntry[]),
     fetchMlhConsent(eventId),
+    fetchAttendance(eventId),
+    fetchTravel(eventId),
   ]);
   const roster = new Map(attendees.filter(a => a.application_id).map(a => [a.application_id!, a]));
   return apps.map(app => ({ ...app, ...(reviews.get(app.id) ?? NO_REVIEW) }) as ListApplication).sort(bySubmitted).map(app => {
@@ -155,6 +214,9 @@ export async function fetchApplicationRows(eventId: string): Promise<Row[]> {
     return {
       ...app, code: entry?.code ?? null, checkedIn: !!entry?.checked_in_at, passSentAt: entry?.emailed_at ?? null, waiverSignedAt: entry?.waiver_signed_at ?? null,
       ...(consent ? { mlh: consent } : {}),
+      ...(attendance && app.applicant_type === "hacker" ? { attendance: attendance.get(app.id) ?? null } : {}),
+      // null: they can't get one. Left off when the amounts couldn't be read.
+      ...(travel ? { travel: travel.get(app.id) ?? null } : {}),
     };
   });
 }
@@ -252,6 +314,8 @@ export type StageOutcome = {
   conflicts: StageConflict[];
   /** Not submitted, so they can't get a decision. */
   drafts: string[];
+  /** Withdrawn, so they can't get a decision until restored (missing from a database before withdrawals). */
+  withdrawn?: string[];
   missing: string[];
 };
 
@@ -263,7 +327,7 @@ export type StageOutcome = {
  * of several events can't touch another's.
  */
 export async function stageDecision(items: { id: string; decision_version?: number }[], decision: Decision | null): Promise<StageOutcome> {
-  const outcome: StageOutcome = { updated: [], conflicts: [], drafts: [], missing: [] };
+  const outcome: StageOutcome = { updated: [], conflicts: [], drafts: [], withdrawn: [], missing: [] };
   if (items.length === 0) return outcome;
   if (isPreview()) return previewStage(items, decision);
   const eventId = await currentEventId();
@@ -280,6 +344,7 @@ export async function stageDecision(items: { id: string; decision_version?: numb
     outcome.updated.push(...(part.updated ?? []));
     outcome.conflicts.push(...(part.conflicts ?? []));
     outcome.drafts.push(...(part.drafts ?? []));
+    outcome.withdrawn!.push(...(part.withdrawn ?? []));
     outcome.missing.push(...(part.missing ?? []));
   }
   return outcome;
@@ -300,6 +365,8 @@ export function stageProblems(outcome: StageOutcome, nameOf: (id: string) => str
     parts.push(`Someone else changed ${outcome.conflicts.length === 1 ? "this application" : `${outcome.conflicts.length} of these`} since your page loaded, so ${outcome.conflicts.length === 1 ? "it wasn't" : "they weren't"} changed: ${who}${outcome.conflicts.length > 3 ? "; …" : ""}. The list is reloaded; check and try again.`);
   }
   if (outcome.drafts.length) parts.push(`${outcome.drafts.length === 1 ? "1 hasn't" : `${outcome.drafts.length} haven't`} submitted yet (Draft), so can't get a decision.`);
+  const withdrawn = outcome.withdrawn?.length ?? 0;
+  if (withdrawn) parts.push(`${withdrawn === 1 ? "1 is" : `${withdrawn} are`} withdrawn, so can't get a decision. Restore ${withdrawn === 1 ? "it" : "them"} first.`);
   if (outcome.missing.length) parts.push(`${outcome.missing.length} ${outcome.missing.length === 1 ? "wasn't" : "weren't"} found at this event.`);
   return parts.length ? parts.join(" ") : null;
 }

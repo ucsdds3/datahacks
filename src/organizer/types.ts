@@ -1,6 +1,7 @@
 export type ApplicantType = "hacker" | "mentor" | "judge" | "hybrid";
 export type Decision = "accepted" | "waitlisted" | "rejected";
-export type Status = "draft" | "submitted" | Decision;
+/** "withdrawn": an organizer withdrew it (withdraw_application); it's out of every decision, email and pass. */
+export type Status = "draft" | "submitted" | Decision | "withdrawn";
 
 /** Which of the two organizer tables a row belongs to. */
 export type Kind = "hacker" | "staff";
@@ -34,6 +35,15 @@ export type Application = {
   essay_proudest_project: string | null;
   essay_unique_thing: string | null;
   essay_goal: string | null;
+  /** Hackers' two optional questions. */
+  funniest_joke: string | null;
+  lifetime_goal: string | null;
+  /** Hackers: YYYY-MM-DD. */
+  birthdate: string | null;
+  /** Hackers: "Have you attended DataHacks before?" */
+  attended_before: boolean | null;
+  /** Mentors and judges: a UCSD_AFFILIATION code. */
+  ucsd_affiliation: string | null;
   /** Hackers: a food item and an activity they suggest (required on the form; null on older rows). */
   suggested_food: string | null;
   suggested_activity: string | null;
@@ -99,9 +109,27 @@ export type ListApplication = Pick<Application, (typeof LIST_FIELDS)[number]> & 
  */
 export type Row = ListApplication & {
   code: string | null; checkedIn: boolean; passSentAt: string | null; waiverSignedAt: string | null;
+  /**
+   * Hackers' travel reimbursement (travel.ts). null: they can't get one (UCSD, or didn't ask).
+   * Missing when the amounts couldn't be read (a database from before them).
+   */
+  travel?: Travel | null;
   /** Hackers' MLH agreements (docs/mlh.md). Missing when they couldn't be read (a database from before MLH). */
   mlh?: MlhConsent;
+  /**
+   * Hackers' answer to "Are you coming to DataHacks?" on the portal, and when
+   * they gave it (*_hacker_rsvp.sql); null if they haven't answered. Missing for
+   * mentors and judges, and when it couldn't be read (a database from before it).
+   */
+  attendance?: { answer: Attendance; at: string } | null;
 };
+
+/**
+ * The most a hacker can be reimbursed for travel, in whole dollars: what the
+ * database suggests from their distance, an organizer's own amount if one was
+ * saved, and the one that counts (the override, else the suggestion).
+ */
+export type Travel = { suggested: number; override: number | null; effective: number };
 
 /** A hacker's answers to MLH's checkboxes, with when each was given (null: not given). */
 export type MlhConsent = {
@@ -113,6 +141,38 @@ export type MlhConsent = {
 /** Agreed to both of MLH's required checkboxes. */
 export const mlhAgreed = (r: Pick<Row, "mlh">) => !!r.mlh?.codeOfConductAt && !!r.mlh?.dataSharingAt;
 
+/** What an accepted hacker told us on the portal: coming, or can't make it. */
+export type Attendance = "confirmed" | "declined";
+/** Their answer, or "none" for someone released as accepted who hasn't answered yet. */
+export type AttendanceState = Attendance | "none";
+
+export const ATTENDANCE_LABEL: Record<AttendanceState, string> = {
+  confirmed: "Confirmed",
+  declined: "Declined",
+  none: "No answer",
+};
+
+/**
+ * Where a hacker stands on coming. Null when there's nothing to say: not
+ * accepted (released) and no answer, or the answers couldn't be read. Only a
+ * released acceptance can be answered, so a staged one is null too.
+ */
+export function attendanceOf(r: Pick<Row, "status" | "attendance">): AttendanceState | null {
+  if (r.attendance === undefined) return null;
+  return r.attendance?.answer ?? (r.status === "accepted" ? "none" : null);
+}
+
+/** Of the hackers released as accepted: how many are coming, can't make it, or haven't answered. */
+export function attendanceTally(rows: readonly Pick<Row, "status" | "attendance">[]) {
+  const tally = { accepted: 0, confirmed: 0, declined: 0, none: 0 };
+  for (const r of rows) {
+    if (r.status !== "accepted") continue;
+    tally.accepted++;
+    tally[r.attendance?.answer ?? "none"]++;
+  }
+  return tally;
+}
+
 export const kindOf = (type: ApplicantType): Kind => (type === "hacker" ? "hacker" : "staff");
 
 export const tabOf = (status: Status | null): Tab =>
@@ -121,8 +181,12 @@ export const tabOf = (status: Status | null): Tab =>
 /** Started but never submitted: not reviewed, decided, released or emailed. */
 export const isDraft = (app: Pick<ListApplication, "status">) => app.status === "draft";
 
-/** A decision is staged when it's been chosen but not released yet. Drafts never are. */
-export const isStaged = (app: Pick<ListApplication, "decision" | "status">) => app.decision !== null && app.decision !== app.status && !isDraft(app);
+/** Withdrawn by an organizer: not decided, released, emailed or sent a pass until it's restored. */
+export const isWithdrawn = (app: Pick<ListApplication, "status">) => app.status === "withdrawn";
+
+/** A decision is staged when it's been chosen but not released yet. Drafts and withdrawn applications never are. */
+export const isStaged = (app: Pick<ListApplication, "decision" | "status">) =>
+  app.decision !== null && app.decision !== app.status && !isDraft(app) && !isWithdrawn(app);
 
 /**
  * The tab a row sits in on the console: the decision an organizer picked, as

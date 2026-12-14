@@ -4,8 +4,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { LimitedTextarea, formatPhone, isInternationalPhone, isValidPhone, phoneProblem, storedPhone } from "./formFields";
 
 describe("phone numbers", () => {
-  it("formats 10 digits as (858) 370-2478", () => {
-    expect(formatPhone("8583702478")).toBe("(858) 370-2478");
+  it("formats 10 digits as (858) 555-0142", () => {
+    expect(formatPhone("8585550142")).toBe("(858) 555-0142");
   });
 
   it("formats as you type", () => {
@@ -15,29 +15,29 @@ describe("phone numbers", () => {
   });
 
   it("drops anything that isn't a digit, and stops at 10", () => {
-    expect(formatPhone("858-370-2478")).toBe("(858) 370-2478");
-    expect(formatPhone("(858) 370 2478 99")).toBe("(858) 370-2478");
+    expect(formatPhone("858-555-0142")).toBe("(858) 555-0142");
+    expect(formatPhone("(858) 555 0142 99")).toBe("(858) 555-0142");
     expect(formatPhone("abc")).toBe("");
   });
 
   it("drops a pasted +1 country code instead of shifting the number", () => {
-    expect(formatPhone("+1 858 370 2478")).toBe("(858) 370-2478");
-    expect(formatPhone("1-858-370-2478")).toBe("(858) 370-2478");
+    expect(formatPhone("+1 858 555 0142")).toBe("(858) 555-0142");
+    expect(formatPhone("1-858-555-0142")).toBe("(858) 555-0142");
     // Typed digit by digit with the 1 first, it still ends up right.
-    expect(formatPhone(formatPhone("1858370247") + "8")).toBe("(858) 370-2478");
+    expect(formatPhone(formatPhone("1858555014") + "2")).toBe("(858) 555-0142");
   });
 
   it("only accepts all 10 digits", () => {
-    expect(isValidPhone("(858) 370-2478")).toBe(true);
+    expect(isValidPhone("(858) 555-0142")).toBe(true);
     expect(isValidPhone("(858) 370-247")).toBe(false);
-    expect(isValidPhone("858-370-2478")).toBe(false);
+    expect(isValidPhone("858-555-0142")).toBe(false);
   });
 
   it("refuses an area code starting with 0 or 1 (a number from abroad typed without its +)", () => {
-    expect(formatPhone("0507 101 36 40")).toBe("(050) 710-1364");
-    expect(isValidPhone("(050) 710-1364")).toBe(false);
-    expect(isValidPhone("(158) 370-2478")).toBe(false);
-    expect(phoneProblem("(050) 710-1364")).toMatch(/\+ and the country code/);
+    expect(formatPhone("07700 900123")).toBe("(077) 009-0012");
+    expect(isValidPhone("(077) 009-0012")).toBe(false);
+    expect(isValidPhone("(158) 555-0142")).toBe(false);
+    expect(phoneProblem("(077) 009-0012")).toMatch(/\+ and the country code/);
   });
 });
 
@@ -69,8 +69,8 @@ describe("international phone numbers", () => {
 
   it("accepts a number from abroad", () => {
     expect(isValidPhone("+44 20 7946 0958")).toBe(true);
-    expect(isValidPhone(formatPhone("+90 507 101 36 40"))).toBe(true);
-    expect(phoneProblem("+90 507 101 36 40")).toBeNull();
+    expect(isValidPhone(formatPhone("+44 7700 900123"))).toBe(true);
+    expect(phoneProblem("+44 7700 900123")).toBeNull();
   });
 
   it("explains what's wrong instead of accepting a mangled number", () => {
@@ -80,9 +80,9 @@ describe("international phone numbers", () => {
   });
 
   it("stores a number from abroad as + and its digits, and a US one as shown", () => {
-    expect(storedPhone("+90 507 101 36 40")).toBe("+905071013640");
+    expect(storedPhone("+44 7700 900123")).toBe("+447700900123");
     expect(storedPhone("+44 20 7946 0958")).toBe("+442079460958");
-    expect(storedPhone("(858) 370-2478")).toBe("(858) 370-2478");
+    expect(storedPhone("(858) 555-0142")).toBe("(858) 555-0142");
   });
 });
 

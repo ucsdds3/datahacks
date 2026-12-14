@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { HACKER_GOAL, TIMELINE } from "@/staff-portal/config";
 import { HACKATHON_EXPERIENCE, LEVELS_OF_STUDY } from "@/staff-portal/formOptions";
 import {
-  OTHER_KEY, batchSplit, byGraduationYear, byOptions, checkinTally, clean, computeStats, dailySubmissions, decisionTally, isUcsd,
-  pacificDay, recentSubmissions, schoolKey, schoolLabel, share, tally, topN, yesNo, type Item, type StatsRow,
+  OTHER_KEY, batchSplit, byGraduationYear, byOptions, checkinTally, clean, computeStats, dailySubmissions, decisionTally, hasDiet, isUcsd,
+  logisticsTally, pacificDay, recentSubmissions, schoolKey, schoolLabel, share, tally, topN, yesNo, type Item, type StatsRow,
 } from "./stats";
 import { JOB_KINDS, JUDGING_TRACK_LABEL, jobKind, organizationKey, withEvery } from "./stats";
 
@@ -14,7 +14,7 @@ const row = (extra: Partial<StatsRow> = {}): StatsRow => ({
   school: null, major: null, level_of_study: null, graduation_year: null, hackathon_experience: null, attended_before: null,
   country_of_residence: null, heard_about: null, suggested_food: null, suggested_activity: null,
   wants_travel_stipend: null, travel_region: null, travel_distance: null, gender: null, race_ethnicity: null, judging_track: null, ucsd_affiliation: null,
-  organization: null, role_title: null, decision: null, checkedIn: false,
+  organization: null, role_title: null, shirt_size: null, dietary_restrictions: null, overnight_stay: null, decision: null, checkedIn: false,
   ...extra,
 });
 
@@ -354,6 +354,78 @@ describe("computeStats", () => {
     expect(bars(stats.staff.heardAbout.items)).toEqual([["Word of Mouth", 2], ["DataHacks Industry Sponsor", 1]]);
     expect(stats.staff.heardAbout).toMatchObject({ answered: 2, missing: 1 });
     expect(stats.hacker.heardAbout.items.map(i => i.label)).not.toContain("Word of Mouth");
+  });
+});
+
+describe("withdrawn applications", () => {
+  const stats = computeStats([
+    row({ id: "1" }),
+    row({ id: "2", status: "accepted", decision: "accepted", checkedIn: true }),
+    row({ id: "3", status: "withdrawn", decision: "accepted", checkedIn: true }),
+    row({ id: "4", status: "withdrawn" }),
+    row({ id: "5", status: "draft", submitted_at: null }),
+    row({ id: "6", applicant_type: "mentor", status: "withdrawn" }),
+    row({ id: "7", applicant_type: "mentor" }),
+  ]);
+
+  it("aren't applied, accepted or checked in: they're counted as withdrawn", () => {
+    expect(stats.hackers).toBe(2);
+    expect(stats.hackerDrafts).toBe(1);
+    expect(stats.hackerWithdrawn).toBe(2);
+    expect(stats.decisions.find(d => d.key === "accepted")?.count).toBe(1);
+    expect(stats.decisions.find(d => d.key === "undecided")?.count).toBe(1);
+    expect(stats.checkin).toEqual({ accepted: 1, checkedIn: 1 });
+    expect(stats.staff).toMatchObject({ total: 1, withdrawn: 1 });
+  });
+});
+
+describe("event details (organizers only)", () => {
+  const rows = [
+    row({ shirt_size: "M", dietary_restrictions: "Vegetarian", overnight_stay: "yes" }),
+    row({ shirt_size: "M", dietary_restrictions: " vegetarian", overnight_stay: "no" }),
+    row({ shirt_size: "XL", dietary_restrictions: "None", overnight_stay: "maybe" }),
+    row({ shirt_size: "S", dietary_restrictions: "N/A", overnight_stay: "yes" }),
+    row({ shirt_size: "L", dietary_restrictions: null, overnight_stay: "yes" }),
+    row({ shirt_size: "L", dietary_restrictions: "Peanut allergy", overnight_stay: "no" }),
+    row(), // applied before the event details were asked
+  ];
+
+  it("counts every shirt size in the form's order, 0 where nobody picked it", () => {
+    const t = logisticsTally(rows);
+    expect(t).toMatchObject({ people: 7, missing: 1 });
+    expect(bars(t.shirts.items)).toEqual([["XXS", 0], ["XS", 0], ["S", 1], ["M", 2], ["L", 2], ["XL", 1], ["XXL", 0]]);
+  });
+
+  it("counts dietary restrictions with and without, and groups the answers", () => {
+    const { diet } = logisticsTally(rows);
+    expect(diet).toMatchObject({ with: 3, without: 3 });
+    expect(bars(diet.answers.items)).toEqual([["Vegetarian", 2], ["Peanut allergy", 1]]);
+    for (const none of ["None", "none.", "N/A", "na", "No", "no restrictions", "No dietary restrictions", "-", "  "]) expect(hasDiet(none), none).toBe(false);
+    for (const some of ["Vegan", "No pork", "Nut allergy, no shellfish"]) expect(hasDiet(some), some).toBe(true);
+  });
+
+  it("counts overnight stays with the form's words", () => {
+    expect(bars(logisticsTally(rows).overnight.items)).toEqual([["Yes", 3], ["No", 2], ["Maybe", 1]]);
+  });
+
+  it("are for accepted hackers (picked or released) and for every applicant", () => {
+    const stats = computeStats([
+      row({ shirt_size: "M", decision: "accepted" }),
+      row({ shirt_size: "L", status: "accepted" }),
+      row({ shirt_size: "S" }),
+      row({ shirt_size: "XL", status: "withdrawn", decision: "accepted" }),
+    ]);
+    expect(stats.hacker.logistics.accepted.people).toBe(2);
+    expect(stats.hacker.logistics.all.people).toBe(3);
+  });
+
+  it("never reach the public stats function", () => {
+    const dir = join(__dirname, "../../supabase/migrations");
+    const versions = readdirSync(dir).flatMap(file => readFileSync(join(dir, file), "utf8").replace(/--.*$/gm, "")
+      .split(/create or replace function public\.public_event_stats\b/i).slice(1)
+      .map(body => body.slice(0, body.indexOf("end $$;"))));
+    expect(versions.length).toBeGreaterThan(0);
+    for (const fn of versions) expect(fn).not.toMatch(/shirt_size|dietary_restrictions|emergency_contact|overnight_stay|team_matching/);
   });
 });
 

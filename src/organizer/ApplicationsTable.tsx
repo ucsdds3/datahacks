@@ -1,19 +1,31 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Check, Download, Search, Ticket } from "lucide-react";
-import { applicationBatch } from "@/staff-portal/config";
-import ApplicationDetail from "./ApplicationDetail";
+import { RSVP_DEADLINE_DAY, applicationBatch } from "@/staff-portal/config";
+import ApplicationDetail, { type ReviewNav } from "./ApplicationDetail";
 import { csvFilename, downloadCsv } from "./csv";
 import { fetchMlhExport, stageDecision, stageProblems } from "./data";
+import { LOGISTICS_CSV, fetchLogistics } from "./logistics";
 import { mlhExportRows } from "./mlhExport";
 import { isUcsd, type SchoolScope } from "./stats";
 import { errorText } from "./errors";
-import { DECISION_LABEL, TAB_LABEL, TYPE_LABEL, acceptedNotReleased, canGetPass, fullName, isDraft, isStaged, mlhAgreed, passOnHold, placeOf, tabOf, type Decision, type Kind, type Row, type Tab } from "./types";
+import { useStoredFlag } from "./storedFlag";
+import { hasTravel } from "./travel";
+import { TravelCounter } from "./TravelControls";
+import {
+  ATTENDANCE_LABEL, DECISION_LABEL, TAB_LABEL, TYPE_LABEL, acceptedNotReleased, attendanceOf, attendanceTally, canGetPass, fullName, isDraft, isStaged, isWithdrawn,
+  mlhAgreed, passOnHold, placeOf, tabOf, type AttendanceState, type Decision, type Kind, type Row, type Tab,
+} from "./types";
 
-/** The table's tabs: the four decision tabs, plus drafts (started, never submitted) on their own. */
-type View = Tab | "draft";
+/** The table's tabs: the four decision tabs, plus drafts (started, never submitted) and withdrawn applications on their own. */
+type View = Tab | "draft" | "withdrawn";
 const TABS: Tab[] = ["applied", "accepted", "waitlisted", "rejected"];
-const viewOf = (r: Row): View => (isDraft(r) ? "draft" : placeOf(r));
+const viewOf = (r: Row): View => (isDraft(r) ? "draft" : isWithdrawn(r) ? "withdrawn" : placeOf(r));
+const VIEW_LABEL: Record<View, string> = { ...TAB_LABEL, draft: "Drafts", withdrawn: "Withdrawn" };
+/** Neither can be decided, so neither is ever selectable (select all included). */
+const canSelect = (r: Row) => !isDraft(r) && !isWithdrawn(r);
 const SCHOOL_SCOPES: [SchoolScope, string][] = [["all", "All"], ["ucsd", "UCSD"], ["other", "Non-UCSD"]];
+
+const DECISION_PAST: Record<Decision, string> = { accepted: "accepted", waitlisted: "waitlisted", rejected: "rejected" };
 
 type Column = { header: string; value: (row: Row) => string };
 
@@ -76,6 +88,16 @@ const MLH_CSV: Column[] = [
 ];
 type MlhFilter = "all" | "agreed" | "not-yet";
 
+/**
+ * Hackers' answers to "Are you coming to DataHacks?" from the portal
+ * (AttendanceCard): a column, a filter and counts on the Accepted tab, and the
+ * answer with its time in the CSV. Only shown once the answers have loaded.
+ */
+const ATTENDANCE_COLUMN: Column = { header: "Coming?", value: r => { const a = attendanceOf(r); return a ? ATTENDANCE_LABEL[a] : ""; } };
+const ATTENDANCE_CSV: Column[] = [{ header: "Coming? (answered at)", value: r => r.attendance?.at ?? "" }];
+type AttendanceFilter = "all" | AttendanceState;
+const ATTENDANCE_FILTERS: AttendanceFilter[] = ["all", "confirmed", "declined", "none"];
+
 const TABLE_SLUG: Record<Kind, string> = { hacker: "hackers", staff: "mentors-judges" };
 
 export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses, mlhOn = false, eventId }: {
@@ -96,6 +118,10 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
   const [error, setError] = useState<string | null>(null);
   const mlh = mlhOn && kind === "hacker";
   const [mlhFilter, setMlhFilter] = useState<MlhFilter>("all");
+  const attendanceOn = kind === "hacker" && rows.some(r => r.attendance !== undefined);
+  const [attendanceFilter, setAttendanceFilter] = useState<AttendanceFilter>("all");
+  // The filter is on the Accepted tab only: nobody else can answer.
+  const attendanceFiltered = attendanceOn && tab === "accepted" && attendanceFilter !== "all";
   // Hackers only: show everyone, UCSD students, or students from other schools. The tab counts follow it.
   const schoolOn = kind === "hacker";
   const [school, setSchool] = useState<SchoolScope>("all");
@@ -105,30 +131,36 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
   );
 
   const columns = useMemo(() => {
-    if (!mlh) return COLUMNS[kind];
     const cols = [...COLUMNS[kind]];
-    cols.splice(cols.findIndex(c => c.header === "Batch"), 0, MLH_COLUMN);
+    if (attendanceOn) cols.splice(cols.findIndex(c => c.header === "Waiver"), 0, ATTENDANCE_COLUMN);
+    if (mlh) cols.splice(cols.findIndex(c => c.header === "Batch"), 0, MLH_COLUMN);
     return cols;
-  }, [kind, mlh]);
+  }, [kind, mlh, attendanceOn]);
   const [counts, unreleased] = useMemo(() => {
-    const c: Record<View, number> = { applied: 0, accepted: 0, waitlisted: 0, rejected: 0, draft: 0 };
-    const u: Record<View, number> = { applied: 0, accepted: 0, waitlisted: 0, rejected: 0, draft: 0 };
+    const c: Record<View, number> = { applied: 0, accepted: 0, waitlisted: 0, rejected: 0, draft: 0, withdrawn: 0 };
+    const u: Record<View, number> = { applied: 0, accepted: 0, waitlisted: 0, rejected: 0, draft: 0, withdrawn: 0 };
     scoped.forEach(r => {
       c[viewOf(r)]++;
       if (isStaged(r)) u[viewOf(r)]++;
     });
     return [c, u];
   }, [scoped]);
-  const views: View[] = counts.draft > 0 || tab === "draft" ? [...TABS, "draft"] : TABS;
+  const views: View[] = [
+    ...TABS,
+    ...(counts.draft > 0 || tab === "draft" ? ["draft" as const] : []),
+    ...(counts.withdrawn > 0 || tab === "withdrawn" ? ["withdrawn" as const] : []),
+  ];
+  // Follows the school toggle, like the tab counts.
+  const coming = useMemo(() => attendanceTally(scoped), [scoped]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return scoped.filter(r => viewOf(r) === tab
       && (!mlh || mlhFilter === "all" || (mlhFilter === "agreed") === mlhAgreed(r))
+      && (!attendanceFiltered || attendanceOf(r) === attendanceFilter)
       && (!q || [fullName(r), r.email, r.phone, r.school, r.organization].some(v => v?.toLowerCase().includes(q))));
-  }, [scoped, tab, query, mlh, mlhFilter]);
-  // Drafts can't be decided, so they're never selectable (select all included).
-  const selectable = useMemo(() => visible.filter(r => !isDraft(r)), [visible]);
+  }, [scoped, tab, query, mlh, mlhFilter, attendanceFiltered, attendanceFilter]);
+  const selectable = useMemo(() => visible.filter(canSelect), [visible]);
 
   const allSelected = selectable.length > 0 && selectable.every(r => selected.has(r.id));
   const toggleAll = () => setSelected(allSelected ? new Set() : new Set(selectable.map(r => r.id)));
@@ -155,9 +187,26 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
     }
   };
 
-  const exportCsv = () => {
-    const cols = [...columns, ...CSV_EXTRA, ...CSV_KIND[kind], ...(mlh ? MLH_CSV : [])];
-    downloadCsv(csvFilename(TABLE_SLUG[kind], tab), [cols.map(c => c.header), ...visible.map(r => cols.map(c => c.value(r)))]);
+  /** The list as shown. Hackers' also has their event details (shirt, food, emergency contact, overnight, team), loaded for the export. */
+  const exportCsv = async () => {
+    const cols = [...columns, ...CSV_EXTRA, ...CSV_KIND[kind], ...(mlh ? MLH_CSV : []), ...(attendanceOn ? ATTENDANCE_CSV : [])];
+    let rows = visible.map(r => cols.map(c => c.value(r)));
+    let headers = cols.map(c => c.header);
+    if (kind === "hacker" && eventId) {
+      setBusy(true);
+      setError(null);
+      try {
+        const details = await fetchLogistics(eventId);
+        headers = [...headers, ...LOGISTICS_CSV.map(c => c.header)];
+        rows = visible.map((r, i) => [...rows[i], ...LOGISTICS_CSV.map(c => c.value(details.get(r.id)))]);
+      } catch (e) {
+        setError(`Couldn't load the event details for the CSV, so nothing was downloaded: ${errorText(e)}`);
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
+    downloadCsv(csvFilename(TABLE_SLUG[kind], tab), [headers, ...rows]);
   };
 
   /** MLH's registration (and check-in) data for the people in this list who agreed to share it. */
@@ -177,6 +226,54 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
   };
 
   const open = rows.find(r => r.id === openId);
+
+  // Reviewing: the drawer moves through the list shown. Once a row is decided it leaves this tab, so "next" is
+  // whoever took its place.
+  const [stay, toggleStay] = useStoredFlag("og-review-stay");
+  const [undo, setUndo] = useState<{ id: string; name: string; was: Decision | null; now: Decision | null } | null>(null);
+  const at = openId ? visible.findIndex(r => r.id === openId) : -1;
+  const lastAt = useRef(0);
+  if (at >= 0) lastAt.current = at;
+  const prevRow = at >= 0 ? visible[at - 1] : visible[lastAt.current - 1];
+  const nextRow = at >= 0 ? visible[at + 1] : visible[lastAt.current];
+  const undoLast = async () => {
+    if (!undo || busy) return;
+    const target = rows.find(r => r.id === undo.id);
+    if (!target) return;
+    setBusy(true);
+    setError(null);
+    try {
+      // Without a version: this takes back our own decision, made a moment ago, before the list has reloaded.
+      const outcome = await stageDecision([{ id: target.id }], undo.was);
+      setError(stageProblems(outcome, () => undo.name));
+      setUndo(null);
+      setOpenId(target.id);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+      onChanged();
+    }
+  };
+  const nav: ReviewNav = {
+    position: at >= 0 ? at + 1 : null,
+    total: visible.length,
+    prev: prevRow ? () => setOpenId(prevRow.id) : null,
+    next: nextRow ? () => setOpenId(nextRow.id) : null,
+    autoAdvance: !stay,
+    toggleAutoAdvance: toggleStay,
+    onDecided: (row, was, now) => {
+      setUndo(was === now ? null : { id: row.id, name: fullName(row), was, now });
+      // Only when the decision takes the row out of this tab; otherwise there's nothing to move on from.
+      const leaves = (now ?? tabOf(row.status)) !== tab;
+      const following = visible[at + 1] ?? visible[at - 1];
+      if (!stay && leaves && following) setOpenId(following.id);
+    },
+    undo: undo && {
+      text: `${undo.name}: ${undo.now ? DECISION_PAST[undo.now] : "decision cleared"}.`,
+      run: () => void undoLast(),
+    },
+  };
   const selectedRows = selectable.filter(r => selected.has(r.id));
   const selectedCount = selectedRows.length;
   // Also shown for people not released yet (the Passes page releases first) or about to be un-accepted (it says why not).
@@ -184,11 +281,13 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
 
   return (
     <section className="sp-card og-table-card">
+      {/* Every accepted hacker, whatever the tab, search or school filter below shows. */}
+      {kind === "hacker" && hasTravel(rows) && <TravelCounter rows={rows} />}
       <div className="sp-card-header">
         <div className="sp-tabs" role="tablist">
           {views.map(t => (
             <button key={t} role="tab" aria-selected={t === tab} className={t === tab ? "active" : ""} onClick={() => switchTab(t)}>
-              {t === "draft" ? "Drafts" : TAB_LABEL[t]} <span className="og-count">{counts[t]}</span>
+              {VIEW_LABEL[t]} <span className="og-count">{counts[t]}</span>
               {unreleased[t] > 0 && <span className="og-count-unreleased"> ({unreleased[t]} not released)</span>}
             </button>
           ))}
@@ -208,6 +307,14 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
               ))}
             </div>
           )}
+          {attendanceOn && tab === "accepted" && (
+            <label className="og-attendance-filter">
+              <span>Coming?</span>
+              <select value={attendanceFilter} onChange={e => setAttendanceFilter(e.target.value as AttendanceFilter)}>
+                {ATTENDANCE_FILTERS.map(f => <option key={f} value={f}>{f === "all" ? "All" : ATTENDANCE_LABEL[f]}</option>)}
+              </select>
+            </label>
+          )}
           {mlh && (
             <label className="og-mlh-filter">
               <span>MLH consent</span>
@@ -218,7 +325,7 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
               </select>
             </label>
           )}
-          <button className="sp-button" onClick={exportCsv} disabled={visible.length === 0}>
+          <button className="sp-button" onClick={exportCsv} disabled={busy || visible.length === 0}>
             <Download size={15} aria-hidden /> CSV
           </button>
           {mlh && (
@@ -244,12 +351,21 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
         </div>
       )}
       {error && <p className="sp-error" role="alert">{error}</p>}
+      {attendanceOn && tab === "accepted" && (
+        <p className="og-hint og-attendance-counts">
+          Coming? Of {coming.accepted} released as accepted: <strong>{coming.confirmed}</strong> confirmed,{" "}
+          <strong>{coming.declined}</strong> declined, <strong>{coming.none}</strong> no answer yet. Deadline: {RSVP_DEADLINE_DAY}.
+        </p>
+      )}
       {tab === "draft" && visible.length > 0 && (
         <p className="og-hint">Started but never submitted. Drafts can't be decided, released or emailed; they move to Applied once submitted.</p>
       )}
+      {tab === "withdrawn" && visible.length > 0 && (
+        <p className="og-hint">Withdrawn by an organizer. They aren't decided, released, emailed or sent a pass, and they don't count as applied or accepted. Open one to restore it.</p>
+      )}
 
       {visible.length === 0 ? (
-        <p className="og-empty">{query || (mlh && mlhFilter !== "all") || school !== "all" ? "Nobody matches that search." : tab === "draft" ? "No drafts." : `No ${TAB_LABEL[tab].toLowerCase()} applications yet.`}</p>
+        <p className="og-empty">{query || (mlh && mlhFilter !== "all") || attendanceFiltered || school !== "all" ? "Nobody matches that search." : tab === "draft" ? "No drafts." : `No ${VIEW_LABEL[tab].toLowerCase()} applications yet.`}</p>
       ) : (
         <div className="sp-table-wrap">
           <table className="sp-table og-table">
@@ -266,11 +382,12 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
               {visible.map(r => (
                 <tr key={r.id} className={r.id === openId ? "open" : undefined} onClick={() => setOpenId(r.id)}>
                   <td onClick={e => e.stopPropagation()}>
-                    {!isDraft(r) && <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggle(r.id)} aria-label={`Select ${fullName(r)}`} />}
+                    {canSelect(r) && <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggle(r.id)} aria-label={`Select ${fullName(r)}`} />}
                   </td>
                   <td>{columns[0].value(r)}</td>
                   <td className="og-release-col">
                     {isDraft(r) && <span className="og-badge draft">Draft</span>}
+                    {isWithdrawn(r) && <span className="og-badge withdrawn">Withdrawn</span>}
                     {isStaged(r) && <span className={`og-badge ${r.decision}`}>Not released</span>}
                     {isStaged(r) && tabOf(r.status) !== "applied" && <span className="og-was">was {TAB_LABEL[tabOf(r.status)].toLowerCase()}</span>}
                   </td>
@@ -288,7 +405,10 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
         </div>
       )}
 
-      {open && <ApplicationDetail row={open} onClose={() => setOpenId(null)} onChanged={onChanged} />}
+      {open && (
+        <ApplicationDetail row={open} onClose={() => setOpenId(null)} onChanged={onChanged} nav={nav}
+          summary={kind === "hacker" && hasTravel(rows) ? <TravelCounter rows={rows} /> : undefined} />
+      )}
     </section>
   );
 }

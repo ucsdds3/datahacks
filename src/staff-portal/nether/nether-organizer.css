@@ -383,6 +383,12 @@
   .sp-root.og-root.og-nether .og-sidebar-footer > strong { order: 1; }
   .sp-root.og-root.og-nether .og-sidebar-footer > .og-theme-toggle { order: 2; }
   .sp-root.og-root.og-nether .og-sidebar-footer > .sp-account { order: 3; }
+  /* Sidebar hidden: the signs and chains go and the board takes their room. The name and the
+     footer stay, since they sit in the top bar. */
+  .sp-root.og-root.og-nether.og-sidebar-collapsed .og-sidebar { display: flex; flex-basis: 0; width: 0; margin-right: calc(-1 * var(--frame-gap)); }
+  .sp-root.og-root.og-nether.og-sidebar-collapsed .og-sidebar .sp-nav { display: none; }
+  .sp-root.og-root.og-nether.og-sidebar-collapsed .og-sidebar::before,
+  .sp-root.og-root.og-nether.og-sidebar-collapsed .og-sidebar::after { display: none; }
   .sp-root.og-root.og-nether .sp-main.og-main { margin: calc(var(--bar-h) + var(--board-top)) 0 calc(var(--lava-h) + var(--board-bottom)); }
 }
 
@@ -849,6 +855,29 @@
   scrollbar-width: thin;
   overscroll-behavior: contain;
 }
+@media (min-width: 861px) {
+  .sp-root.og-root.og-nether .og-drawer.og-drawer-expanded { width: min(1180px, calc(100vw - 24px)); }
+}
+/* Reviewing (organizer.css): the body scrolls and the decision bar stays at the bottom of the panel. */
+.sp-root.og-root.og-nether .og-drawer { padding: 0; }
+.sp-root.og-root.og-nether .og-drawer-header { padding: 18px 22px 14px; border-bottom: 1px solid var(--og-rule); }
+.sp-root.og-root.og-nether .og-pager-count { color: var(--nether-muted); }
+.sp-root.og-root.og-nether :is(.og-links, .og-group, .og-review-main) { border-top-color: var(--og-rule); }
+.sp-root.og-root.og-nether :is(.og-glance, .og-links, .og-group, .og-answers) .og-field { padding: 0; border: 0; }
+.sp-root.og-root.og-nether .og-answers .og-field { padding-bottom: 24px; }
+.sp-root.og-root.og-nether .og-answers .og-field dt { font-size: 12px; }
+.sp-root.og-root.og-nether .og-answers .og-field dd { margin-top: 8px; font-size: 16px; line-height: 1.65; }
+.sp-root.og-root.og-nether .og-group summary { color: var(--nether-muted); font: 400 11px/1.4 var(--nether-font-display); letter-spacing: 0.08em; text-transform: uppercase; }
+.sp-root.og-root.og-nether .og-group[open] summary { color: var(--nether-text); }
+.sp-root.og-root.og-nether .og-decide-bar { padding: 12px 22px 14px; border-top: 1px solid var(--og-rule); background: rgb(20 18 22 / 0.98); }
+.sp-root.og-root.og-nether .og-decide-bar .og-decide { margin-top: 0; }
+.sp-root.og-root.og-nether .og-decide-bar .og-decide .sp-button { min-height: 38px; padding: 8px 14px 10px; font-size: 12px; }
+.sp-root.og-root.og-nether .og-auto { color: var(--nether-muted); }
+.sp-root.og-root.og-nether .og-undo { color: var(--nether-text); }
+.sp-root.og-root.og-nether .og-undo .og-link-button { color: var(--nether-glowstone); }
+@media (min-width: 861px) {
+  .sp-root.og-root.og-nether .og-drawer-expanded .og-review-side { border-right-color: var(--og-rule); }
+}
 .sp-root.og-root.og-nether .og-drawer-header h2 {
   color: var(--nether-text);
   font: 400 20px/1.25 var(--nether-font-display);
@@ -1176,7 +1205,7 @@
     inset: 0;
     width: 100vw;
     height: 100dvh;
-    padding: 20px 16px calc(var(--lava-h) + 20px);
+    padding: 0 0 var(--lava-h);
     border: 0;
     border-radius: 0;
     box-shadow: none;
@@ -1207,9 +1236,9 @@
   .sp-root.og-root.og-nether .og-ci-live.live .og-ci-live-dot { animation: none; }
 }
 
-/* The hackers table's "MLH consent" filter (docs/mlh.md): a well like the search. */
-.sp-root.og-root.og-nether .og-mlh-filter { color: var(--nether-muted); font: 700 13px/1.3 var(--nether-font-body); }
-.sp-root.og-root.og-nether .og-mlh-filter select {
+/* The hackers table's "MLH consent" (docs/mlh.md) and "Coming?" filters: a well like the search. */
+.sp-root.og-root.og-nether :is(.og-mlh-filter, .og-attendance-filter) { color: var(--nether-muted); font: 700 13px/1.3 var(--nether-font-body); }
+.sp-root.og-root.og-nether :is(.og-mlh-filter, .og-attendance-filter) select {
   -webkit-appearance: none;
   appearance: none;
   min-height: 38px;
@@ -1222,5 +1251,42 @@
   font: 400 14px/1.3 var(--nether-font-body);
   cursor: pointer;
 }
-.sp-root.og-root.og-nether .og-mlh-filter select:hover { border-color: var(--og-well-edge-hover); }
-.sp-root.og-root.og-nether .og-mlh-filter select:focus-visible { outline: 2px solid transparent; border-color: var(--nether-lava); box-shadow: 0 0 0 1px var(--nether-lava); }
+.sp-root.og-root.og-nether :is(.og-mlh-filter, .og-attendance-filter) select:hover { border-color: var(--og-well-edge-hover); }
+.sp-root.og-root.og-nether :is(.og-mlh-filter, .og-attendance-filter) select:focus-visible { outline: 2px solid transparent; border-color: var(--nether-lava); box-shadow: 0 0 0 1px var(--nether-lava); }
+
+/* Travel reimbursement: the counter above the Hackers table and the drawer's amount dropdown, as wells like the MLH filter. */
+.sp-root.og-root.og-nether .og-travel-counter { border: 1px solid var(--og-well-edge); border-radius: 0; background: var(--og-well); color: var(--nether-text); font: 400 14px/1.4 var(--nether-font-body); }
+.sp-root.og-root.og-nether .og-drawer-summary { padding: 10px 22px; border-bottom: 1px solid var(--og-rule); }
+.sp-root.og-root.og-nether .og-drawer-summary .og-travel-counter { border: 0; background: none; }
+.sp-root.og-root.og-nether .og-travel-counter-title { color: var(--nether-text); font: 400 11px/1.4 var(--nether-font-display); letter-spacing: 0.08em; text-transform: uppercase; }
+.sp-root.og-root.og-nether .og-travel-counter-title em { color: var(--nether-muted); font-size: 11px; }
+.sp-root.og-root.og-nether .og-travel-tier strong { color: var(--nether-glowstone); }
+.sp-root.og-root.og-nether .og-travel-tier.full, .sp-root.og-root.og-nether .og-travel-tier.full strong { color: var(--nether-error); }
+.sp-root.og-root.og-nether .og-travel select {
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 38px;
+  padding: 8px 34px 8px 10px;
+  border: 1px solid var(--og-well-edge);
+  border-radius: 0;
+  background: var(--og-well) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23f4ebdd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;
+  box-shadow: inset 0 2px rgb(0 0 0 / 0.3);
+  color: var(--nether-text);
+  font: 400 14px/1.3 var(--nether-font-body);
+  cursor: pointer;
+}
+.sp-root.og-root.og-nether .og-travel-custom { color: var(--nether-muted); }
+.sp-root.og-root.og-nether .og-travel-custom input {
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--og-well-edge);
+  border-radius: 0;
+  background: var(--og-well);
+  box-shadow: inset 0 2px rgb(0 0 0 / 0.3);
+  color: var(--nether-text);
+  font: 400 14px/1.3 var(--nether-font-body);
+}
+.sp-root.og-root.og-nether .og-travel :is(select, input):hover { border-color: var(--og-well-edge-hover); }
+.sp-root.og-root.og-nether .og-travel :is(select, input):focus-visible { outline: 2px solid transparent; border-color: var(--nether-lava); box-shadow: 0 0 0 1px var(--nether-lava); }
+.sp-root.og-root.og-nether .og-travel :is(select, input):disabled { opacity: 0.6; cursor: default; }
+.sp-root.og-root.og-nether .og-travel .og-hint { color: var(--nether-muted); }
