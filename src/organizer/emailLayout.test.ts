@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { EMAIL_ASSET_BASE, PORTAL_BUTTON_LABEL, QR_MARK, renderEmail } from "../../supabase/functions/_shared/emailLayout";
-import { buildMessage, fillFor, toneFor, type MessageRecipient } from "../../supabase/functions/_shared/emailMessage";
+import { buildMessage, fillFor, needsCode, toneFor, type MessageRecipient } from "../../supabase/functions/_shared/emailMessage";
 import { TRAVEL_NONE_SENTENCE, travelSentence } from "../../supabase/functions/_shared/travel";
 import { BLASTS } from "./blasts";
 import { DEFAULT_TEMPLATES, SPOT_OFFER_TEMPLATE } from "./templates";
@@ -220,5 +220,50 @@ describe("the message send-email builds", () => {
     expect(m.html).not.toContain("<b>bold</b>");
     expect(m.html).toContain("&lt;b&gt;bold&lt;/b&gt;");
     expect(fillFor("{{ first_name }}", alex({ first_name: " " }))).toBe("there");
+  });
+});
+
+// Found by the post-merge review (2026-12-14), measured in Chrome: a 90-character link in a blast made
+// the 600px card 1,220px wide, and the waitlist email was 369px wide on a 320px phone.
+describe("long words", () => {
+  const WRAP = "word-break:break-word;overflow-wrap:anywhere";
+  const stylesOf = (html: string, tag: string) => [...html.matchAll(new RegExp(`<${tag} style="([^"]*)"`, "g"))].map(m => m[1]);
+
+  it("every piece of text may break inside a long word, so a link or a name can't widen the email", () => {
+    const link = `https://docs.google.com/forms/d/e/${"X".repeat(70)}/viewform`;
+    const m = buildMessage(
+      { subject: `Hi {{first_name}}`, body: `Hi {{first_name}},\n\nForm: ${link}\n\n- ${link}\n\nhttps://datahacks.ds3ucsd.com/portal\n\nThe team\n${link.slice(0, 60)}` },
+      alex({ first_name: "W".repeat(60) }), "blast", { note: "n".repeat(120) });
+    for (const tag of ["p", "ul", "h1"]) {
+      const styles = stylesOf(m.html, tag);
+      expect(styles.length).toBeGreaterThan(0);
+      for (const style of styles) expect([tag, style]).toEqual([tag, expect.stringContaining(WRAP)]);
+    }
+    // The sign-off and the test note are table cells.
+    expect(m.html).toMatch(new RegExp(`<td style="border-top:[^"]*${WRAP}">The team`));
+    expect(m.html).toMatch(new RegExp(`<td style="border:1px dashed[^"]*${WRAP}">nnn`));
+  });
+});
+
+// {{code}} used to be filled with nothing for someone without a check-in code ("Your check-in code is .").
+describe("needsCode", () => {
+  it("is true for {{code}} in the subject or the message, and for {{qr}}", () => {
+    expect(needsCode({ subject: "s", body: "Your check-in code is {{code}}." })).toBe(true);
+    expect(needsCode({ subject: "Code {{ code }}", body: "b" })).toBe(true);
+    expect(needsCode({ subject: "s", body: "{{qr}}" })).toBe(true);
+    expect(needsCode({ subject: "s", body: "Hi {{first_name}}, your {{type}} application is {{status}}. {{travel}}" })).toBe(false);
+  });
+
+  it("the default acceptance emails need one; the waitlist and rejection emails don't", () => {
+    expect(Object.entries(DEFAULT_TEMPLATES).map(([group, t]) => [group, needsCode(t)])).toEqual([
+      ["accepted:hacker", true], ["accepted:staff", true],
+      ["waitlisted:hacker", false], ["waitlisted:staff", false],
+      ["rejected:hacker", false], ["rejected:staff", false],
+    ]);
+    expect(needsCode(SPOT_OFFER_TEMPLATE)).toBe(true);
+  });
+
+  it("this is the sentence that would otherwise go out", () => {
+    expect(buildMessage(DEFAULT_TEMPLATES["accepted:hacker"], alex({ code: null }), "decision").text).toContain("Your check-in code is . Your check-in pass");
   });
 });

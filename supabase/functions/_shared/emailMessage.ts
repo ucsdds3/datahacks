@@ -28,6 +28,14 @@ export const TYPE_LABEL: Record<string, string> = { hacker: "hacker", mentor: "m
 export const usesQr = (text: string) => /\{\{\s*qr\s*\}\}/.test(text);
 
 /**
+ * Whether an email shows the check-in code ({{code}} in the subject or the
+ * message, or {{qr}}). Someone without a code can't be sent one: "Your check-in
+ * code is ." would go out, and an email can't be taken back.
+ */
+export const needsCode = (template: { subject: string; body: string }) =>
+  usesQr(template.body) || /\{\{\s*code\s*\}\}/.test(`${template.subject}\n${template.body}`);
+
+/**
  * Applicant-typed text is untrusted (docs/untrusted-input.md): a name could hold
  * a line break meant to add email headers, or a QR_MARK to plant an image.
  * Control characters become spaces; the HTML is escaped separately (emailLayout.ts).
