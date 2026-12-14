@@ -50,6 +50,11 @@ has its email address, so that address has to stay the one it was filed under.
   https links. `{{travel}}` (the travel reimbursement sentence) carries only a
   whole number that `send-email` reads from the database itself; the request
   can't supply it.
+  `send-apply-reminder` sends fixed wording: the only personal part is the
+  profile's first name, with control characters collapsed and escaped in the
+  HTML, and the request can't supply an address or any text. Its recipients
+  have no application, so organizers get counts only, and addresses are taken
+  out of SMTP errors before they're logged or shown.
 - **Travel reimbursement**: the suggested amount reads the applicant's
   `travel_distance` (one of the form's options), and their free-text
   `travel_region` and `city_of_residence` only to recognise East Coast place
