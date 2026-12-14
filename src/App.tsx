@@ -110,7 +110,7 @@ const App = () => (
               <Route key={type} path={`/portal/${type}`} element={<PortalLayout portal={type} />}>
                 <Route index element={<PortalStatus />} />
                 <Route path="questions" element={<PortalQuestions />} />
-                {/* Hackers' handbook is a page per topic; the layout sends their old handbook links to Resources. */}
+                {/* Hackers' handbook is a page per topic; the layout sends their old handbook links to the first page (Overview). */}
                 <Route path="handbook" element={<PortalHandbook />} />
                 {type === "hacker" && HACKER_GUIDE_SLUGS.map(slug => (
                   <Route key={slug} path={slug} element={<HackerGuide page={slug} />} />

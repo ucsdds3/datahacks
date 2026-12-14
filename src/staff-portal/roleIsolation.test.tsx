@@ -172,7 +172,7 @@ afterEach(() => {
 
 // Every page of the mentor, judge and hybrid sections, and the pages only hackers have.
 const STAFF_PORTALS = ["mentor", "judge", "hybrid"] as const;
-const PAGES = ["", "/questions", "/handbook", "/schedule", "/waiver", "/judging", "/mentors", "/resources"];
+const PAGES = ["", "/questions", "/handbook", "/schedule", "/waiver", "/judging", "/mentors", "/overview"];
 const STAFF_URLS = STAFF_PORTALS.flatMap(portal => PAGES.map(page => `/portal/${portal}${page}`));
 
 // Ways to write the same address.
@@ -203,7 +203,7 @@ const ROUTES: Record<(typeof STAFF_PORTALS)[number], string[]> = {
   hybrid: ["", "/questions", "/handbook", "/schedule", "/waiver", "/judging"],
 };
 /** The hacker pages open once accepted (of those above); before that, Status and Application. */
-const HACKER_OPEN_WHEN_ACCEPTED = ["", "/questions", "/schedule", "/waiver", "/mentors", "/resources"];
+const HACKER_OPEN_WHEN_ACCEPTED = ["", "/questions", "/schedule", "/waiver", "/mentors", "/overview"];
 const NOT_FOUND = "Page not found";
 
 describe("a signed-in hacker on mentor, judge and hybrid addresses", () => {
@@ -218,8 +218,8 @@ describe("a signed-in hacker on mentor, judge and hybrid addresses", () => {
         expect(where()).toBe(url);
         expect(renders).toEqual([]);
       } else {
-        // Same page in their own section when they can open it there; the handbook is Resources for hackers.
-        const own = page === "/handbook" ? "/resources" : page;
+        // Same page in their own section when they can open it there; the handbook is Overview for hackers.
+        const own = page === "/handbook" ? "/overview" : page;
         const open = status === "accepted" ? HACKER_OPEN_WHEN_ACCEPTED.includes(own) : own === "/questions" || own === "";
         await waitFor(() => expect(where()).toBe(`/portal/hacker${open ? own : ""}`));
         await waitFor(() => expect(renders.length).toBeGreaterThan(0));

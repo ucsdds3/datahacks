@@ -1,7 +1,6 @@
 import { Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
 import {
-  ArrowLeft, BookOpen, Bus, CalendarClock, ClipboardList, Cpu, FileSignature, Gavel, HandHelping, LayoutDashboard, Library, LogOut, Mail,
-  Plane, Receipt, Send, Trophy, Users, UtensilsCrossed, Waypoints,
+  ArrowLeft, BookOpen, CalendarClock, ClipboardList, FileSignature, Gavel, LayoutDashboard, Library, LogOut, Mail, Plane, Users, Waypoints,
 } from "lucide-react";
 import { Suspense, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useAuth } from "@/context/AuthContext";
@@ -21,17 +20,10 @@ import "./nether/nether-theme.css";
 type NavItem = { path: string; label: string; icon: ReactNode };
 
 const GUIDE_ICONS: Record<(typeof HACKER_GUIDE_PAGES)[number]["slug"], ReactNode> = {
-  resources: <Library size={18} />,
-  transportation: <Bus size={18} />,
+  overview: <Library size={18} />,
   travel: <Plane size={18} />,
-  reimbursement: <Receipt size={18} />,
   schedule: <CalendarClock size={18} />,
-  food: <UtensilsCrossed size={18} />,
-  mentorship: <HandHelping size={18} />,
-  prizes: <Trophy size={18} />,
   tracks: <Waypoints size={18} />,
-  hardware: <Cpu size={18} />,
-  devpost: <Send size={18} />,
 };
 
 /** Which pages someone can open. Most of the portal opens once they're accepted. */
@@ -179,7 +171,7 @@ export default function StaffPortalLayout({ portal }: { portal: PortalRole }) {
   const { type, status } = access.application;
   const requested = pathname.slice(`/portal/${portal}`.length).replace(/\/$/, "");
   // Hackers' handbook is now split into pages; old handbook links open the first one.
-  const page = type === "hacker" && requested === "/handbook" ? "/resources" : requested;
+  const page = type === "hacker" && requested === "/handbook" ? `/${HACKER_GUIDE_PAGES[0].slug}` : requested;
   const allowed = navItems(type, status === "accepted").some(item => item.path === page);
   if (type !== portal || !allowed || page !== requested) {
     return <Navigate to={{ pathname: `/portal/${type}${allowed ? page : ""}`, search }} replace />;

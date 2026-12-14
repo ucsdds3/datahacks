@@ -37,7 +37,7 @@ export function GuideNote({ children }: { children: ReactNode }) {
   );
 }
 
-/** Back and on through the handbook, in sidebar order: "← Resources", "Reimbursement →". */
+/** Back and on through the handbook, in sidebar order: "← Overview", "Run of show →". */
 export function GuidePager({ current }: { current: string }) {
   const { portal, basePath } = useStaffPortal();
   const { search } = useLocation();
