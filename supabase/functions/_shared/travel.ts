@@ -9,6 +9,18 @@ export const travelSentence = (amount: number): string =>
     ? `You're eligible for up to $${amount} in travel reimbursement. Please keep your travel receipts, and we'll follow up with how to claim it.`
     : "";
 
+/** What an accepted hacker who asked for travel reimbursement is told when they aren't getting any. */
+export const TRAVEL_NONE_SENTENCE =
+  "You asked about travel reimbursement. Our travel budget is limited, and we aren't able to offer you one this year.";
+
+/**
+ * The {{travel}} text for an accepted hacker. `amount` is null for someone who
+ * can't get one and never asked (UC San Diego, or didn't tick the box): they're
+ * told nothing. Someone who asked is told their amount, or that there is none.
+ */
+export const travelLine = (amount: number | null | undefined): string =>
+  amount === null || amount === undefined ? "" : travelSentence(amount) || TRAVEL_NONE_SENTENCE;
+
 const MARK = /\{\{\s*travel\s*\}\}/;
 
 /** Whether a template uses {{travel}}. */

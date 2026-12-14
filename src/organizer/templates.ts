@@ -1,4 +1,4 @@
-import { fillTravel, travelSentence } from "../../supabase/functions/_shared/travel";
+import { fillTravel, travelLine } from "../../supabase/functions/_shared/travel";
 import { RSVP_DEADLINE_DAY } from "../staff-portal/config";
 import { TYPE_LABEL, fullName, type Decision, type Kind, type Row } from "./types";
 
@@ -33,8 +33,9 @@ export function varsFor(row: Row): TemplateVars {
     code: row.code ?? "",
     // The email itself gets an image; the preview shows where it goes.
     qr: row.code ? `[QR code for ${row.code}]` : "[no check-in code yet]",
-    // Accepted hackers only, as the email function fills it; empty when there's nothing to reimburse.
-    travel: row.applicant_type === "hacker" && row.status === "accepted" ? travelSentence(row.travel?.effective ?? 0) : "",
+    // Accepted hackers only, as the email function fills it: their amount, "none this year" for
+    // someone who asked and gets $0, and empty for someone who never asked.
+    travel: row.applicant_type === "hacker" && row.status === "accepted" ? travelLine(row.travel ? row.travel.effective : null) : "",
   };
 }
 
@@ -53,7 +54,7 @@ export const DEFAULT_TEMPLATES: Record<`${Decision}:${Kind}`, Template> = {
       `- tell us whether you're coming, by ${RSVP_DEADLINE_DAY}\n` +
       "- sign the liability waiver (required to attend)\n\n" +
       PORTAL + "\n\n" +
-      // The most they can be reimbursed for travel; the whole line goes when that's nothing.
+      // Their travel reimbursement amount, or that there is none; the whole line goes for anyone who never asked.
       "{{travel}}\n\n" +
       // Passes are sent later from the Passes page, not at release.
       "Your check-in code is {{code}}. Your check-in pass will arrive in a separate email closer to the event, and you'll show it when you arrive.\n\n" +
