@@ -4,12 +4,6 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
-import Index from "./pages/Index";
-import ThemeIndex from "./pages/ThemeIndex";
-import Groove from "./themes/groove";
-import Pop from "./themes/pop";
-import Press from "./themes/press";
-import { NoIndex } from "./components/NoIndex";
 import Home from "./pages/Home";
 import { PortalBoundary } from "./portal/PortalBoundary";
 import { portal } from "./portal/paths";
@@ -44,6 +38,8 @@ const ApplyWithAi = lazy(() => import("./pages/ApplyWithAi"));
 // Public: live application counts. Its own small chunk, no Supabase client (see pages/statsData).
 const Stats = lazy(() => import("./pages/Stats"));
 const Privacy = lazy(() => import("./pages/Privacy"));
+// Public: the short form behind the walk-in link an organizer switches on for the day. No sign-in, no Supabase client.
+const WalkIn = lazy(() => import("./pages/WalkIn"));
 // Any unknown address: the End-themed 404. Lazy, so the portal's styles stay out of the home page's bundle.
 const NotFound = lazy(() => import("./pages/NotFound"));
 // Dev only: sign tabs in as dummy applicants. Left out of production builds.
@@ -77,16 +73,14 @@ const App = () => (
               static design drafts that used to be served under /datacraft/, all go to the homepage. */}
           <Route path="/datacraft/*" element={<Navigate to="/" replace />} />
           <Route path="/minecraft/*" element={<Navigate to="/" replace />} />
-          {/* Design mockups: placeholder dates and figures, kept out of search. */}
-          <Route path="/themes" element={<><NoIndex /><ThemeIndex /></>} />
-          <Route path="/pop" element={<><NoIndex /><Pop /></>} />
-          <Route path="/press" element={<><NoIndex /><Press /></>} />
-          <Route path="/groove" element={<><NoIndex /><Groove /></>} />
-          <Route path="/legacy" element={<><NoIndex /><Index /></>} />
+          {/* The 2026 site (/legacy) and the design mockups (/themes, /pop, /press, /groove) are removed:
+              those addresses get the "Page not found" page below, like any other unknown one. */}
           <Route path="/apply-with-ai" element={<Suspense fallback={<PortalLoading />}><ApplyWithAi /></Suspense>} />
           <Route path="/stats" element={<PortalBoundary><Suspense fallback={<StatsLoading />}><Stats /></Suspense></PortalBoundary>} />
           {/* The privacy policy (Google's sign-in screen links here). */}
           <Route path="/privacy" element={<PortalBoundary><Suspense fallback={null}><Privacy /></Suspense></PortalBoundary>} />
+          {/* Walk-ins on the day: /walkin?k=<secret> (organizer console, Day of). */}
+          <Route path="/walkin" element={<PortalBoundary><Suspense fallback={<PortalLoading />}><WalkIn /></Suspense></PortalBoundary>} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route element={<PortalBoundary><Suspense fallback={<PortalLoading />}><PortalShell /></Suspense></PortalBoundary>}>
             <Route path={portal.login("hacker")} element={<SignIn as="hacker" />} />
@@ -110,7 +104,7 @@ const App = () => (
               <Route key={type} path={`/portal/${type}`} element={<PortalLayout portal={type} />}>
                 <Route index element={<PortalStatus />} />
                 <Route path="questions" element={<PortalQuestions />} />
-                {/* Hackers' handbook is a page per topic; the layout sends their old handbook links to Resources. */}
+                {/* Hackers' handbook is a page per topic; the layout sends their old handbook links to the first page (Overview). */}
                 <Route path="handbook" element={<PortalHandbook />} />
                 {type === "hacker" && HACKER_GUIDE_SLUGS.map(slug => (
                   <Route key={slug} path={slug} element={<HackerGuide page={slug} />} />

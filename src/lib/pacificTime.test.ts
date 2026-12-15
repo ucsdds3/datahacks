@@ -19,10 +19,10 @@ describe("dates applicants see are in Pacific time", () => {
     expect(formatPacificDate(TIMELINE.regularDeadline)).toBe("December 21, 2026");
   });
 
-  it("the RSVP deadline is Sunday, January 3 (11:59 PM Pacific), not Monday", () => {
-    expect(new Date(TIMELINE.rsvpDeadline).toLocaleDateString("en-US", { weekday: "long" })).toBe("Monday");
-    expect(RSVP_DEADLINE_DAY).toBe("Sunday, January 3");
-    expect(TIMELINE.rsvpDeadline.toISOString()).toBe("2027-01-04T07:59:59.000Z");
+  it("the RSVP deadline is Sunday, December 20 (11:59 PM Pacific), not Monday", () => {
+    expect(new Date(TIMELINE.rsvpDeadline).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })).toBe("Monday");
+    expect(RSVP_DEADLINE_DAY).toBe("Sunday, December 20");
+    expect(TIMELINE.rsvpDeadline.toISOString()).toBe("2026-12-21T07:59:59.000Z");
   });
 
   it("takes ISO strings (a submitted_at)", () => {

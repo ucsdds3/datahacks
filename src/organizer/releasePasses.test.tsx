@@ -48,8 +48,9 @@ const before = [
 const release = async (untick = false) => {
   render(<ReleaseDialog mode="release" eventId="event-1" rows={before} onClose={() => {}} onChanged={() => {}} />);
   const box = screen.getByRole("checkbox", { name: "Also send wallet passes to everyone newly accepted" });
-  expect(box).toBeChecked();
-  if (untick) fireEvent.click(box);
+  // Unticked to start with: passes normally go out later, so an organizer has to ask for them here.
+  expect(box).not.toBeChecked();
+  if (!untick) fireEvent.click(box);
   fireEvent.change(screen.getByRole("textbox", { name: /Type DH27BETA to confirm/ }), { target: { value: "DH27BETA" } });
   fireEvent.click(screen.getByRole("button", { name: "Release 3 decisions" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument());

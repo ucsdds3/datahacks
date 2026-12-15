@@ -4,7 +4,7 @@ import {
 } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useStaffPortal } from "../StaffPortalContext";
-import { HACKER_GUIDE_PAGES, HANDBOOK_TITLE } from "../config";
+import { HANDBOOK_TITLE, openHackerGuidePages } from "../config";
 import type { GuideSection } from "../handbookContent";
 import { overflows, tabPanel, useFitStep } from "./guideFit";
 
@@ -37,12 +37,13 @@ export function GuideNote({ children }: { children: ReactNode }) {
   );
 }
 
-/** Back and on through the handbook, in sidebar order: "← Resources", "Reimbursement →". */
+/** Back and on through the handbook, in sidebar order: "← Overview", "Run of show →". */
 export function GuidePager({ current }: { current: string }) {
-  const { portal, basePath } = useStaffPortal();
+  const { portal, basePath, travelAmount } = useStaffPortal();
   const { search } = useLocation();
+  // Hackers: only the pages that are open to them (a hidden or greyed-out page is never linked).
   const pages: { slug: string; label: string }[] = portal === "hacker"
-    ? [...HACKER_GUIDE_PAGES]
+    ? openHackerGuidePages(travelAmount !== null)
     : [{ slug: "handbook", label: HANDBOOK_TITLE[portal] }, { slug: "schedule", label: "Run of show" }];
   const index = pages.findIndex(p => p.slug === current);
   const prev = index > 0 ? pages[index - 1] : undefined;
@@ -186,15 +187,11 @@ const partsOf = ({ section, lead, panels }: SectionLayout): Part[] => [
 
 const Nodes = ({ nodes }: { nodes: ReactNode[] }) => <>{nodes.map((node, i) => <Fragment key={i}>{node}</Fragment>)}</>;
 
-const Draft = ({ section }: { section: GuideSection }) =>
-  section.draft ? <p className="sp-guide-draft" role="note">Draft — details coming soon</p> : null;
-
 function GuideSectionView({ layout: { section, lead, panels, wide } }: { layout: SectionLayout }) {
   if (!panels.length) {
     return (
       <section id={section.id} className={`sp-guide-section sp-guide-panel${wide ? " wide" : ""}`}>
         <h2>{section.title}</h2>
-        <Draft section={section} />
         <Nodes nodes={lead} />
       </section>
     );
@@ -202,7 +199,6 @@ function GuideSectionView({ layout: { section, lead, panels, wide } }: { layout:
   return (
     <section id={section.id} className="sp-guide-section sp-guide-group wide">
       <h2 className="sp-guide-heading">{section.title}</h2>
-      <Draft section={section} />
       {lead.length > 0 && <div className="sp-guide-lead"><Nodes nodes={lead} /></div>}
       <div className="sp-guide-grid">
         {panels.map((panel, i) => (
@@ -231,7 +227,6 @@ function SectionFlow({ layout: { section, lead, panels } }: { layout: SectionLay
     return (
       <section className="sp-guide-section sp-guide-panel sp-guide-solo">
         <h2>{section.title}</h2>
-        <Draft section={section} />
         <Prose nodes={lead} />
       </section>
     );
@@ -239,7 +234,6 @@ function SectionFlow({ layout: { section, lead, panels } }: { layout: SectionLay
   return (
     <section className="sp-guide-section sp-guide-group">
       <h2 className="sp-guide-heading sp-guide-sr">{section.title}</h2>
-      <Draft section={section} />
       {lead.length > 0 && <div className="sp-guide-lead"><Prose nodes={lead} /></div>}
       <div className="sp-guide-flow">
         {panels.map((panel, i) => (
@@ -299,13 +293,15 @@ const FIRST_ASIDE_STEP = STEPS.findIndex(s => s.scope === "part" && s.aside);
 const FIRST_CHIPS_STEP = STEPS.findIndex(s => s.scope === "part" && !s.aside);
 
 /** A whole handbook page: title, note, contents list for long pages, the panels, and the page links. */
-export function NetherGuidePage({ title, intro, note, sections, toc, current }: {
+export function NetherGuidePage({ title, intro, note, sections, toc, current, eyebrow = true }: {
   title: string;
   intro: string;
   note?: ReactNode;
   sections: GuideSection[];
   toc: boolean;
   current: string;
+  /** The small "Event info · Handbook" line over the title; off for a page that isn't part of a handbook. */
+  eyebrow?: boolean;
 }) {
   const layouts = useMemo(() => layoutSections(sections), [sections]);
   const [active, setActive] = useState(0);
@@ -327,7 +323,7 @@ export function NetherGuidePage({ title, intro, note, sections, toc, current }: 
 
   const header = (
     <header className="sp-page-header">
-      <GuideEyebrow />
+      {eyebrow && <GuideEyebrow />}
       <h1>{title}</h1>
       <p>{intro}</p>
     </header>

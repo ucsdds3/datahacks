@@ -47,6 +47,30 @@ const END_MESSAGES: Record<string, string> = {
   ttl_expired: "The signing link expired. Start again to continue.",
 };
 
+/** How often the waiver page asks again whether the signature is on file, while it's open and waiting. */
+export const WAIVER_RECHECK_MS = 25_000;
+
+/**
+ * While `waiting`, calls `recheck` when the tab is looked at again (they come
+ * back from signing on DocuSign in another tab) and every WAIVER_RECHECK_MS
+ * while it's showing. Stops as soon as `waiting` is false.
+ */
+export function useWaiverRecheck(waiting: boolean, recheck: () => void) {
+  useEffect(() => {
+    if (!waiting) return;
+    const showing = () => document.visibilityState !== "hidden";
+    const onReturn = () => { if (showing()) recheck(); };
+    const timer = window.setInterval(onReturn, WAIVER_RECHECK_MS);
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("focus", onReturn);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("focus", onReturn);
+    };
+  }, [waiting, recheck]);
+}
+
 /**
  * The waiver page. DOCUSIGN.mode picks how people sign: a PowerForm link on UC San
  * Diego's DocuSign (organizers import who signed), or embedded signing through the
@@ -57,8 +81,10 @@ export default function Waiver() {
 }
 
 function PowerFormWaiver() {
-  const { basePath, status, waiverSubmitted, signer, preview, submitWaiver, resetWaiver } = useStaffPortal();
+  const { basePath, status, waiverSubmitted, signer, preview, submitWaiver, recheckWaiver, resetWaiver } = useStaffPortal();
   const { search } = useLocation();
+  // A signature is recorded a few minutes after they sign: keep asking, so it shows without a reload.
+  useWaiverRecheck(status === "accepted" && !waiverSubmitted && !preview, recheckWaiver);
   if (status !== "accepted") return <Navigate to={{ pathname: basePath, search }} replace />;
 
   // Dev `?preview&waiver=ready` shows the live button before the waiver is published.
@@ -112,7 +138,7 @@ function PowerFormWaiver() {
             <li>
               <h2>It shows up here</h2>
               <p>
-                Signed? It shows here within a day once we sync with DocuSign. DocuSign also emails you a copy when
+                Signed? It shows here within a few minutes. DocuSign also emails you a copy when
                 you finish; if it isn't showing by the event, show that email at check-in.
               </p>
               {preview && link && (

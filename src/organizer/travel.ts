@@ -14,7 +14,7 @@ export const TRAVEL_CHOICES: readonly number[] = [0, ...TRAVEL_REIMBURSEMENT_TIE
 
 export const dollars = (amount: number) => `$${amount}`;
 
-/** The amount that counts for a row: the organizer's, else the suggestion; 0 for anyone who can't get one. */
+/** The amount that counts for a row: the one an organizer saved; 0 with none saved, and for anyone who can't get one. */
 export const travelAmount = (row: Pick<Row, "travel">) => row.travel?.effective ?? 0;
 
 /** Whether the amounts were loaded for these rows (they aren't on a database from before them). */
@@ -128,5 +128,5 @@ export function suggestTravel(app: TravelAnswers): number {
 export function travelFor(app: TravelAnswers, override: number | null | undefined): Travel | null {
   if (!canBeReimbursed(app)) return null;
   const suggested = suggestTravel(app);
-  return { suggested, override: override ?? null, effective: override ?? suggested };
+  return { suggested, override: override ?? null, effective: override ?? 0 };
 }

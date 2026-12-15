@@ -22,3 +22,15 @@ describe("the retired DataCraft addresses", () => {
     expect(window.location.pathname).toBe("/");
   });
 });
+
+/*
+ * The 2026 site (/legacy) and the internal design mockups (/themes, /pop, /press, /groove) are
+ * removed from the site. Their addresses are unknown ones now: the "Page not found" page.
+ */
+describe("the removed 2026 site and design mockups", () => {
+  it.each(["/legacy", "/themes", "/pop", "/press", "/groove", "/legacy/", "/themes/"])("%s is not found", async path => {
+    window.history.replaceState(null, "", path);
+    render(<App />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
+  });
+});

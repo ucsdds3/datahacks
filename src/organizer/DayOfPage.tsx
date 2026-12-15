@@ -3,10 +3,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, X } from "lucide-react";
 import {
   emailOffers, eventDateTime, eventTime, fromEventInput, markNoShows, markable, nextOffers, offerSpots,
-  openAfterMarking, phaseOf, saveSettings, toEventInput, unemailedOffers, unmarkNoShows, useOverview, withDeadline,
+  openAfterMarking, overCapacity, phaseOf, saveSettings, toEventInput, unemailedOffers, unmarkNoShows, useOverview, withDeadline,
   type DaySettings, type OfferEmailOutcome, type Overview,
 } from "./dayOf";
 import ScanTypesCard from "./ScanTypesCard";
+import WalkInsCard from "./WalkInsCard";
 import { PLACEHOLDERS, type Template } from "./templates";
 import { loadOfferTemplate, saveOfferTemplate } from "./templateStore";
 import { errorText } from "./errors";
@@ -16,8 +17,9 @@ import { errorText } from "./errors";
  * mark them as no-shows (frees their spots, reversible), and offer the open
  * spots to waitlisted hackers who asked to be emailed, in the order they
  * asked. Each offer moves them to accepted (check-in code), emails them a
- * "come check in by HH:MM" note, then their wallet pass. Last, the meal
- * and swag scans the check-in desk can switch to.
+ * "come check in by HH:MM" note, then their wallet pass. Then the walk-in
+ * link (people who never applied), and the meal and swag scans the check-in
+ * desk can switch to.
  */
 export default function DayOfPage({ eventId, onChanged }: { eventId: string; onChanged: () => void }) {
   const overview = useOverview(eventId);
@@ -43,6 +45,7 @@ export default function DayOfPage({ eventId, onChanged }: { eventId: string; onC
           <OffersCard eventId={eventId} o={o} onChanged={reload} />
         </>
       )}
+      <WalkInsCard eventId={eventId} onChanged={reload} />
       <ScanTypesCard eventId={eventId} />
     </div>
   );
@@ -53,13 +56,16 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 function Summary({ o }: { o: Overview }) {
   const { hacker_capacity: cap, checkin_cutoff_at: cutoff, ucsd_checkin_cutoff_at: ucsd } = o.settings;
   const now = Date.parse(o.now);
+  const over = overCapacity(o);
   const closes = (iso: string) => `${Date.parse(iso) <= now ? "closed" : "closes"} at ${eventTime(iso)}`;
   return (
     <section className="sp-card og-dayof-summary" aria-label="Check-in so far">
       <dl className="og-stats">
         <div><dt>Checked in</dt><dd>{o.checked_in}{cap !== null && <span> of {cap}</span>}</dd></div>
         <div><dt>Still expected</dt><dd>{o.expected}</dd></div>
-        <div><dt>Open spots</dt><dd>{o.open_spots ?? "–"}</dd></div>
+        {over > 0
+          ? <div className="og-dayof-over"><dt>Over capacity</dt><dd>{over}</dd></div>
+          : <div><dt>Open spots</dt><dd>{o.open_spots ?? "–"}</dd></div>}
         <div><dt>Asked for a spot</dt><dd>{o.queue.length}<span> of {o.waitlisted} waitlisted</span></dd></div>
       </dl>
       <p className="og-hint">

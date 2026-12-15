@@ -1,0 +1,15 @@
+/* The walk-in page: the End sign-in card, with a left-aligned form sized for a phone. */
+.sp-walkin.sp-gate { align-items: flex-start; padding: max(20px, env(safe-area-inset-top)) 14px 32px; }
+.sp-walkin .sp-gate-glass { width: 100%; max-width: 460px; margin: 0 auto; }
+.sp-walkin .sp-card { max-width: none; }
+.sp-walkin .sp-form { margin-top: 18px; text-align: left; }
+.sp-walkin .sp-form input:not([type="checkbox"]) { min-height: 46px; font-size: 16px; }
+.sp-walkin .sp-form .sp-button { justify-content: center; width: 100%; min-height: 50px; margin: 0; font-size: 16px; }
+.sp-walkin .sp-check { align-items: center; min-height: 44px; font-weight: 600; }
+.sp-walkin .sp-check input { width: 22px; height: 22px; margin: 0; }
+.sp-walkin .sp-form .sp-error { margin: 0; }
+.sp-walkin .sp-card p.sp-walkin-code { margin: 14px 0 0; font: 400 34px/1.1 "Silkscreen", monospace; letter-spacing: 0.04em; color: var(--sp-text); overflow-wrap: anywhere; }
+.sp-walkin-qr { display: inline-block; margin-top: 14px; padding: 6px; background: #fff; }
+.sp-walkin-actions { display: grid; gap: 10px; margin-top: 18px; }
+.sp-walkin-actions .sp-button { justify-content: center; width: 100%; min-height: 48px; margin: 0; font-size: 15px; text-decoration: none; }
+.sp-walkin .sp-link-button { margin-top: 16px; }
