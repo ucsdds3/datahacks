@@ -60,6 +60,9 @@ describe("parseSubject", () => {
   it("reads the name and email at the end, lower-casing the email", () => {
     expect(api.parseSubject(SUBJECT)).toEqual({ name: "Sam Lee", email: "sam.lee@example.com" });
   });
+  it("reads an email on its own, which is what the template sends", () => {
+    expect(api.parseSubject("Completed: DataHacks 2027: sign your liability waiver (Sam.Lee@Example.com)")).toEqual({ name: "", email: "sam.lee@example.com" });
+  });
   it("takes the last email when a name contains commas or another email", () => {
     expect(api.parseSubject("Completed: W (a@example.org, Sam, sam@example.com)").email).toBe("sam@example.com");
   });
@@ -68,6 +71,9 @@ describe("parseSubject", () => {
     ["a reply", "Re: Completed: DataHacks 2027 waiver (Sam Lee, sam@example.com)"],
     ["no signer", "Completed: DataHacks 2027: please sign your liability waiver"],
     ["unfilled merge fields", "Completed: W ([[Participant_UserName]], [[Participant_Email]])"],
+    ["an unfilled email field", "Completed: W ([[Participant_Email]])"],
+    ["two emails with no comma", "Completed: W (a@example.org sam@example.com)"],
+    ["a cut-off subject", "Completed: DataHacks 2027: sign your liability waiver (sam@example.c"],
     ["parentheses inside the name", "Completed: W (Sam (x@example.org) Lee, sam@example.com)"],
     ["text after the signer", "Completed: W (Sam, sam@example.com) and more"],
     ["empty", ""],

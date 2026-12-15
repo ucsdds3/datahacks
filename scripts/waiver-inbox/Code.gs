@@ -3,7 +3,7 @@
  *
  * Runs in the mailbox that owns the DocuSign PowerForm. DocuSign emails that
  * mailbox "Completed: <subject>" for every signed waiver, and the template's
- * subject ends with "(<signer name>, <signer email>)". Every minute this reads
+ * subject ends with "(<signer email>)". Every minute this reads
  * the new notices and tells the portal who signed
  * (public.record_waiver_from_inbox, migration *_waiver_inbox.sql).
  *
@@ -19,10 +19,13 @@ var DONE = "dh-waiver/recorded";
 var REVIEW = "dh-waiver/needs-review";
 var MAX_PER_RUN = 40;
 
-/** "Completed: ... (Name, email)" -> { name, email } or null. Anchored at the end, so a name can't smuggle one in. */
+/**
+ * "Completed: ... (email)" or "Completed: ... (Name, email)" -> { name, email } or null.
+ * Anchored at the end, so nothing earlier in the subject can smuggle one in.
+ */
 function parseSubject(subject) {
-  var m = /^Completed:.*\(([^()]*),\s*([^\s(),<>]+@[^\s(),<>]+)\)\s*$/.exec(String(subject || ""));
-  return m ? { name: m[1].trim(), email: m[2].trim().toLowerCase() } : null;
+  var m = /^Completed:.*\((?:([^()]*),\s*)?([^\s(),<>]+@[^\s(),<>]+)\)\s*$/.exec(String(subject || ""));
+  return m ? { name: (m[1] || "").trim(), email: m[2].trim().toLowerCase() } : null;
 }
 
 /**
@@ -117,6 +120,8 @@ function selfTest() {
     ["Completed: DataHacks 2027 waiver (a@example.org, Sam, sam@example.com)", "sam@example.com"],
     ["DataHacks 2027 waiver (Sam Lee, sam@example.com)", null],
     ["Completed: DataHacks 2027: please sign your liability waiver", null],
+    ["Completed: DataHacks 2027: sign your liability waiver (sam@example.com)", "sam@example.com"],
+    ["Completed: DataHacks 2027: sign your liability waiver ([[Participant_Email]])", null],
   ];
   cases.forEach(function (c) {
     var got = parseSubject(c[0]); got = got ? got.email : null;
