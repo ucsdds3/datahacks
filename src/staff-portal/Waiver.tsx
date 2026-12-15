@@ -121,9 +121,8 @@ function PowerFormWaiver() {
                 <>
                   <p>
                     The waiver opens on UC San Diego's DocuSign in a new tab, with your name and email filled in.
-                    DocuSign emails you a code to confirm that email, then you sign. The code screen shows
-                    "Mohak Prakash, University of California San Diego": that's the organizer who sent the waiver,
-                    and you're still signing as yourself. Keep the email as it is so we can match your signature to you.
+                    DocuSign emails you a code to confirm that email, then you sign. Keep the email as it is so we
+                    can match your signature to you.
                   </p>
                   <a className="sp-button primary" href={link} target="_blank" rel="noopener noreferrer">
                     <PenLine size={16} aria-hidden /> Sign the waiver <ExternalLink size={14} aria-hidden />
