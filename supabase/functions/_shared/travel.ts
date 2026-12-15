@@ -6,7 +6,7 @@
 /** What an accepted hacker is told about their travel reimbursement; nothing when the amount is 0. */
 export const travelSentence = (amount: number): string =>
   Number.isInteger(amount) && amount > 0
-    ? `You're eligible for up to $${amount} in travel reimbursement. Please keep your travel receipts, and we'll follow up with how to claim it.`
+    ? `You're eligible for up to $${amount} in travel reimbursement. To receive it, you need to submit a project at DataHacks. Please keep your travel receipts, and we'll follow up with how to claim it.`
     : "";
 
 /** What an accepted hacker who asked for travel reimbursement is told when they aren't getting any. */
