@@ -5,8 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 // The apply pages follow the event's "applications open" switch.
 const db = vi.hoisted(() => ({
-  event: { id: "event-1", applications_open: true, applications_open_at: null as string | null },
-  // Only the switch read (select applications_open, ...) fails.
+  event: { id: "event-1", applications_open: true, applications_open_at: null as string | null, applications_close_at: null as string | null },
+  // Only the switch read (every column of the event) fails.
   windowError: null as null | { message: string },
   applications: [] as unknown[],
   session: { user: { id: "u1", email: "jane@example.com" } } as null | { user: { id: string; email: string } },
@@ -26,7 +26,7 @@ vi.mock("@/lib/supabaseClient", () => ({
     from: (table: string) => {
       let columns = "";
       const result = async () =>
-        table === "events" ? (db.windowError && columns.includes("applications_open") ? { data: null, error: db.windowError } : { data: db.event, error: null })
+        table === "events" ? (db.windowError && columns === "*" ? { data: null, error: db.windowError } : { data: db.event, error: null })
         : table === "event_roles" ? { data: [], error: null }
         : { data: db.applications, error: null };
       const query = {
@@ -39,7 +39,10 @@ vi.mock("@/lib/supabaseClient", () => ({
 }));
 
 import { AuthProvider } from "@/context/AuthContext";
-import { closedTitle } from "@/portal/event";
+import { APPLICATIONS_CLOSE_GRACE_MS, closedTitle, deadlineText, hackerApplicationsClosed } from "@/portal/event";
+import { readFileSync } from "node:fs";
+import { APPLICATIONS_CLOSE } from "../../supabase/functions/_shared/applyReminder";
+import { TIMELINE } from "./config";
 import { ApplyLayout } from "./Apply";
 import { sponsorJudge } from "./sponsorJudge";
 import { act } from "@testing-library/react";
@@ -67,7 +70,7 @@ function renderApply(path = "/portal/apply/hacker") {
 }
 
 beforeEach(() => {
-  db.event = { id: "event-1", applications_open: true, applications_open_at: null };
+  db.event = { id: "event-1", applications_open: true, applications_open_at: null, applications_close_at: null };
   db.windowError = null;
   db.applications = [];
   db.session = { user: { id: "u1", email: "jane@example.com" } };
@@ -121,31 +124,93 @@ describe("apply pages and the applications-open switch", () => {
   });
 
   it("shows the opening date instead of the form while closed", async () => {
-    db.event = { id: "event-1", applications_open: false, applications_open_at: "2999-11-03T17:00:00Z" };
+    db.event = { id: "event-1", applications_open: false, applications_open_at: "2999-11-03T17:00:00Z", applications_close_at: null };
     renderApply();
     expect(await screen.findByRole("heading", { name: "Applications open on November 3, 2999" })).toBeTruthy();
     expect(screen.queryByText("hacker form")).toBeNull();
   });
 
   it("says they aren't open when closed with no date", async () => {
-    db.event = { id: "event-1", applications_open: false, applications_open_at: null };
+    db.event = { id: "event-1", applications_open: false, applications_open_at: null, applications_close_at: null };
     renderApply();
     expect(await screen.findByRole("heading", { name: "Applications aren't open right now" })).toBeTruthy();
     expect(screen.queryByText("hacker form")).toBeNull();
   });
 
   it("shows the form if the switch can't be read (the database still enforces it)", async () => {
-    db.event = { id: "event-1", applications_open: false, applications_open_at: null };
+    db.event = { id: "event-1", applications_open: false, applications_open_at: null, applications_close_at: null };
     db.windowError = { message: "network down" };
     renderApply();
     expect(await screen.findByRole("heading", { name: "hacker form" })).toBeTruthy();
   });
 
   it("someone who already applied goes to the portal, open or not", async () => {
-    db.event = { id: "event-1", applications_open: false, applications_open_at: null };
+    db.event = { id: "event-1", applications_open: false, applications_open_at: null, applications_close_at: null };
     db.applications = [{ first_name: "Jane", last_name: "Doe", applicant_type: "hacker", status: "submitted", submitted_at: null }];
     renderApply();
     expect(await screen.findByRole("heading", { name: "portal home" })).toBeTruthy();
+  });
+});
+
+describe("hacker applications closing by themselves (events.applications_close_at)", () => {
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+
+  it("shows the hacker form before the deadline and during the grace", async () => {
+    db.event.applications_close_at = ago(-86_400_000);
+    const first = renderApply();
+    expect(await screen.findByRole("heading", { name: "hacker form" })).toBeTruthy();
+    first.unmount();
+    db.event.applications_close_at = ago(APPLICATIONS_CLOSE_GRACE_MS - 30_000);
+    renderApply();
+    expect(await screen.findByRole("heading", { name: "hacker form" })).toBeTruthy();
+  });
+
+  it("shows closed, with the stated deadline, instead of the hacker form once the grace is over", async () => {
+    db.event.applications_close_at = "2025-12-22T07:59:59Z";
+    renderApply();
+    expect(await screen.findByRole("heading", { name: "Applications are closed" })).toBeTruthy();
+    expect(screen.getByText("Hacker applications closed on December 21 at 11:59 PM Pacific.")).toBeTruthy();
+    expect(screen.queryByText("hacker form")).toBeNull();
+  });
+
+  it("keeps the mentor and judge form open after the hacker deadline", async () => {
+    db.event.applications_close_at = "2025-12-22T07:59:59Z";
+    renderApply("/portal/apply/mentor-judge");
+    expect(await screen.findByRole("heading", { name: "mentor-judge form" })).toBeTruthy();
+  });
+
+  it("the switch being off still wins, for both forms", async () => {
+    db.event = { id: "event-1", applications_open: false, applications_open_at: null, applications_close_at: "2025-12-22T07:59:59Z" };
+    const first = renderApply();
+    expect(await screen.findByRole("heading", { name: "Applications aren't open right now" })).toBeTruthy();
+    first.unmount();
+    renderApply("/portal/apply/mentor-judge");
+    expect(await screen.findByRole("heading", { name: "Applications aren't open right now" })).toBeTruthy();
+  });
+
+  it("is closed from the deadline plus the grace, to the millisecond, and never without a close time", () => {
+    const close = "2026-12-22T07:59:59.000Z"; // Monday December 21, 2026, 11:59:59 PM Pacific
+    const at = (iso: string) => hackerApplicationsClosed(close, new Date(iso));
+    expect(at("2026-12-22T07:59:59.000Z")).toBe(false);
+    expect(at("2026-12-22T08:01:58.000Z")).toBe(false); // one second before the grace ends
+    expect(at("2026-12-22T08:01:59.000Z")).toBe(true);  // Tuesday 12:01:59 AM Pacific
+    expect(at("2026-12-22T08:02:00.000Z")).toBe(true);
+    expect(hackerApplicationsClosed(null, new Date("2999-01-01"))).toBe(false);
+    expect(hackerApplicationsClosed(undefined)).toBe(false);
+    expect(hackerApplicationsClosed("not a date")).toBe(false);
+    expect(deadlineText(close)).toBe("December 21 at 11:59 PM Pacific");
+  });
+
+  // The database decides; these keep the site's copies the same as it.
+  it("the migration's deadline and grace are the site's", () => {
+    const sql = readFileSync("supabase/migrations/20261214061000_applications_close_at.sql", "utf8");
+    const stated = sql.match(/set applications_close_at = timestamptz '([^']+)'\s+where code = 'DH27'/)?.[1];
+    expect(stated).toBe("2026-12-21 23:59:59-08");
+    expect(new Date(stated!.replace(" ", "T") + ":00").getTime()).toBe(APPLICATIONS_CLOSE.getTime());
+    expect(APPLICATIONS_CLOSE.getTime()).toBe(TIMELINE.regularDeadline.getTime());
+    const minutes = sql.match(/applications_close_grace\(\) returns interval[\s\S]*?select interval '(\d+) minutes'/)?.[1];
+    expect(Number(minutes) * 60_000).toBe(APPLICATIONS_CLOSE_GRACE_MS);
+    expect(APPLICATIONS_CLOSE_GRACE_MS).toBe(120_000);
   });
 });
 
@@ -159,7 +224,7 @@ describe("the apply page's frame", () => {
   });
 
   it("dev ?preview shows the form even after applying, so it can be looked at", async () => {
-    db.event = { id: "event-1", applications_open: false, applications_open_at: null };
+    db.event = { id: "event-1", applications_open: false, applications_open_at: null, applications_close_at: null };
     db.applications = [{ first_name: "Jane", last_name: "Doe", applicant_type: "hacker", status: "submitted", submitted_at: null }];
     renderApply("/portal/apply/hacker?preview");
     expect(await screen.findByRole("heading", { name: "hacker form" })).toBeTruthy();

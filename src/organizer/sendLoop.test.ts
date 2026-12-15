@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { emailKeys, isDailyLimitError, runSendLoop, type ClaimResult } from "../../supabase/functions/_shared/sendLoop";
+import { FAILURES_IN_A_ROW, emailKeys, isDailyLimitError, runSendLoop, type ClaimResult } from "../../supabase/functions/_shared/sendLoop";
 
 // The edge functions' send loop, against a fake email_log and a fake SMTP server.
 type Job = { id: string };
@@ -118,6 +118,74 @@ describe("runSendLoop", () => {
     }, { startedAt: 0, budgetMs: 90_000, delayMs: 0, now, sleep });
     expect(result.sent).toEqual(["p0", "p2"]);
     expect(result.failed[0].error).toBe("553 5.1.3 The recipient address is not a valid RFC 5321 address Bcc: x");
+  });
+
+  it("stops after several failures in a row instead of trying everyone left (Gmail throttling the account)", async () => {
+    // Found by the release stress test: a 421 rate limit, "454 Too many login attempts" or a wrong
+    // password isn't the daily-limit error, so every remaining person got one refused attempt.
+    for (const refusal of [
+      "421 4.7.28 Gmail has detected an unusual rate of mail. Mail has been temporarily rate limited.",
+      "Invalid login: 454 4.7.0 Too many login attempts, please try again later.",
+      "Invalid login: 535-5.7.8 Username and Password not accepted.",
+      "Timeout",
+    ]) {
+      const log = fakeLog();
+      const smtp = vi.fn(async (j: Job) => { if (Number(j.id.slice(1)) >= 10) throw new Error(refusal); });
+      const result = await runSendLoop(jobs(40), { claim: log.claim, deliver: smtp, finish: log.finish }, { startedAt: 0, budgetMs: 90_000, delayMs: 0, now, sleep });
+      expect(result.stopped).toBe("failing");
+      expect(result.sent).toHaveLength(10);
+      expect(result.failed).toHaveLength(FAILURES_IN_A_ROW);
+      expect(smtp).toHaveBeenCalledTimes(10 + FAILURES_IN_A_ROW);
+      // Everyone not tried is handed back, in order, and nobody is lost or left claimed.
+      expect(result.remaining).toEqual(jobs(40).slice(10 + FAILURES_IN_A_ROW).map(j => j.id));
+      expect(result.sent.length + result.failed.length + result.remaining.length).toBe(40);
+      expect([...log.state.values()].filter(v => v === "sending")).toHaveLength(0);
+      expect(log.used).toBe(10);
+
+      // Once Gmail lets up, the same people again: only the ones still waiting are emailed.
+      const later = vi.fn(async () => {});
+      const retry = await runSendLoop(jobs(40), { claim: log.claim, deliver: later, finish: log.finish }, { startedAt: 0, budgetMs: 90_000, delayMs: 0, now, sleep });
+      expect(retry).toMatchObject({ stopped: null, remaining: [] });
+      expect(retry.sent).toHaveLength(30);
+      expect(later).toHaveBeenCalledTimes(30);
+    }
+  });
+
+  it("carries on past scattered failures: only a run of them stops it", async () => {
+    const log = fakeLog();
+    // Four fail in a row, then one goes through, again and again: never five in a row.
+    const result = await runSendLoop(jobs(40), {
+      claim: log.claim,
+      deliver: async j => { if (Number(j.id.slice(1)) % 5 !== 4) throw new Error("550 5.1.1 The email account that you tried to reach does not exist."); },
+      finish: log.finish,
+    }, { startedAt: 0, budgetMs: 90_000, delayMs: 0, now, sleep });
+    expect(result).toMatchObject({ stopped: null, remaining: [] });
+    expect(result.sent).toHaveLength(8);
+    expect(result.failed).toHaveLength(32);
+  });
+
+  it("stops when the database can't record claims several times in a row, having sent nothing for them", async () => {
+    const deliver = vi.fn(async () => {});
+    const result = await runSendLoop(jobs(40), {
+      claim: async () => { throw new Error("57014 canceling statement due to statement timeout"); },
+      deliver,
+      finish: async () => {},
+    }, { startedAt: 0, budgetMs: 90_000, delayMs: 0, now, sleep });
+    expect(deliver).not.toHaveBeenCalled();
+    expect(result.stopped).toBe("failing");
+    expect(result.failed).toHaveLength(FAILURES_IN_A_ROW);
+    expect(result.remaining).toHaveLength(40 - FAILURES_IN_A_ROW);
+  });
+
+  it("the daily limit still wins over the failure count", async () => {
+    const log = fakeLog();
+    const result = await runSendLoop(jobs(10), {
+      claim: log.claim,
+      deliver: async j => { throw new Error(j.id === "p4" ? "550 5.4.5 Daily user sending limit exceeded." : "421 4.7.0 Try again later"); },
+      finish: log.finish,
+    }, { startedAt: 0, budgetMs: 90_000, delayMs: 0, now, sleep });
+    expect(result.stopped).toBe("daily_limit");
+    expect(result.remaining).toEqual(["p5", "p6", "p7", "p8", "p9"]);
   });
 
   it("doesn't send when the claim can't be recorded", async () => {

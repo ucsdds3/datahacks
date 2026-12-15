@@ -51,9 +51,13 @@ describe("what it says", () => {
       "Your answers can't be changed now that you've submitted. If something needs fixing, or you have a question, email us at info@ds3.club.\n\n" +
       "The DataHacks team\nData Science Student Society at UC San Diego\ninfo@ds3.club",
     );
-    expect(email.html).toContain('<a href="https://datahacks.ds3ucsd.com/portal/">https://datahacks.ds3ucsd.com/portal/</a>');
-    expect(email.html).toContain('<a href="mailto:info@ds3.club">info@ds3.club</a>');
-    expect(email.html).toMatch(/^<div style="font-family: sans-serif; line-height: 1.5"><p>Hi Ada,<\/p>/);
+    // The designed layout (emailLayout.ts) of the same words: the portal line is the button, with the address still under it.
+    expect(email.html).toMatch(/^<!DOCTYPE html>/);
+    expect(email.html).toMatch(/<a href="https:\/\/datahacks\.ds3ucsd\.com\/portal\/"[^>]*>Open your portal<\/a>/);
+    expect(email.html).toMatch(/<a href="https:\/\/datahacks\.ds3ucsd\.com\/portal\/"[^>]*>https:\/\/datahacks\.ds3ucsd\.com\/portal\/<\/a>/);
+    expect(email.html).toMatch(/<a href="mailto:info@ds3\.club"[^>]*>info@ds3\.club<\/a>/);
+    expect(email.html).toMatch(/<p [^>]*>Hi Ada,<\/p>/);
+    expect(email.html).toContain(">We&#39;ve received your DataHacks 2027 application</h1>");
   });
 
   it("a hacker who applied after it: reviewed after the final deadline", () => {
@@ -97,14 +101,15 @@ describe("what it says", () => {
     const on = receivedEmail(hacker(), { mlh: true });
     expect(on.text).toContain("Major League Hacking (MLH) Member Event");
     expect(on.text).toContain(MLH_LINKS.codeOfConduct);
-    expect(on.html).toContain(`<a href="${MLH_LINKS.codeOfConduct}">`);
+    expect(on.html).toContain(`<a href="${MLH_LINKS.codeOfConduct}" `);
     expect(receivedEmail(hacker({ applicant_type: "mentor" }), { mlh: true }).text).not.toMatch(/MLH/);
   });
 
   it("treats the name as untrusted: one line in the text, escaped in the HTML", () => {
     const email = receivedEmail(hacker({ first_name: "Ada\r\nBcc: everyone@example.com <script>x</script>" }));
     expect(email.text.split("\n")[0]).toBe("Hi Ada Bcc: everyone@example.com <script>x</script>,");
-    expect(email.html).toContain("Hi Ada Bcc: everyone@example.com &lt;script&gt;x&lt;/script&gt;,");
+    expect(email.html).toContain("&lt;script&gt;x&lt;/script&gt;,");
+    expect(email.html.replace(/<[^>]+>/g, "")).toContain("Hi Ada Bcc: everyone@example.com &lt;script&gt;x&lt;/script&gt;,");
     expect(email.html).not.toContain("<script>");
     expect(email.subject).not.toContain("Ada");
     expect(receivedEmail(hacker({ first_name: "  " })).text.startsWith("Hi there,")).toBe(true);

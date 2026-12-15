@@ -249,12 +249,12 @@ describe("fetchApplicationRows decisions", () => {
   it("merges in the review columns from staged_decisions (applicants can't read them from the row)", async () => {
     fake.tables.applications = [application(1), application(2)];
     fake.rpcByFn.staged_decisions = {
-      data: [{ id: id(2), decision: "accepted", version: 3, decided_by: "tijil@ds3.club", decided_at: "2026-12-04T23:04:00Z" }],
+      data: [{ id: id(2), decision: "accepted", version: 3, decided_by: "organizer@example.com", decided_at: "2026-12-04T23:04:00Z" }],
       error: null,
     };
     const rows = await fetchApplicationRows("event-1");
     expect(rows.find(r => r.id === id(1))).toMatchObject({ decision: null, decision_version: 0, decided_by: null });
-    expect(rows.find(r => r.id === id(2))).toMatchObject({ decision: "accepted", decision_version: 3, decided_by: "tijil@ds3.club" });
+    expect(rows.find(r => r.id === id(2))).toMatchObject({ decision: "accepted", decision_version: 3, decided_by: "organizer@example.com" });
     expect(fake.calls.find(c => c.table === "applications")!.select).not.toMatch(/\bdecision\b,|\bdecision$/);
   });
 

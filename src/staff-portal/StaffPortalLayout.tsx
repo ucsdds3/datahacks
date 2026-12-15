@@ -1,7 +1,6 @@
 import { Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
 import {
-  ArrowLeft, BookOpen, Bus, CalendarClock, ClipboardList, Cpu, FileSignature, Gavel, HandHelping, LayoutDashboard, Library, LogOut, Mail,
-  Plane, Receipt, Send, Trophy, Users, UtensilsCrossed, Waypoints,
+  ArrowLeft, BookOpen, CalendarClock, ClipboardList, FileSignature, Gavel, LayoutDashboard, Library, LogOut, Mail, Plane, Users, Waypoints,
 } from "lucide-react";
 import { Suspense, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useAuth } from "@/context/AuthContext";
@@ -11,51 +10,69 @@ import { usePortalTheme } from "@/portal/portalTheme";
 import { StaffPortalProvider, useStaffPortal } from "./StaffPortalContext";
 import { StaffGate } from "./StaffGate";
 import { useStaffAccess } from "./useStaffAccess";
-import { GENERAL_CONTACT_EMAIL, HACKER_GUIDE_PAGES, HANDBOOK_TITLE, hasJudgeAccess, type PortalRole } from "./config";
+import { GENERAL_CONTACT_EMAIL, HACKER_GUIDE_PAGES, HACKER_PORTAL_PAGES, HANDBOOK_TITLE, hasJudgeAccess, type PortalRole } from "./config";
+import { useMyTravelAmount } from "./myTravel";
 import { PortalBackdrop, useThemeClass } from "./PortalBackdrop";
 import { ThemeToggle } from "./ThemeToggle";
 import "./staff-portal.css";
 import "./end-theme.css";
 import "./nether/nether-theme.css";
 
-type NavItem = { path: string; label: string; icon: ReactNode };
-
-const GUIDE_ICONS: Record<(typeof HACKER_GUIDE_PAGES)[number]["slug"], ReactNode> = {
-  resources: <Library size={18} />,
-  transportation: <Bus size={18} />,
-  travel: <Plane size={18} />,
-  reimbursement: <Receipt size={18} />,
-  schedule: <CalendarClock size={18} />,
-  food: <UtensilsCrossed size={18} />,
-  mentorship: <HandHelping size={18} />,
-  prizes: <Trophy size={18} />,
-  tracks: <Waypoints size={18} />,
-  hardware: <Cpu size={18} />,
-  devpost: <Send size={18} />,
+type NavItem = {
+  path: string;
+  label: string;
+  icon: ReactNode;
+  /** Shown greyed out and not a link, with no page behind it. */
+  disabled?: boolean;
 };
 
+const GUIDE_ICONS: Record<(typeof HACKER_GUIDE_PAGES)[number]["slug"], ReactNode> = {
+  overview: <Library size={18} />,
+  travel: <Plane size={18} />,
+  schedule: <CalendarClock size={18} />,
+  tracks: <Waypoints size={18} />,
+};
+const guideItem = (slug: (typeof HACKER_GUIDE_PAGES)[number]["slug"]): NavItem =>
+  ({ path: `/${slug}`, label: HACKER_GUIDE_PAGES.find(p => p.slug === slug)!.label, icon: GUIDE_ICONS[slug] });
+
+const STATUS: NavItem = { path: "", label: "Status", icon: <LayoutDashboard size={18} /> };
+const WAIVER: NavItem = { path: "/waiver", label: "Liability Waiver", icon: <FileSignature size={18} /> };
+
+/**
+ * A hacker's pages. Before they're accepted, Status only (it says when the application went in;
+ * there's no separate Application page). Accepted: Status, Liability Waiver, Travel for someone
+ * with a travel reimbursement amount, and Run of show, greyed out until it's switched on.
+ * HACKER_PORTAL_PAGES in config.ts brings the hidden pages back.
+ */
+function hackerNavItems(accepted: boolean, hasTravel: boolean): NavItem[] {
+  if (!accepted) return [STATUS];
+  const on = HACKER_PORTAL_PAGES;
+  return [
+    STATUS,
+    ...(on.overview ? [guideItem("overview")] : []),
+    WAIVER,
+    ...(hasTravel ? [guideItem("travel")] : []),
+    { ...guideItem("schedule"), disabled: !on.runOfShow },
+    ...(on.tracks ? [guideItem("tracks")] : []),
+    // Meant to open the morning of the event (TIMELINE.mentorsTabOpens).
+    ...(on.mentors ? [{ path: "/mentors", label: "Mentors", icon: <Users size={18} /> }] : []),
+  ];
+}
+
 /** Which pages someone can open. Most of the portal opens once they're accepted. */
-function navItems(portal: PortalRole, accepted: boolean): NavItem[] {
+function navItems(portal: PortalRole, accepted: boolean, hasTravel = false): NavItem[] {
+  if (portal === "hacker") return hackerNavItems(accepted, hasTravel);
   const items: NavItem[] = [
-    { path: "", label: "Status", icon: <LayoutDashboard size={18} /> },
+    STATUS,
     { path: "/questions", label: "Application", icon: <ClipboardList size={18} /> },
   ];
   if (!accepted) return items;
-  if (portal === "hacker") {
-    // The handbook, a page per topic, then who's mentoring. The Mentors tab is meant to
-    // open the morning of the event (TIMELINE.mentorsTabOpens); it's always on while
-    // organizers test it. To bring the gate back, push it only when
-    // `preview || Date.now() >= TIMELINE.mentorsTabOpens.getTime()`.
-    items.push(...HACKER_GUIDE_PAGES.map(p => ({ path: `/${p.slug}`, label: p.label, icon: GUIDE_ICONS[p.slug] })));
-    items.push({ path: "/mentors", label: "Mentors", icon: <Users size={18} /> });
-  } else {
-    items.push(
-      { path: "/handbook", label: HANDBOOK_TITLE[portal], icon: <BookOpen size={18} /> },
-      { path: "/schedule", label: "Run of show", icon: <CalendarClock size={18} /> },
-    );
-  }
+  items.push(
+    { path: "/handbook", label: HANDBOOK_TITLE[portal], icon: <BookOpen size={18} /> },
+    { path: "/schedule", label: "Run of show", icon: <CalendarClock size={18} /> },
+  );
   if (hasJudgeAccess(portal)) items.push({ path: "/judging", label: "Judging Portal", icon: <Gavel size={18} /> });
-  items.push({ path: "/waiver", label: "Liability Waiver", icon: <FileSignature size={18} /> });
+  items.push(WAIVER);
   return items;
 }
 
@@ -137,18 +154,24 @@ export function PortalFrame({ nav, signOutPath, children }: { nav: ReactNode; si
 const APPLICATION_PAGES = ["", "/questions"];
 
 function Sidebar() {
-  const { portal, basePath, status } = useStaffPortal();
+  const { portal, basePath, status, travelAmount } = useStaffPortal();
   // Keep a dev `?preview` while moving between pages.
   const { search } = useLocation();
   const nether = usePortalTheme() === "nether";
   const linkClass = ({ isActive }: { isActive: boolean }) => (isActive ? "sp-nav-link active" : "sp-nav-link");
-  const items = navItems(portal, status === "accepted");
-  const links = (list: NavItem[]) => list.map(item => (
+  const items = navItems(portal, status === "accepted", travelAmount !== null);
+  const links = (list: NavItem[]) => list.map(item => item.disabled ? (
+    // Not a link: nothing to click, focus or follow.
+    <span key={item.path} className="sp-nav-link disabled" aria-disabled="true">
+      {item.icon} {item.label}
+    </span>
+  ) : (
     <NavLink key={item.path} to={{ pathname: basePath + item.path, search }} end={item.path === ""} className={linkClass}>
       {item.icon} {item.label}
     </NavLink>
   ));
-  if (!nether) return <>{links(items)}</>;
+  // Hackers get one flat list, in either theme.
+  if (!nether || portal === "hacker") return <>{links(items)}</>;
   // The Nether design hangs the signs in two labelled groups. Same links, same order: the
   // application pages come first in navItems, so splitting them off leaves the order alone.
   const groups = [
@@ -170,6 +193,7 @@ function Sidebar() {
 export default function StaffPortalLayout({ portal }: { portal: PortalRole }) {
   const access = useStaffAccess(portal);
   const { pathname, search } = useLocation();
+  const travel = useMyTravelAmount(access);
 
   if (access.state !== "ready") {
     return <StaffGate access={access} loginRole={portal === "judge" ? "judge" : portal === "hacker" ? "hacker" : "mentor"} />;
@@ -178,15 +202,19 @@ export default function StaffPortalLayout({ portal }: { portal: PortalRole }) {
   // Someone on another role's portal goes to their own, on the same page if they can open it there.
   const { type, status } = access.application;
   const requested = pathname.slice(`/portal/${portal}`.length).replace(/\/$/, "");
-  // Hackers' handbook is now split into pages; old handbook links open the first one.
-  const page = type === "hacker" && requested === "/handbook" ? "/resources" : requested;
-  const allowed = navItems(type, status === "accepted").some(item => item.path === page);
-  if (type !== portal || !allowed || page !== requested) {
-    return <Navigate to={{ pathname: `/portal/${type}${allowed ? page : ""}`, search }} replace />;
+  // Whether they have a travel amount decides if the Travel page exists for them: wait for it there.
+  if (travel.loading && type === "hacker" && requested === "/travel") {
+    return <StaffGate access={{ state: "loading" }} loginRole="hacker" />;
+  }
+  // Anything they can't open (another role's page, a page that's hidden or greyed out, the hackers'
+  // old Application and Handbook pages) goes to their Status page.
+  const allowed = navItems(type, status === "accepted", travel.amount !== null).some(item => item.path === requested && !item.disabled);
+  if (type !== portal || !allowed) {
+    return <Navigate to={{ pathname: `/portal/${type}${allowed ? requested : ""}`, search }} replace />;
   }
 
   return (
-    <StaffPortalProvider application={access.application} preview={access.preview}>
+    <StaffPortalProvider application={access.application} preview={access.preview} travelAmount={travel.amount}>
       <PortalFrame nav={<Sidebar />} signOutPath={paths.login(portal === "hacker" ? "hacker" : "mentor")}>
         <Outlet />
       </PortalFrame>

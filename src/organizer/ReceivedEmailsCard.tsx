@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Send } from "lucide-react";
 import { useRefreshQuota } from "./data";
 import { errorText } from "./errors";
+import InfoTip from "./InfoTip";
 import { ReceivedSendError, countReceivedDue, sendReceivedDue, type ReceivedSendResult } from "./receivedEmails";
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
@@ -48,14 +49,16 @@ export default function ReceivedEmailsCard({ eventId }: { eventId: string }) {
 
   return (
     <section className="sp-card" aria-labelledby="og-received-heading">
-      <div className="sp-card-header"><h2 id="og-received-heading">"We've received your application" emails</h2></div>
-      {n > 0 && (
-        <p>
-          <strong>{plural(n, "submitted application hasn't", "submitted applications haven't")}</strong> had it yet. It goes out by itself
-          when someone applies, and again when they next open the portal; any left here are waiting on Gmail's daily limit or a
-          failed send (or went in the last few seconds).
-        </p>
-      )}
+      <div className="sp-card-header">
+        <h2 id="og-received-heading">
+          "We've received your application" emails
+          <InfoTip label="About these emails">
+            It goes out by itself when someone applies, and again when they next open the portal. Any left here are waiting on Gmail's
+            daily limit or a failed send, or went in the last few seconds.
+          </InfoTip>
+        </h2>
+      </div>
+      {n > 0 && <p><strong>{plural(n, "submitted application hasn't", "submitted applications haven't")}</strong> had it yet.</p>}
       {outcome && <p className={outcome.ok ? "og-success" : "sp-error"} role="status">{outcome.text}</p>}
       {n > 0 && (
         <div className="og-send-row">

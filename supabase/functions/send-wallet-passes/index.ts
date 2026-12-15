@@ -217,6 +217,8 @@ async function handle(req: Request): Promise<Response> {
     .select("id, application_id, code, name, email, roles, team, emailed_at")
     .eq("event_id", eventId)
     .not("code", "is", null)
+    // Walk-ins (source walk_in) have a roster row but no application: passes go to applications only.
+    .not("application_id", "is", null)
     .order("code");
   if (chosen) query = query.in("application_id", chosen);
   if (!resend) query = query.is("emailed_at", null);

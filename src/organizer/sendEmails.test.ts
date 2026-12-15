@@ -103,6 +103,32 @@ describe("sendEmails", () => {
     expect((await sendEmails("event-1", ids(1), "Hi", "Body", "blast").catch(e => e)).message).toMatch(/took too long.*recorded, so sending again only reaches people who haven't had one/);
   });
 
+  it("stops for good when the function says emails keep failing in a row, instead of trying everyone left", async () => {
+    // Found by the release stress test: with Gmail refusing every send, 885 recipients meant 885 attempts.
+    const all = ids(885);
+    fake.answer = (body, n) => {
+      const chunk = body.applicationIds as string[];
+      if (n < 3) return ok(body);
+      // The third request: 10 go out, then 5 in a row are refused and the function stops.
+      return { data: {
+        sent: 10, skipped: [], remaining: chunk.slice(15), stopped: "failing",
+        failed: chunk.slice(10, 15).map(id => ({ id, error: "421 4.7.28 Mail has been temporarily rate limited." })),
+      }, error: null };
+    };
+    const error = await sendEmails("event-1", all, "s", "b", "decision").catch(e => e);
+    expect(error).toBeInstanceOf(SendError);
+    expect(error.code).toBe("failing");
+    expect(error.message).toContain("421 4.7.28");
+    expect(error.message).toContain("Wait a few minutes");
+    // No fourth request: nothing more was asked of Gmail.
+    expect(fake.calls).toHaveLength(3);
+    expect(error.partial.sent).toBe(90);
+    expect(error.partial.failed).toHaveLength(5);
+    // Everyone not emailed is accounted for: the 5 refused plus the 790 never tried.
+    expect(error.partial.notSent).toEqual(all.slice(95));
+    expect(error.partial.sent + error.partial.failed.length + error.partial.notSent.length).toBe(885);
+  });
+
   it("gives up after three requests in a row that get nowhere", async () => {
     fake.answer = body => ({ data: { sent: 0, skipped: [], failed: [], remaining: body.applicationIds, stopped: "time" }, error: null });
     const error = await sendEmails("event-1", ids(5), "Hi", "Body", "blast").catch(e => e);
