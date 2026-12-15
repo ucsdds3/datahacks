@@ -10,6 +10,7 @@ import { isUcsd, type SchoolScope } from "./stats";
 import { errorText } from "./errors";
 import { useStoredFlag } from "./storedFlag";
 import { hasTravel } from "./travel";
+import { StaffTrackCounter } from "./StaffTrackCounter";
 import { TravelCounter } from "./TravelControls";
 import ApplicationsWindowNote from "./ApplicationsWindow";
 import {
@@ -285,6 +286,7 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
       {/* Every accepted hacker, whatever the tab, search or school filter below shows. */}
       {kind === "hacker" && <ApplicationsWindowNote />}
       {kind === "hacker" && hasTravel(rows) && <TravelCounter rows={rows} />}
+      {kind === "staff" && <StaffTrackCounter rows={rows} />}
       <div className="sp-card-header">
         <div className="sp-tabs" role="tablist">
           {views.map(t => (
@@ -409,7 +411,7 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
 
       {open && (
         <ApplicationDetail row={open} onClose={() => setOpenId(null)} onChanged={onChanged} nav={nav}
-          summary={kind === "hacker" && hasTravel(rows) ? <TravelCounter rows={rows} /> : undefined} />
+          summary={kind === "staff" ? <StaffTrackCounter rows={rows} /> : kind === "hacker" && hasTravel(rows) ? <TravelCounter rows={rows} /> : undefined} />
       )}
     </section>
   );
