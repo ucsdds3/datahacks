@@ -25,9 +25,9 @@ describe("the layout", () => {
     // One image, from the site, with its size and alt text, so it reads with images blocked.
     const images = html.match(/<img [^>]+>/g) ?? [];
     expect(images).toHaveLength(1);
-    expect(images[0]).toContain(`src="${EMAIL_ASSET_BASE}/email/datahacks-2027.png"`);
-    expect(images[0]).toMatch(/alt="DataHacks 2027" width="600" height="200"/);
-    expect(existsSync("public/email/datahacks-2027.png")).toBe(true);
+    expect(images[0]).toContain(`src="${EMAIL_ASSET_BASE}/email/datahacks-2027-header.jpg"`);
+    expect(images[0]).toMatch(/alt="DataHacks 2027" width="600" height="250"/);
+    expect(existsSync("public/email/datahacks-2027-header.jpg")).toBe(true);
     // Every http link is https and on a known host.
     for (const [, href] of html.matchAll(/(?:href|src)="([^"]+)"/g)) expect(href).toMatch(/^(https:\/\/datahacks\.ds3ucsd\.com|mailto:info@ds3\.club)/);
     expect(html).toContain("max-width:600px");

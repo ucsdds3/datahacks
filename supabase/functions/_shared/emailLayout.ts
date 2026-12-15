@@ -64,16 +64,18 @@ export type EmailLayoutOptions = {
 // Colours and type, from the DataHacks 2027 site (the homepage's parchment and
 // wood browns; its title is a Roman serif, so headings fall back to Georgia).
 const C = {
-  page: "#f3e8d5",
-  banner: "#f9e6c8",
+  // Dirt and grass, as on the site's FAQ section; the card stays parchment so the text reads.
+  page: "#6b3a1a",
+  onPage: "#f3dfc0",
+  banner: "#f7e6c4",
   card: "#fffaf1",
-  edge: "#e4d2b4",
+  edge: "#3f210d",
   ink: "#2f2115",
   heading: "#3f2a17",
   muted: "#6e5a46",
   link: "#7a4a1e",
-  button: "#6b4220",
-  buttonText: "#fff6e8",
+  button: "#4a7a14",
+  buttonText: "#ffffff",
   acceptedBand: "#e6efd6",
   acceptedInk: "#2d4a12",
 };
@@ -84,12 +86,12 @@ const MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Courier New', mono
 const WIDTH = 600;
 const PAD = 32;
 /**
- * The header image, and the only one: public/email/datahacks-2027.png, 1200 x
- * 400 (3:1), shown at half size. To change the header, replace that file (keep
- * it a PNG at a path that never changes: sent emails keep pointing at it) and
- * these numbers.
+ * The header image, and the only one: public/email/datahacks-2027-header.jpg,
+ * 1200 x 500, shown at half size (the site's wordmark, datasaur, bee and grass).
+ * Sent emails keep pointing at a header's path, so a new design gets a new file
+ * name: datahacks-2027.png stays for the emails sent with it.
  */
-const BANNER = { path: "/email/datahacks-2027.png", width: WIDTH, height: 200, alt: "DataHacks 2027" };
+const BANNER = { path: "/email/datahacks-2027-header.jpg", width: WIDTH, height: 250, alt: "DataHacks 2027" };
 
 export const escapeHtml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -281,7 +283,7 @@ export function renderEmail(text: string, options: EmailLayoutOptions): string {
 
   const note = options.note?.trim()
     ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:${WIDTH}px;margin:0 auto 12px"><tr>` +
-      `<td style="border:1px dashed ${C.muted};border-radius:6px;padding:10px 14px;font-family:${SANS};font-size:13px;line-height:1.5;color:${C.muted};${WRAP}">${escapeHtml(options.note.trim())}</td>` +
+      `<td style="border:1px dashed ${C.onPage};border-radius:6px;padding:10px 14px;font-family:${SANS};font-size:13px;line-height:1.5;color:${C.onPage};${WRAP}">${escapeHtml(options.note.trim())}</td>` +
       `</tr></table>`
     : "";
 
@@ -306,10 +308,10 @@ export function renderEmail(text: string, options: EmailLayoutOptions): string {
     `<tr><td align="left" style="padding:${accepted ? 26 : 18}px ${PAD}px 30px">${body}</td></tr>` +
     `</table>` +
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:${WIDTH}px;margin:0 auto"><tr>` +
-    `<td align="center" style="padding:18px ${PAD}px 0;font-family:${SANS};font-size:12px;line-height:1.6;color:${C.muted}">` +
+    `<td align="center" style="padding:18px ${PAD}px 0;font-family:${SANS};font-size:12px;line-height:1.6;color:${C.onPage}">` +
     `DataHacks 2027 &middot; Data Science Student Society (DS3) at UC San Diego<br>` +
-    `<a href="mailto:info@ds3.club" style="color:${C.muted};text-decoration:underline">info@ds3.club</a> &middot; ` +
-    `<a href="https://datahacks.ds3ucsd.com" style="color:${C.muted};text-decoration:underline">datahacks.ds3ucsd.com</a>` +
+    `<a href="mailto:info@ds3.club" style="color:${C.onPage};text-decoration:underline">info@ds3.club</a> &middot; ` +
+    `<a href="https://datahacks.ds3ucsd.com" style="color:${C.onPage};text-decoration:underline">datahacks.ds3ucsd.com</a>` +
     `</td></tr></table>` +
     `<!--[if mso]></td></tr></table><![endif]-->` +
     `</td></tr></table></body></html>`
