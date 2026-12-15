@@ -276,7 +276,7 @@ function UcsdSplit({ people }: { people: Person[] }) {
       <h2>Hackers: UCSD vs not</h2>
       <div className="sp-table-wrap">
         <table className="sp-table og-ci-plain">
-          <thead><tr><th>School</th><th>Accepted</th><th>Here</th><th>No-show</th><th><abbr title="Arrived">%</abbr></th></tr></thead>
+          <thead><tr><th>School</th><th>Accepted</th><th>Here</th><th>Not here</th><th><abbr title="Arrived">%</abbr></th></tr></thead>
           <tbody>
             {rows.map(([label, t]) => (
               <tr key={label}><td>{label}</td><td>{t.accepted}</td><td>{t.checkedIn}</td><td>{t.expected}</td><td>{t.percent}%</td></tr>

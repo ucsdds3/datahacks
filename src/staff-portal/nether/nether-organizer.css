@@ -1015,6 +1015,10 @@
   font-variant-numeric: tabular-nums;
 }
 .sp-root.og-root.og-nether .og-stats dd span { color: var(--nether-muted); font: 600 14px/1 var(--nether-font-body); }
+/* Day of: more hackers hold a spot than the capacity (in place of "Open spots"). */
+.sp-root.og-root.og-nether .og-stats .og-dayof-over { border-color: #e5484d; }
+.sp-root.og-root.og-nether .og-stats .og-dayof-over dt,
+.sp-root.og-root.og-nether .og-stats .og-dayof-over dd { color: #ff8589; }
 /* The waiver tables start with the name. */
 .sp-root.og-root.og-nether .og-waivers .og-table td:first-child { font-weight: 700; }
 .sp-root.og-root.og-nether .og-waivers .og-table td:nth-child(2) { font-weight: 400; }
