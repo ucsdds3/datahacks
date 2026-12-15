@@ -161,6 +161,17 @@ describe("the counter above the Hackers table", () => {
 });
 
 describe("the Hackers table", () => {
+  it("filters to one reimbursement amount, with how many are at each in the tab", () => {
+    render(<ApplicationsTable kind="hacker" rows={[row({ travel: amount(150) }), row({ travel: amount(150) }), row({ travel: amount(50) }), row({ travel: amount(75) }), row({ school: "UC San Diego", travel: null })]} onChanged={() => {}} />);
+    const filter = screen.getByLabelText("Travel reimbursement") as HTMLSelectElement;
+    expect([...filter.options].map(o => o.textContent)).toEqual(["All", "$50 (1)", "$100 (0)", "$150 (2)", "Other amount (1)", "None (1)"]);
+    expect(document.querySelectorAll("tbody tr")).toHaveLength(5);
+    fireEvent.change(filter, { target: { value: "150" } });
+    expect(document.querySelectorAll("tbody tr")).toHaveLength(2);
+    fireEvent.change(filter, { target: { value: "other" } });
+    expect(document.querySelectorAll("tbody tr")).toHaveLength(1);
+  });
+
   const counter = () => screen.queryByRole("group", { name: "Travel reimbursement for accepted hackers" });
 
   it("shows the counter for every accepted hacker, whatever tab or school filter is showing", () => {

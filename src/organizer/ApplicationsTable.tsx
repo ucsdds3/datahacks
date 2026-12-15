@@ -9,7 +9,7 @@ import { mlhExportRows } from "./mlhExport";
 import { isUcsd, type SchoolScope } from "./stats";
 import { errorText } from "./errors";
 import { useStoredFlag } from "./storedFlag";
-import { hasTravel } from "./travel";
+import { TRAVEL_CHOICES, dollars, hasTravel, travelAmount } from "./travel";
 import { StaffTrackCounter } from "./StaffTrackCounter";
 import { TravelCounter } from "./TravelControls";
 import ApplicationsWindowNote from "./ApplicationsWindow";
@@ -100,6 +100,15 @@ const ATTENDANCE_CSV: Column[] = [{ header: "Coming? (answered at)", value: r =>
 type AttendanceFilter = "all" | AttendanceState;
 const ATTENDANCE_FILTERS: AttendanceFilter[] = ["all", "confirmed", "declined", "none"];
 
+const TRAVEL_CSV: Column[] = [{ header: "Travel reimbursement (max $)", value: r => String(travelAmount(r)) }];
+/** The travel filter: an amount in dollars as text ("0" is none), or "other" for a custom amount. */
+type TravelFilter = "all" | "other" | `${number}`;
+const TRAVEL_FILTERS: TravelFilter[] = [...TRAVEL_CHOICES.filter(a => a > 0).map(a => `${a}` as const), "other", "0"];
+const travelBucket = (r: Row): TravelFilter => {
+  const amount = travelAmount(r);
+  return TRAVEL_CHOICES.includes(amount) ? `${amount}` : "other";
+};
+
 const TABLE_SLUG: Record<Kind, string> = { hacker: "hackers", staff: "mentors-judges" };
 
 export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses, mlhOn = false, eventId }: {
@@ -124,6 +133,10 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
   const [attendanceFilter, setAttendanceFilter] = useState<AttendanceFilter>("all");
   // The filter is on the Accepted tab only: nobody else can answer.
   const attendanceFiltered = attendanceOn && tab === "accepted" && attendanceFilter !== "all";
+  // Hackers only: everyone, or those whose travel reimbursement is at one amount ("other": a custom one). Any tab.
+  const travelOn = kind === "hacker" && hasTravel(rows);
+  const [travelFilter, setTravelFilter] = useState<TravelFilter>("all");
+  const travelFiltered = travelOn && travelFilter !== "all";
   // Hackers only: show everyone, UCSD students, or students from other schools. The tab counts follow it.
   const schoolOn = kind === "hacker";
   const [school, setSchool] = useState<SchoolScope>("all");
@@ -160,8 +173,15 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
     return scoped.filter(r => viewOf(r) === tab
       && (!mlh || mlhFilter === "all" || (mlhFilter === "agreed") === mlhAgreed(r))
       && (!attendanceFiltered || attendanceOf(r) === attendanceFilter)
+      && (!travelFiltered || travelBucket(r) === travelFilter)
       && (!q || [fullName(r), r.email, r.phone, r.school, r.organization].some(v => v?.toLowerCase().includes(q))));
-  }, [scoped, tab, query, mlh, mlhFilter, attendanceFiltered, attendanceFilter]);
+  }, [scoped, tab, query, mlh, mlhFilter, attendanceFiltered, attendanceFilter, travelFiltered, travelFilter]);
+  // How many in this tab are at each amount, for the filter's labels.
+  const travelTally = useMemo(() => {
+    const tally = new Map<TravelFilter, number>();
+    if (travelOn) for (const r of scoped) if (viewOf(r) === tab) tally.set(travelBucket(r), (tally.get(travelBucket(r)) ?? 0) + 1);
+    return tally;
+  }, [travelOn, scoped, tab]);
   const selectable = useMemo(() => visible.filter(canSelect), [visible]);
 
   const allSelected = selectable.length > 0 && selectable.every(r => selected.has(r.id));
@@ -191,7 +211,7 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
 
   /** The list as shown. Hackers' also has their event details (shirt, food, emergency contact, overnight, team), loaded for the export. */
   const exportCsv = async () => {
-    const cols = [...columns, ...CSV_EXTRA, ...CSV_KIND[kind], ...(mlh ? MLH_CSV : []), ...(attendanceOn ? ATTENDANCE_CSV : [])];
+    const cols = [...columns, ...CSV_EXTRA, ...CSV_KIND[kind], ...(mlh ? MLH_CSV : []), ...(attendanceOn ? ATTENDANCE_CSV : []), ...(travelOn ? TRAVEL_CSV : [])];
     let rows = visible.map(r => cols.map(c => c.value(r)));
     let headers = cols.map(c => c.header);
     if (kind === "hacker" && eventId) {
@@ -319,6 +339,17 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
               </select>
             </label>
           )}
+          {travelOn && (
+            <label className="og-mlh-filter">
+              <span>Travel</span>
+              <select aria-label="Travel reimbursement" value={travelFilter} onChange={e => { setTravelFilter(e.target.value as TravelFilter); setSelected(new Set()); }}>
+                <option value="all">All</option>
+                {TRAVEL_FILTERS.map(f => (
+                  <option key={f} value={f}>{f === "0" ? "None" : f === "other" ? "Other amount" : dollars(Number(f))} ({travelTally.get(f) ?? 0})</option>
+                ))}
+              </select>
+            </label>
+          )}
           {mlh && (
             <label className="og-mlh-filter">
               <span>MLH consent</span>
@@ -369,7 +400,7 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
       )}
 
       {visible.length === 0 ? (
-        <p className="og-empty">{query || (mlh && mlhFilter !== "all") || attendanceFiltered || school !== "all" ? "Nobody matches that search." : tab === "draft" ? "No drafts." : `No ${VIEW_LABEL[tab].toLowerCase()} applications yet.`}</p>
+        <p className="og-empty">{query || (mlh && mlhFilter !== "all") || attendanceFiltered || travelFiltered || school !== "all" ? "Nobody matches that search." : tab === "draft" ? "No drafts." : `No ${VIEW_LABEL[tab].toLowerCase()} applications yet.`}</p>
       ) : (
         <div className="sp-table-wrap">
           <table className="sp-table og-table">
