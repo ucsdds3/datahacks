@@ -92,6 +92,12 @@ describe("trustedHeaders", () => {
     const forged = ["Authentication-Results: mx.google.com;", "       spf=fail smtp.mailfrom=a@example.com", "Authentication-Results: ppops.net; dkim=pass header.d=docusign.net; dmarc=pass", "Authentication-Results: mx.google.com; spf=pass smtp.mailfrom=a@mail11.docusign.net"].join("\r\n");
     expect(api.trustedHeaders(forged)).toBe(false);
   });
+  it("refuses a quoted sender name that ends in @docusign.net at another domain (post-merge review)", () => {
+    // SPF passes for evil.example; the envelope sender is "x@docusign.net "@evil.example.
+    expect(api.trustedHeaders(google('spf=pass (google.com: domain of "x@docusign.net "@evil.example designates 192.0.2.9 as permitted sender) smtp.mailfrom="x@docusign.net "@evil.example'))).toBe(false);
+    expect(api.trustedHeaders(google("spf=pass smtp.mailfrom=x@docusign.net@evil.example"))).toBe(false);
+    expect(api.trustedHeaders(google("spf=pass smtp.mailfrom=a@b@docusign.net"))).toBe(false);
+  });
   it("refuses when Gmail said nothing", () => {
     expect(api.trustedHeaders("Authentication-Results: ppops.net; dkim=pass header.d=docusign.net; dmarc=pass header.from=docusign.net")).toBe(false);
     expect(api.trustedHeaders("ARC-Authentication-Results: i=1; mx.google.com; spf=pass smtp.mailfrom=a@mail11.docusign.net")).toBe(false);

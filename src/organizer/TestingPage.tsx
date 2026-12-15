@@ -112,7 +112,7 @@ export default function TestingPage({ eventId, myEmail }: { eventId: string; myE
                       <td colSpan={4}>
                         {preview
                           ? <><strong>{preview.subject}</strong><EmailPreview html={preview.html} title={`Preview: ${test.label}`} /></>
-                          : <span className="sp-error">This email uses {"{{qr}}"}, and this sample person has no check-in code.</span>}
+                          : <span className="sp-error">This email uses {"{{code}}"} or {"{{qr}}"}, and this sample person has no check-in code.</span>}
                       </td>
                     </tr>
                   )}

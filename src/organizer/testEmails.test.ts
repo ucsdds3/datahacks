@@ -136,6 +136,9 @@ describe("a test copy", () => {
     expect(m.qrCode).toBe("DH27-H000");
     expect(m.html).toContain('src="cid:checkin-qr"');
     expect(testMessage("waitlisted-hacker", qr)).toBeNull();
+    // {{code}} too: a real send skips someone with no code rather than leave it blank.
+    expect(testMessage("waitlisted-hacker", { subject: "s", body: "Your check-in code is {{code}}." })).toBeNull();
+    expect(testMessage("accepted-mentor", { subject: "s", body: "Your check-in code is {{code}}." })!.text).toContain("Your check-in code is DH27-M000.");
   });
 
   it("has a key of its own each time that no real send's key can equal", () => {
