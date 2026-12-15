@@ -525,3 +525,12 @@ label.og-pass-row:hover, .og-pass-row.selected { background: #dfe6cf; }
 .og-travel-custom .sp-button { padding: 6px 12px; }
 .og-travel .og-hint { margin-top: 6px; font-size: 12px; }
 .og-travel .sp-error { margin: 6px 0 0; }
+
+/* Day of → Walk-ins */
+.og-walkins-switch { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.og-walkins-switch input { width: 18px; height: 18px; margin: 0; accent-color: var(--sp-accent); }
+.og-walkins-url { flex: 1 1 260px; min-width: 0; padding: 6px 10px; border: 2px solid #b0b9a3; background: #ecede2; font: 13px/1.4 ui-monospace, monospace; }
+.og-walkins-qr { display: inline-block; margin: 4px 0 12px; padding: 8px; background: #fff; border: 2px solid #b0b9a3; }
+.og-walkins .og-pass-date { white-space: normal; overflow-wrap: anywhere; }
+.og-walkins-state { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.og-walkins-state .og-badge { margin-left: 0; white-space: nowrap; }
