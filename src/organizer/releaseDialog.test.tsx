@@ -89,6 +89,30 @@ beforeEach(() => {
 });
 
 describe("ReleaseDialog", () => {
+  it("releases only the batch picked; the other batch stays staged and is never emailed", async () => {
+    const mixed = [
+      row("p1", "submitted", "accepted", { submitted_at: "2026-11-10T20:00:00Z" }),
+      row("p2", "submitted", "rejected", { submitted_at: "2026-11-30T20:00:00Z" }),
+      row("r1", "submitted", "accepted", { submitted_at: "2026-12-05T20:00:00Z" }),
+      row("r2", "submitted", "waitlisted", { submitted_at: "2026-12-12T20:00:00Z" }),
+    ];
+    fake.release = async targets => ({ released: targets.map(t => released(mixed.find(r => r.id === t.id)!)), notReleased: [] });
+    fake.fresh = mixed.map(r => (r.id.startsWith("p") ? { ...r, status: r.decision, decision_released_at: "2026-12-15T00:00:00Z" } : r)) as Row[];
+    open(mixed);
+    expect(screen.getByRole("button", { name: "Release 4 decisions" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Priority batch" }));
+    expect(screen.getAllByRole("listitem").map(li => li.textContent)).toEqual(["1 rejected hackers", "1 accepted hackers"]);
+    confirm("Release 2 decisions");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument());
+    expect(fake.releaseCalls).toEqual([[{ id: "p1", decision_version: 2 }, { id: "p2", decision_version: 2 }]]);
+    expect(fake.emailCalls.flatMap(c => c.ids).sort()).toEqual(["p1", "p2"]);
+  });
+
+  it("shows no batch picker when everyone staged is in one batch", () => {
+    open();
+    expect(screen.queryByRole("group", { name: "Batch to release" })).toBeNull();
+  });
+
   it("shows and releases exactly the staged decisions listed, by id and version, never drafts", async () => {
     open();
     expect(screen.getAllByRole("listitem").map(li => li.textContent)).toEqual(["3 rejected hackers", "1 waitlisted hackers"]);
