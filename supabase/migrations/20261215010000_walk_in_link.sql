@@ -3,13 +3,14 @@
 -- On the day, someone who never applied turns up. Until now an organizer had to get them to apply on
 -- the website, open Applications, review and accept them. This adds a separate, short path: the
 -- organizer switches on a secret link (Day of -> Walk-ins), the walk-in opens it on their phone,
--- answers a handful of questions, and is on the check-in roster with a code right away.
+-- gives their name, email and school, confirms they are 18 or older, and is on the check-in roster with a code right away.
 --
 -- How a walk-in exists without an account
 --   A walk-in is NOT an application and has no login. applications is built around a signed-in
 --   applicant (row-level security by user_id, decisions, emails, stats, MLH export, waitlist), and
 --   public.waivers is keyed by a profile. So a walk-in is:
---     public.walk_ins      what they typed on the form (organizers only, through the functions below)
+--     public.walk_ins      what they typed on the form: first name, last name, email, school, and
+--                          the 18+ box (organizers only, through the functions below)
 --     public.attendees     one roster row, application_id and user_id null, source = 'walk_in',
 --                          roles {hacker}, a normal hacker code from next_attendee_code
 --   Everything the desk does reads public.attendees by code, so check_in_by_code, undo_check_in,
@@ -102,9 +103,6 @@ create table if not exists public.walk_ins (
   email                   text not null,
   school                  text not null,
   is_18_plus              boolean not null,
-  emergency_contact_name  text not null,
-  emergency_contact_phone text not null,
-  dietary_restrictions    text,
   waiver_signed_at        timestamptz,
   waiver_source           text,
   waiver_recorded_by      uuid,
@@ -118,12 +116,6 @@ create table if not exists public.walk_ins (
     and email ~ '^[a-z0-9._+''-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$'),
   constraint walk_ins_school_check check (char_length(school) between 1 and 200 and school !~ '[\x01-\x1f\x7f]'),
   constraint walk_ins_is_18_plus_check check (is_18_plus),
-  constraint walk_ins_emergency_contact_name_check check (char_length(emergency_contact_name) between 1 and 200
-    and emergency_contact_name !~ '[\x01-\x1f\x7f]'),
-  -- As application_emergency_contact_phone_check.
-  constraint walk_ins_emergency_contact_phone_check check (emergency_contact_phone ~ '^(\(\d{3}\) \d{3}-\d{4}|\+\d{7,15})$'),
-  constraint walk_ins_dietary_restrictions_check check (dietary_restrictions is null
-    or (char_length(dietary_restrictions) between 1 and 300 and dietary_restrictions !~ '[\x01-\x1f\x7f]')),
   constraint walk_ins_waiver_source_check check (waiver_source is null or waiver_source in ('docusign_inbox', 'manual')),
   constraint walk_ins_waiver_check check ((waiver_signed_at is null) = (waiver_source is null)),
   constraint walk_ins_waiver_note_check check (waiver_note is null or char_length(waiver_note) <= 500)
@@ -228,15 +220,12 @@ grant execute on function public.walk_in_link_open(text) to anon, authenticated,
 
 
 create or replace function public.submit_walk_in(
-  p_token                   text,
-  p_first_name              text,
-  p_last_name               text,
-  p_email                   text,
-  p_school                  text,
-  p_is_18_plus              boolean,
-  p_emergency_contact_name  text,
-  p_emergency_contact_phone text,
-  p_dietary_restrictions    text default null
+  p_token      text,
+  p_first_name text,
+  p_last_name  text,
+  p_email      text,
+  p_school     text,
+  p_is_18_plus boolean
 ) returns jsonb
   language plpgsql security definer
   set search_path to 'public'
@@ -247,9 +236,6 @@ declare
   v_last   text := btrim(coalesce(p_last_name, ''));
   v_email  text := lower(btrim(coalesce(p_email, '')));
   v_school text := btrim(coalesce(p_school, ''));
-  v_ec     text := btrim(coalesce(p_emergency_contact_name, ''));
-  v_phone  text := btrim(coalesce(p_emergency_contact_phone, ''));
-  v_diet   text := nullif(btrim(coalesce(p_dietary_restrictions, '')), '');
   v_field  text;
   v_code   text;
   v_att    uuid;
@@ -276,9 +262,6 @@ begin
     when char_length(v_email) > 254 or v_email !~ '^[a-z0-9._+''-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$' then 'email'
     when v_school = '' or char_length(v_school) > 200 or v_school ~ '[\x01-\x1f\x7f]' then 'school'
     when p_is_18_plus is not true then 'is_18_plus'
-    when v_ec = '' or char_length(v_ec) > 200 or v_ec ~ '[\x01-\x1f\x7f]' then 'emergency_contact_name'
-    when v_phone !~ '^(\(\d{3}\) \d{3}-\d{4}|\+\d{7,15})$' then 'emergency_contact_phone'
-    when v_diet is not null and (char_length(v_diet) > 300 or v_diet ~ '[\x01-\x1f\x7f]') then 'dietary_restrictions'
   end;
   if v_field is not null then
     return jsonb_build_object('status', 'invalid', 'field', v_field);
@@ -318,15 +301,14 @@ begin
   values (l.event_id, null, null, v_code, v_first || ' ' || v_last, v_email, array['hacker'], v_school, 'walk_in')
   returning id into v_att;
 
-  insert into public.walk_ins (event_id, attendee_id, first_name, last_name, email, school, is_18_plus,
-                               emergency_contact_name, emergency_contact_phone, dietary_restrictions)
-  values (l.event_id, v_att, v_first, v_last, v_email, v_school, true, v_ec, v_phone, v_diet);
+  insert into public.walk_ins (event_id, attendee_id, first_name, last_name, email, school, is_18_plus)
+  values (l.event_id, v_att, v_first, v_last, v_email, v_school, true);
 
   return jsonb_build_object('status', 'ok', 'code', v_code);
 end $$;
 
-revoke all on function public.submit_walk_in(text, text, text, text, text, boolean, text, text, text) from public, anon, authenticated;
-grant execute on function public.submit_walk_in(text, text, text, text, text, boolean, text, text, text) to anon, authenticated, service_role;
+revoke all on function public.submit_walk_in(text, text, text, text, text, boolean) from public, anon, authenticated;
+grant execute on function public.submit_walk_in(text, text, text, text, text, boolean) to anon, authenticated, service_role;
 
 
 -- 4. Organizers ---------------------------------------------------------------
@@ -351,9 +333,6 @@ begin
       select jsonb_agg(jsonb_build_object(
                'id', w.id, 'attendee_id', w.attendee_id, 'code', t.code,
                'name', w.first_name || ' ' || w.last_name, 'email', w.email, 'school', w.school,
-               'emergency_contact_name', w.emergency_contact_name,
-               'emergency_contact_phone', w.emergency_contact_phone,
-               'dietary_restrictions', w.dietary_restrictions,
                'created_at', w.created_at, 'checked_in_at', t.checked_in_at,
                'waiver_signed_at', w.waiver_signed_at)
              order by w.created_at desc, w.id)

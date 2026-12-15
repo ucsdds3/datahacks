@@ -147,8 +147,7 @@ export default function WalkInsCard({ eventId, onChanged }: { eventId: string; o
                 <span className="og-pass-who"><strong>{w.name}</strong></span>
                 <span className="og-pass-email">{w.email}</span>
                 <span className="og-pass-date">
-                  {[w.code, w.school, `registered ${eventTime(w.created_at)}`, w.dietary_restrictions && `diet: ${w.dietary_restrictions}`,
-                    `emergency: ${w.emergency_contact_name} ${w.emergency_contact_phone}`].filter(Boolean).join(" · ")}
+                  {[w.code, w.school, `registered ${eventTime(w.created_at)}`].join(" · ")}
                 </span>
                 <span className="og-pass-resend-cell og-walkins-state">
                   <span className={`og-badge ${w.checked_in_at ? "accepted" : "waitlisted"}`}>{w.checked_in_at ? "Checked in" : "Not checked in"}</span>

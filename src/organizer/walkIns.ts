@@ -18,9 +18,6 @@ export type WalkIn = {
   name: string;
   email: string;
   school: string;
-  emergency_contact_name: string;
-  emergency_contact_phone: string;
-  dietary_restrictions: string | null;
   created_at: string;
   checked_in_at: string | null;
   waiver_signed_at: string | null;

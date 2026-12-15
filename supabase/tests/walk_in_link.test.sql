@@ -63,7 +63,7 @@ select pg_temp.expect('setup: one roster row (Ada)', (select count(*)::text from
 -- submit_walk_in as the public page calls it (anon). Only the token and email vary.
 create function pg_temp.submit(p_token text, p_email text, p_first text default 'Wren', p_adult text default 'true') returns text language sql as $f$
   select pg_temp.q_as(null, 'anon', format(
-    $q$select submit_walk_in(%L, %L, 'Walker', %L, 'Example State University', %s, 'Pat Walker', '(858) 555-0142', 'Vegetarian')::text$q$,
+    $q$select submit_walk_in(%L, %L, 'Walker', %L, 'Example State University', %s)::text$q$,
     p_token, p_first, p_email, p_adult))
 $f$;
 create function pg_temp.set_link(p_sub uuid, p_event uuid, p_args text) returns jsonb language sql as $f$
@@ -112,7 +112,7 @@ select pg_temp.expect('the link is open, with the event''s name',
   pg_temp.q_as(null, 'anon', format('select walk_in_link_open(%L)::text', :'tok')), '{"open": true, "event_name": "DataHacks 2027"}');
 select pg_temp.expect('a wrong token is closed', pg_temp.submit(:'guess', 'wren@example.com'), '{"status": "closed"}');
 select pg_temp.expect('a null token is closed',
-  pg_temp.q_as(null, 'anon', $q$select submit_walk_in(null, 'A', 'B', 'a@example.com', 'S', true, 'C', '(858) 555-0142')::text$q$), '{"status": "closed"}');
+  pg_temp.q_as(null, 'anon', $q$select submit_walk_in(null, 'A', 'B', 'a@example.com', 'S', true)::text$q$), '{"status": "closed"}');
 select pg_temp.expect('the stored hash is not a token', pg_temp.submit((select token_sha256 from walk_in_links where event_id = :'dh27'), 'wren@example.com'), '{"status": "closed"}');
 
 -- 4. Validation: the field at fault, and nothing saved.
@@ -122,9 +122,15 @@ select pg_temp.expect('no first name', pg_temp.submit(:'tok', 'wren@example.com'
 select pg_temp.expect('a first name over 100 characters', pg_temp.submit(:'tok', 'wren@example.com', repeat('a', 101)), '{"field": "first_name", "status": "invalid"}');
 select pg_temp.expect('18+ not ticked', pg_temp.submit(:'tok', 'wren@example.com', 'Wren', 'false'), '{"field": "is_18_plus", "status": "invalid"}');
 select pg_temp.expect('18+ missing', pg_temp.submit(:'tok', 'wren@example.com', 'Wren', 'null'), '{"field": "is_18_plus", "status": "invalid"}');
-select pg_temp.expect('a bad phone',
-  pg_temp.q_as(null, 'anon', format($q$select submit_walk_in(%L, 'Wren', 'Walker', 'wren@example.com', 'S', true, 'Pat', '555-0142')::text$q$, :'tok')),
-  '{"field": "emergency_contact_phone", "status": "invalid"}');
+select pg_temp.expect('no school',
+  pg_temp.q_as(null, 'anon', format($q$select submit_walk_in(%L, 'Wren', 'Walker', 'wren@example.com', ' ', true)::text$q$, :'tok')),
+  '{"field": "school", "status": "invalid"}');
+select pg_temp.expect('the old nine-argument form is gone',
+  pg_temp.q_as(null, 'anon', format($q$select submit_walk_in(%L, 'Wren', 'Walker', 'wren@example.com', 'S', true, 'Pat', '(858) 555-0142', 'none')::text$q$, :'tok')),
+  '42883: %');
+select pg_temp.expect('walk_ins holds only identifying columns',
+  (select string_agg(column_name, ',' order by ordinal_position) from information_schema.columns where table_schema = 'public' and table_name = 'walk_ins'),
+  'id,event_id,attendee_id,first_name,last_name,email,school,is_18_plus,waiver_signed_at,waiver_source,waiver_recorded_by,waiver_note,created_at');
 select pg_temp.expect('nothing saved by refused submissions', (select count(*)::text from walk_ins), '0');
 
 -- 5. A walk-in: on the roster as a hacker with a code, no application, no account.
@@ -134,8 +140,8 @@ select pg_temp.expect('roster row: walk_in, hacker, no application or account, s
           || ' ' || (is_18_plus_on_event_day is null)::text || ' ' || (checked_in_at is null)::text from attendees where code = 'DH27-H002'),
   'walk_in {hacker} true true Wren Walker | wren@example.com | Example State University true true');
 select pg_temp.expect('walk-in row keeps the form',
-  (select first_name || ' ' || last_name || ' ' || is_18_plus::text || ' ' || emergency_contact_name || ' ' || emergency_contact_phone || ' ' || dietary_restrictions from walk_ins where email = 'wren@example.com'),
-  'Wren Walker true Pat Walker (858) 555-0142 Vegetarian');
+  (select first_name || ' ' || last_name || ' ' || email || ' ' || school || ' ' || is_18_plus::text from walk_ins where email = 'wren@example.com'),
+  'Wren Walker wren@example.com Example State University true');
 select pg_temp.expect('no application was made', (select count(*)::text from applications), '3');
 select pg_temp.expect('no account was made', (select count(*)::text from profiles), '6');
 
@@ -167,7 +173,7 @@ select pg_temp.expect('anon cannot read the link',
 select pg_temp.expect('an organizer cannot read the link''s hash',
   pg_temp.q_as(:org, 'authenticated', 'select count(*)::text from walk_in_links'), '42501: permission denied%');
 select pg_temp.expect('anon cannot insert a walk-in',
-  pg_temp.q_as(null, 'anon', $q$insert into walk_ins (event_id, attendee_id, first_name, last_name, email, school, is_18_plus, emergency_contact_name, emergency_contact_phone) select event_id, attendee_id, 'x', 'y', 'z@example.com', 's', true, 'c', '(858) 555-0142' from walk_ins returning id::text$q$),
+  pg_temp.q_as(null, 'anon', $q$insert into walk_ins (event_id, attendee_id, first_name, last_name, email, school, is_18_plus) select event_id, attendee_id, 'x', 'y', 'z@example.com', 's', true from walk_ins returning id::text$q$),
   '42501: permission denied%');
 select pg_temp.expect('anon cannot read the roster', pg_temp.q_as(null, 'anon', 'select count(*)::text from attendees'), '42501: permission denied%');
 select pg_temp.expect('anon cannot call the helpers',

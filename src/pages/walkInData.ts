@@ -1,5 +1,3 @@
-import { isValidPhone, storedPhone } from "@/staff-portal/formFields";
-
 /**
  * The public walk-in page's data (/walkin?k=<secret>, WalkIn.tsx): two calls to
  * the database (supabase/migrations/*_walk_in_link.sql), walk_in_link_open and
@@ -24,20 +22,16 @@ export type WalkInForm = {
   email: string;
   school: string;
   is_18_plus: boolean;
-  emergency_contact_name: string;
-  emergency_contact_phone: string;
-  dietary_restrictions: string;
 };
 
 export type WalkInField = keyof WalkInForm;
 
 export const EMPTY_FORM: WalkInForm = {
   first_name: "", last_name: "", email: "", school: "", is_18_plus: false,
-  emergency_contact_name: "", emergency_contact_phone: "", dietary_restrictions: "",
 };
 
 /** The database's limits (walk_ins_*_check). */
-export const MAX = { name: 100, email: 254, school: 200, contact: 200, dietary: 300 } as const;
+export const MAX = { name: 100, email: 254, school: 200 } as const;
 
 // As walk_ins_email_check (the database lower-cases it first).
 const EMAIL = /^[a-z0-9._+'-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
@@ -52,9 +46,6 @@ const MESSAGES: Record<WalkInField, string> = {
   email: "Enter a valid email address.",
   school: "Enter your school.",
   is_18_plus: "You must be 18 or older to take part.",
-  emergency_contact_name: "Enter your emergency contact's name.",
-  emergency_contact_phone: "Enter a 10-digit phone number, or + and the country code for a number outside the US and Canada.",
-  dietary_restrictions: `Keep this under ${MAX.dietary} characters, on one line.`,
 };
 
 /** What a field at fault says: the form's own check and the database's `invalid` answer use the same words. */
@@ -74,10 +65,6 @@ export function validate(form: WalkInForm): Problem | null {
   const email = form.email.trim().toLowerCase();
   if (email.length > MAX.email || !EMAIL.test(email)) return bad("email");
   if (!line(form.school, MAX.school)) return bad("school");
-  if (!line(form.emergency_contact_name, MAX.contact)) return bad("emergency_contact_name");
-  if (!isValidPhone(form.emergency_contact_phone)) return bad("emergency_contact_phone");
-  const diet = form.dietary_restrictions.trim();
-  if (diet.length > MAX.dietary || CONTROL.test(diet)) return bad("dietary_restrictions");
   if (!form.is_18_plus) return bad("is_18_plus");
   return null;
 }
@@ -116,9 +103,6 @@ export const submitArgs = (token: string, form: WalkInForm) => ({
   p_email: form.email.trim().toLowerCase(),
   p_school: form.school.trim(),
   p_is_18_plus: form.is_18_plus,
-  p_emergency_contact_name: form.emergency_contact_name.trim(),
-  p_emergency_contact_phone: storedPhone(form.emergency_contact_phone),
-  p_dietary_restrictions: form.dietary_restrictions.trim() || null,
 });
 
 export async function submitWalkIn(token: string, form: WalkInForm): Promise<SubmitResult> {

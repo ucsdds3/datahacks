@@ -32,8 +32,7 @@ const TOKEN = "0123456789abcdef".repeat(4);
 const TOKEN2 = "fedcba9876543210".repeat(4);
 const person = (n: number, extra: Partial<WalkIn> = {}): WalkIn => ({
   id: `walk-${n}`, attendee_id: `att-${n}`, code: `DH27-H40${n}`, name: `Walker ${n}`, email: `walker${n}@example.com`,
-  school: "Example State University", emergency_contact_name: "Pat Walker", emergency_contact_phone: "(858) 555-0142",
-  dietary_restrictions: null, created_at: "2027-01-16T18:00:00Z", checked_in_at: null, waiver_signed_at: null, ...extra,
+  school: "Example State University", created_at: "2027-01-16T18:00:00Z", checked_in_at: null, waiver_signed_at: null, ...extra,
 });
 
 let state: WalkInOverview;
@@ -198,7 +197,7 @@ describe("Day of → Walk-ins", () => {
   it("lists who used the link, with check-in and waiver like everyone else's", async () => {
     state = {
       ...state, enabled: true, has_link: true,
-      walk_ins: [person(1, { checked_in_at: "2027-01-16T18:05:00Z", waiver_signed_at: "2027-01-16T18:04:00Z", dietary_restrictions: "Vegetarian" }), person(2)],
+      walk_ins: [person(1, { checked_in_at: "2027-01-16T18:05:00Z", waiver_signed_at: "2027-01-16T18:04:00Z" }), person(2)],
     };
     show();
     const rows = within(await screen.findByRole("list", { name: "Walk-ins" })).getAllByRole("listitem");
@@ -207,7 +206,8 @@ describe("Day of → Walk-ins", () => {
     expect(rows[0]).toHaveTextContent("Walker 1");
     expect(rows[0]).toHaveTextContent("walker1@example.com");
     expect(rows[0]).toHaveTextContent("DH27-H401");
-    expect(rows[0]).toHaveTextContent("diet: Vegetarian");
+    expect(rows[0]).toHaveTextContent("Example State University");
+    expect(rows[0]).not.toHaveTextContent(/emergency|diet/i);
     expect(rows[0]).toHaveTextContent("Checked in");
     expect(rows[0]).toHaveTextContent("Waiver");
     expect(within(rows[0]).queryByRole("button")).toBeNull();

@@ -9,7 +9,6 @@ import { DOCUSIGN } from "@/staff-portal/config";
 const TOKEN = "0123456789abcdef".repeat(4);
 const GOOD: WalkInForm = {
   first_name: " Wren ", last_name: "Walker", email: " Wren@Example.com ", school: "Example State University", is_18_plus: true,
-  emergency_contact_name: "Pat Walker", emergency_contact_phone: "(858) 555-0142", dietary_restrictions: "",
 };
 
 describe("the walk-in form's rules", () => {
@@ -23,9 +22,6 @@ describe("the walk-in form's rules", () => {
     expect(validate({ ...GOOD, email: "wren" })?.field).toBe("email");
     expect(validate({ ...GOOD, email: "wren@example.com,other@example.com" })?.field).toBe("email");
     expect(validate({ ...GOOD, school: "" })?.field).toBe("school");
-    expect(validate({ ...GOOD, emergency_contact_name: "" })?.field).toBe("emergency_contact_name");
-    expect(validate({ ...GOOD, emergency_contact_phone: "555-0142" })?.field).toBe("emergency_contact_phone");
-    expect(validate({ ...GOOD, dietary_restrictions: "x".repeat(301) })?.field).toBe("dietary_restrictions");
     expect(validate({ ...GOOD, is_18_plus: false })).toEqual({ field: "is_18_plus", message: "You must be 18 or older to take part." });
   });
 
@@ -34,16 +30,10 @@ describe("the walk-in form's rules", () => {
     expect(validate({ ...GOOD, school: "Example\tUniversity" })?.field).toBe("school");
   });
 
-  it("takes an international emergency number and stores it without spaces", () => {
-    const form = { ...GOOD, emergency_contact_phone: "+44 20 7946 0958" };
-    expect(validate(form)).toBeNull();
-    expect(submitArgs(TOKEN, form).p_emergency_contact_phone).toBe("+442079460958");
-  });
-
-  it("sends trimmed values, a lower-case email, and null for no dietary answer", () => {
+  it("sends exactly the identifying fields, trimmed, with a lower-case email", () => {
     expect(submitArgs(TOKEN, GOOD)).toEqual({
       p_token: TOKEN, p_first_name: "Wren", p_last_name: "Walker", p_email: "wren@example.com", p_school: "Example State University",
-      p_is_18_plus: true, p_emergency_contact_name: "Pat Walker", p_emergency_contact_phone: "(858) 555-0142", p_dietary_restrictions: null,
+      p_is_18_plus: true,
     });
   });
 
@@ -83,8 +73,6 @@ describe("the walk-in page", () => {
     fireEvent.change(screen.getByLabelText(/Last name/), { target: { value: "Walker" } });
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "Wren@Example.com" } });
     fireEvent.change(screen.getByLabelText("School"), { target: { value: "Example State University" } });
-    fireEvent.change(screen.getByLabelText("Emergency contact's name"), { target: { value: "Pat Walker" } });
-    fireEvent.change(screen.getByLabelText("Emergency contact's phone number"), { target: { value: "8585550142" } });
   };
   const submits = () => calls.filter(c => c.name === "submit_walk_in");
 
@@ -105,7 +93,7 @@ describe("the walk-in page", () => {
     open();
     await screen.findByRole("heading", { name: "Walk-in registration" });
     expect(screen.getByText("DataHacks 2027")).toBeInTheDocument();
-    expect(screen.getAllByRole("textbox").map(i => i.id)).toEqual(["wk-first", "wk-last", "wk-email", "wk-school", "wk-ec-name", "wk-ec-phone", "wk-diet"]);
+    expect(screen.getAllByRole("textbox").map(i => i.id)).toEqual(["wk-first", "wk-last", "wk-email", "wk-school"]);
     expect(screen.getAllByRole("checkbox")).toHaveLength(1);
     expect(screen.getByRole("checkbox", { name: "I am 18 or older" })).not.toBeChecked();
   });
@@ -136,7 +124,8 @@ describe("the walk-in page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Register" }));
     expect(await screen.findByRole("heading", { name: "You're registered" })).toBeInTheDocument();
     expect(submits()).toHaveLength(1);
-    expect(submits()[0].body).toMatchObject({ p_token: TOKEN, p_email: "wren@example.com", p_is_18_plus: true, p_emergency_contact_phone: "(858) 555-0142" });
+    expect(submits()[0].body).toMatchObject({ p_token: TOKEN, p_email: "wren@example.com", p_is_18_plus: true });
+    expect(Object.keys(submits()[0].body).sort()).toEqual(["p_email", "p_first_name", "p_is_18_plus", "p_last_name", "p_school", "p_token"]);
     expect(screen.getByTestId("walkin-code")).toHaveTextContent("DH27-H412");
     expect(screen.getByRole("img", { name: "Check-in code DH27-H412" })).toBeInTheDocument();
     const waiver = screen.getByRole("link", { name: /Sign the waiver/ });

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { ExternalLink, PenLine } from "lucide-react";
 import { EndSky } from "@/staff-portal/EndSky";
-import { PhoneInput } from "@/staff-portal/formFields";
 import { powerFormLink, powerFormOpen } from "@/staff-portal/powerForm";
 import QrSvg from "@/components/QrSvg";
 import {
@@ -15,7 +14,7 @@ import "./walk-in.css";
 
 /**
  * The walk-in page (/walkin?k=<secret>): someone who turns up on the day without
- * having applied fills in a short form and is on the check-in roster at once,
+ * having applied gives their name, email and school and is on the check-in roster at once,
  * with a code to show at the desk and the waiver to sign. No sign-in. The link
  * only works while an organizer has it switched on (Day of -> Walk-ins).
  *
@@ -32,7 +31,6 @@ type Stage =
 
 const FIELD_ID: Record<WalkInField, string> = {
   first_name: "wk-first", last_name: "wk-last", email: "wk-email", school: "wk-school", is_18_plus: "wk-adult",
-  emergency_contact_name: "wk-ec-name", emergency_contact_phone: "wk-ec-phone", dietary_restrictions: "wk-diet",
 };
 
 export default function WalkIn() {
@@ -172,18 +170,6 @@ function Form({ token, eventName, onDone, onDesk, onClosed }: {
           <label className={cls("school")}>School
             <input autoComplete="organization" maxLength={MAX.school} value={form.school} onChange={e => set("school", e.target.value)} {...mark("school")} />
             {message("school")}
-          </label>
-          <label className={cls("emergency_contact_name")}>Emergency contact's name
-            <input maxLength={MAX.contact} value={form.emergency_contact_name} onChange={e => set("emergency_contact_name", e.target.value)} {...mark("emergency_contact_name")} />
-            {message("emergency_contact_name")}
-          </label>
-          <label htmlFor={FIELD_ID.emergency_contact_phone} className={cls("emergency_contact_phone")}>Emergency contact's phone number
-            <PhoneInput value={form.emergency_contact_phone} onChange={v => set("emergency_contact_phone", v)} {...mark("emergency_contact_phone")} />
-            {message("emergency_contact_phone")}
-          </label>
-          <label className={cls("dietary_restrictions")}>Food allergies or dietary restrictions <span>(optional)</span>
-            <input maxLength={MAX.dietary} placeholder="Leave blank if none" value={form.dietary_restrictions} onChange={e => set("dietary_restrictions", e.target.value)} {...mark("dietary_restrictions")} />
-            {message("dietary_restrictions")}
           </label>
           <label className={cls("is_18_plus", "sp-check")}>
             <input type="checkbox" checked={form.is_18_plus} onChange={e => set("is_18_plus", e.target.checked)} {...mark("is_18_plus")} />
