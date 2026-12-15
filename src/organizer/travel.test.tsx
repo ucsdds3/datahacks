@@ -26,7 +26,10 @@ import { TravelAmount, TravelCounter } from "./TravelControls";
 import { canBeReimbursed, isEastCoast, suggestTravel, travelCounts, travelFor } from "./travel";
 import type { Row, Travel } from "./types";
 
-const amount = (effective: number, suggested = effective): Travel => ({ suggested, override: effective === suggested ? null : effective, effective });
+/** An amount an organizer saved (only those count), next to what was suggested. */
+const amount = (effective: number, suggested = effective): Travel => ({ suggested, override: effective, effective });
+/** Nothing saved: the suggestion is only a hint, and the amount is $0. */
+const unset = (suggested: number): Travel => ({ suggested, override: null, effective: 0 });
 
 let n = 0;
 const row = (extra: Partial<Row> = {}): Row =>
@@ -84,6 +87,10 @@ describe("the suggested amount (a copy of the database's rule, for ?preview)", (
     expect(canBeReimbursed(asked(null, null, { school: "University of San Diego" }))).toBe(true);
     expect(travelFor(asked("Over 500 miles", "Boston", { school: "UC San Diego" }), 100)).toBeNull();
     expect(travelFor(asked("Over 500 miles", "Boston"), 0)).toEqual({ suggested: 150, override: 0, effective: 0 });
+    // Only a saved amount counts: with none, the suggestion is a hint and the amount is $0, as in the database.
+    expect(travelFor(asked("Over 500 miles", "Boston"), null)).toEqual({ suggested: 150, override: null, effective: 0 });
+    expect(travelFor(asked("Over 500 miles", "Boston"), undefined)).toEqual({ suggested: 150, override: null, effective: 0 });
+    expect(travelFor(asked("Over 500 miles", "Boston"), 150)).toEqual({ suggested: 150, override: 150, effective: 150 });
   });
 
   // The same lists as supabase/tests/travel_reimbursement.test.sql.
@@ -101,8 +108,8 @@ describe("the suggested amount (a copy of the database's rule, for ?preview)", (
 });
 
 describe("the counter above the Hackers table", () => {
-  it("has the caps in config: 19 at $50, 10 at $100, 6 at $150", () => {
-    expect(TRAVEL_REIMBURSEMENT_TIERS).toEqual([{ amount: 50, cap: 19 }, { amount: 100, cap: 10 }, { amount: 150, cap: 6 }]);
+  it("has the caps in config: 19 at $50, 10 at $100, 7 at $150", () => {
+    expect(TRAVEL_REIMBURSEMENT_TIERS).toEqual([{ amount: 50, cap: 19 }, { amount: 100, cap: 10 }, { amount: 150, cap: 7 }]);
   });
 
   it("counts accepted hackers (staged or released) by the amount that counts", () => {
@@ -111,6 +118,7 @@ describe("the counter above the Hackers table", () => {
       staged(amount(100)), released(amount(150)),
       staged(amount(75, 150)), released(amount(400, 100)),                   // custom amounts
       staged(amount(0, 150)), staged(amount(0)), released(null), staged(null), // none, UCSD or didn't ask
+      staged(unset(150)), released(unset(50)),                                // nothing saved: the suggestion doesn't count
       row({ travel: amount(150) }),                                           // applied, not accepted
       row({ decision: "waitlisted", travel: amount(150) }),
       row({ status: "accepted", decision: "rejected", travel: amount(150) }), // released as accepted, now picked to reject
@@ -122,7 +130,7 @@ describe("the counter above the Hackers table", () => {
       row({ decision: "accepted" }),                                          // amounts not loaded
     ];
     expect(travelCounts(rows)).toEqual({
-      tiers: [{ amount: 50, cap: 19, count: 3 }, { amount: 100, cap: 10, count: 1 }, { amount: 150, cap: 6, count: 1 }],
+      tiers: [{ amount: 50, cap: 19, count: 3 }, { amount: 100, cap: 10, count: 1 }, { amount: 150, cap: 7, count: 1 }],
       other: 2,
     });
   });
@@ -131,23 +139,23 @@ describe("the counter above the Hackers table", () => {
     const rows = [
       ...Array.from({ length: 7 }, () => staged(amount(50))),
       ...Array.from({ length: 3 }, () => released(amount(100))),
-      ...Array.from({ length: 6 }, () => staged(amount(150))),
+      ...Array.from({ length: 7 }, () => staged(amount(150))),
       staged(amount(75, 50)),
     ];
     render(<TravelCounter rows={rows} />);
     const counter = screen.getByRole("group", { name: "Travel reimbursement for accepted hackers" });
     expect(counter.textContent).toContain("$50: 7 of 19");
     expect(counter.textContent).toContain("$100: 3 of 10");
-    expect(counter.textContent).toContain("$150: 6 of 6 (full)");
+    expect(counter.textContent).toContain("$150: 7 of 7 (full)");
     expect(counter.textContent).toContain("Other: 1");
-    expect(within(counter).getByText("6 of 6").parentElement!.className).toContain("full");
+    expect(within(counter).getByText("7 of 7").parentElement!.className).toContain("full");
     expect(within(counter).getByText("7 of 19").parentElement!.className).not.toContain("full");
   });
 
   it("says how far over a tier is", () => {
-    render(<TravelCounter rows={Array.from({ length: 8 }, () => staged(amount(150)))} />);
-    const tier = screen.getByText("8 of 6").parentElement!;
-    expect(tier.textContent).toBe("$150: 8 of 6 (2 over)");
+    render(<TravelCounter rows={Array.from({ length: 9 }, () => staged(amount(150)))} />);
+    const tier = screen.getByText("9 of 7").parentElement!;
+    expect(tier.textContent).toBe("$150: 9 of 7 (2 over)");
     expect(tier.className).toContain("full");
   });
 });
@@ -158,7 +166,7 @@ describe("the Hackers table", () => {
   it("shows the counter for every accepted hacker, whatever tab or school filter is showing", () => {
     render(<ApplicationsTable kind="hacker" rows={[staged(amount(50)), released(amount(150)), row({ travel: amount(150) }), row({ school: "UC San Diego", travel: null })]} onChanged={() => {}} />);
     expect(counter()!.textContent).toContain("$50: 1 of 19");
-    expect(counter()!.textContent).toContain("$150: 1 of 6");
+    expect(counter()!.textContent).toContain("$150: 1 of 7");
     fireEvent.click(screen.getByRole("button", { name: "UCSD" }));
     expect(counter()!.textContent).toContain("$50: 1 of 19");
   });
@@ -175,12 +183,26 @@ describe("the Hackers table", () => {
 describe("the drawer's amount dropdown", () => {
   const select = () => screen.getByLabelText("Most they can be reimbursed for travel") as HTMLSelectElement;
 
-  it("starts on the suggestion and offers none, the three tiers and a custom amount", () => {
-    render(<TravelAmount eventId="event-1" row={row({ travel: amount(100) })} onChanged={() => {}} />);
-    expect(select().value).toBe("100");
+  it("starts on None with nothing saved, marks the suggestion, and offers the three tiers and a custom amount", () => {
+    render(<TravelAmount eventId="event-1" row={row({ travel: unset(100) })} onChanged={() => {}} />);
+    expect(select().value).toBe("0");
     expect([...select().options].map(o => o.textContent)).toEqual(["None", "$50", "$100 (suggested)", "$150", "Custom amount…"]);
     expect(screen.queryByLabelText("Custom amount in dollars")).toBeNull();
-    expect(screen.getByRole("status").textContent).toContain("Suggested from how far they're traveling.");
+  });
+
+  it("starts on a saved amount, the suggested one included", () => {
+    render(<TravelAmount eventId="event-1" row={row({ travel: amount(100) })} onChanged={() => {}} />);
+    expect(select().value).toBe("100");
+    expect(select().selectedOptions[0].textContent).toBe("$100 (suggested)");
+  });
+
+  it("has no explaining sentences under it", () => {
+    for (const travel of [unset(100), amount(100), amount(0, 100), amount(75, 100)]) {
+      const { unmount } = render(<TravelAmount eventId="event-1" row={row({ travel })} onChanged={() => {}} />);
+      expect(screen.getByRole("status").textContent).toBe("");
+      expect(document.body.textContent).not.toMatch(/Suggested from|acceptance email|Set by an organizer/);
+      unmount();
+    }
   });
 
   it("shows nothing for someone who can't be reimbursed", () => {
@@ -197,7 +219,6 @@ describe("the drawer's amount dropdown", () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     expect(fake.rpcCalls).toEqual([{ fn: "set_travel_reimbursement", args: { p_event_id: "event-1", p_application_id: r.id, p_amount: 150 } }]);
     expect(select().value).toBe("150");
-    expect(screen.getByRole("status").textContent).toContain("Set by an organizer (the suggestion was $100).");
   });
 
   it("saves None as $0", async () => {
@@ -207,17 +228,19 @@ describe("the drawer's amount dropdown", () => {
     fireEvent.change(select(), { target: { value: "0" } });
     await waitFor(() => expect(select().value).toBe("0"));
     expect(fake.rpcCalls[0].args.p_amount).toBe(0);
-    expect(screen.getByRole("status").textContent).toContain("won't mention reimbursement");
   });
 
-  it("picking the suggested amount goes back to following the suggestion", async () => {
-    const r = row({ travel: amount(50, 100) });
-    fake.reply = { id: r.id, suggested: 100, override: null, effective: 100 };
-    render(<TravelAmount eventId="event-1" row={r} onChanged={() => {}} />);
-    expect(select().value).toBe("50");
-    fireEvent.change(select(), { target: { value: "100" } });
-    await waitFor(() => expect(select().value).toBe("100"));
-    expect(fake.rpcCalls[0].args.p_amount).toBeNull();
+  it("picking the suggested amount saves that amount, never 'no amount'", async () => {
+    for (const travel of [amount(50, 100), unset(100)]) {
+      fake.rpcCalls = [];
+      const r = row({ travel });
+      fake.reply = { id: r.id, suggested: 100, override: 100, effective: 100 };
+      const { unmount } = render(<TravelAmount eventId="event-1" row={r} onChanged={() => {}} />);
+      fireEvent.change(select(), { target: { value: "100" } });
+      await waitFor(() => expect(select().value).toBe("100"));
+      expect(fake.rpcCalls).toEqual([{ fn: "set_travel_reimbursement", args: { p_event_id: "event-1", p_application_id: r.id, p_amount: 100 } }]);
+      unmount();
+    }
   });
 
   it("takes a custom whole-dollar amount, and refuses anything else", async () => {
@@ -259,7 +282,9 @@ describe("the drawer's amount dropdown", () => {
   it("warns that a change won't reach someone already emailed", () => {
     const r = released(amount(100));
     render(<TravelAmount eventId="event-1" row={{ ...r, decision_emailed_at: "2026-12-01T00:01:00Z" }} onChanged={() => {}} />);
-    expect(screen.getByRole("status").textContent).toContain("already gone out");
+    expect(screen.getByRole("status").textContent).toContain("Already emailed");
+    expect(screen.getByRole("button", { name: "About changing this amount" })).toBeInTheDocument();
+    expect(document.body.textContent).toContain("a change here isn't sent to them");
   });
 });
 
@@ -286,6 +311,11 @@ describe("the {{travel}} placeholder", () => {
   });
 
   it("tells someone who asked and gets nothing that there is none", () => {
+    expect(TRAVEL_NONE_SENTENCE).toBe("We received many competitive applications this year, and unfortunately we aren't able to offer you travel reimbursement. We'd still love to see you at DataHacks.");
+    // Nothing saved for someone who asked is $0: the suggestion is never promised.
+    const notSet = fillTemplate(DEFAULT_TEMPLATES["accepted:hacker"].body, varsFor(released(unset(150))));
+    expect(notSet).toContain(TRAVEL_NONE_SENTENCE);
+    expect(notSet).not.toContain("eligible for up to");
     expect(travelLine(null)).toBe("");
     expect(travelLine(100)).toBe(travelSentence(100));
     expect(travelLine(0)).toBe(TRAVEL_NONE_SENTENCE);

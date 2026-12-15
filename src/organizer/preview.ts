@@ -43,7 +43,7 @@ const base: Omit<Application, "id" | "applicant_type" | "status" | "first_name" 
 
 /** A whole sample application plus its roster fields; the tables only get the list columns of it. */
 type Sample = Application & Pick<Row, "code" | "checkedIn" | "passSentAt" | "waiverSignedAt" | "mlh" | "attendance"> & {
-  /** An organizer's travel reimbursement amount; without one the suggestion applies (travel.ts). */
+  /** An organizer's travel reimbursement amount; without one they get nothing (travel.ts). */
   travelOverride?: number | null;
 };
 
@@ -76,7 +76,7 @@ const staff = (id: number, first: string, last: string, type: Application["appli
 
 let rows: Sample[] = [
   hacker(1, "Ava", "Chen", "UC San Diego", { submitted_at: "2026-11-02T10:00:00-08:00" }),
-  hacker(2, "Ben", "Ortiz", "UC Irvine", { wants_travel_stipend: true, travel_region: "Irvine, CA", travel_method: "Train", travel_distance: "50–200 miles", decision: "accepted", decided_by: "tijil@ds3.club", decided_at: "2026-12-04T15:04:00-08:00", decision_version: 1 }),
+  hacker(2, "Ben", "Ortiz", "UC Irvine", { wants_travel_stipend: true, travel_region: "Irvine, CA", travel_method: "Train", travel_distance: "50–200 miles", decision: "accepted", decided_by: "organizer@example.com", decided_at: "2026-12-04T15:04:00-08:00", decision_version: 1 }),
   hacker(3, "Chloe", "Nguyen", "UC San Diego", { submitted_at: "2026-12-05T09:00:00-08:00", decision: "waitlisted" }),
   hacker(4, "Dev", "Patel", "SDSU", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z", code: "DH27-H001", checkedIn: true, passSentAt: "2026-12-01T00:05:00Z", waiverSignedAt: "2026-12-02T18:00:00Z", attendance: { answer: "confirmed", at: "2026-12-01T09:00:00Z" } }),
   hacker(5, "Ema", "Rossi", "UCLA", { status: "rejected", decision: "rejected", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z" }),
@@ -87,9 +87,9 @@ let rows: Sample[] = [
   hacker(9, "Wren", "Example", "UC San Diego", { status: "withdrawn", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z" }),
   // Accepted from further away, for the travel reimbursement counter and dropdown.
   hacker(14, "Omar", "Example", "Georgia Institute of Technology", { decision: "accepted", decision_version: 1, city_of_residence: "Atlanta",
-    wants_travel_stipend: true, travel_region: "Atlanta, GA", travel_method: "Plane", travel_distance: "Over 500 miles" }),
+    wants_travel_stipend: true, travel_region: "Atlanta, GA", travel_method: "Plane", travel_distance: "Over 500 miles", travelOverride: 150 }),
   hacker(15, "Priya", "Example", "University of Michigan", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", code: "DH27-H004", city_of_residence: "Ann Arbor",
-    wants_travel_stipend: true, travel_region: "Ann Arbor, Michigan", travel_method: "Plane", travel_distance: "Over 500 miles" }),
+    wants_travel_stipend: true, travel_region: "Ann Arbor, Michigan", travel_method: "Plane", travel_distance: "Over 500 miles", travelOverride: 100 }),
   hacker(16, "Quinn", "Example", "University of Toronto", { decision: "accepted", decision_version: 1, city_of_residence: "Toronto", country_of_residence: "Canada",
     wants_travel_stipend: true, travel_region: "Toronto, Canada", travel_method: "Plane", travel_distance: "From outside the US", travelOverride: 75 }),
   hacker(17, "Rosa", "Example", "Stanford University", { decision: "accepted", decision_version: 1, city_of_residence: "Palo Alto",
@@ -135,7 +135,7 @@ export function previewApplication(id: string): Application | null {
   return app;
 }
 
-/** Preview: an organizer's travel reimbursement amount for a sample hacker (null: back to the suggestion). */
+/** Preview: an organizer's travel reimbursement amount for a sample hacker (null: none saved). */
 export function previewSetTravel(id: string, amount: number | null): Travel {
   const r = rows.find(x => x.id === id);
   if (!r || !travelFor(r, null)) throw new Error("Only hackers from outside UC San Diego who asked for travel reimbursement can get one.");
@@ -156,7 +156,7 @@ export function previewStage(items: { id: string; decision_version?: number }[],
     if (hasMode("conflict") && !conflictShown) {
       // Someone else accepted this one a minute ago.
       conflictShown = true;
-      Object.assign(r, { decision: "accepted", decided_by: "ansh@ds3.club", decided_at: new Date(Date.now() - 60_000).toISOString(), decision_version: r.decision_version + 1 });
+      Object.assign(r, { decision: "accepted", decided_by: "another.organizer@example.com", decided_at: new Date(Date.now() - 60_000).toISOString(), decision_version: r.decision_version + 1 });
       outcome.conflicts.push({ id: r.id, decision: r.decision, decided_by: r.decided_by, decided_at: r.decided_at, version: r.decision_version });
       continue;
     }

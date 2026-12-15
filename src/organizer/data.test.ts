@@ -9,7 +9,7 @@ vi.mock("@/lib/supabaseClient", () => ({
       return {
         data: {
           updated: [{ id: "a", version: 3 }],
-          conflicts: [{ id: "b", decision: "rejected", decided_by: "ansh@ds3.club", decided_at: "2026-12-04T23:04:00Z", version: 5 }],
+          conflicts: [{ id: "b", decision: "rejected", decided_by: "another.organizer@example.com", decided_at: "2026-12-04T23:04:00Z", version: 5 }],
           drafts: [],
           missing: [],
         },
@@ -35,7 +35,7 @@ describe("stageDecision", () => {
     const outcome = await stageDecision([{ id: "a", decision_version: 2 }, { id: "b", decision_version: 4 }], "accepted");
     const text = stageProblems(outcome, id => (id === "b" ? "Ben Ortiz" : "Ava"));
     expect(text).toMatch(/Someone else changed this application since your page loaded/);
-    expect(text).toMatch(/Ben Ortiz \(now Rejected by ansh@ds3\.club at /);
+    expect(text).toMatch(/Ben Ortiz \(now Rejected by another\.organizer@example\.com at /);
     expect(stageProblems({ updated: [{ id: "a", version: 1 }], conflicts: [], drafts: [], missing: [] }, () => "x")).toBeNull();
   });
 

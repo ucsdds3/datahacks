@@ -15,6 +15,8 @@
 //   - a line that is only the portal's address becomes the one button
 //     ("Open your portal"), with the address still under it as a plain link
 //   - other web addresses and email addresses become links
+//   - **words** on one line are shown bold (and without the asterisks in the
+//     plain-text email, plainText below); no other markup means anything
 //   - where {{qr}} was (QR_MARK), the check-in QR code image
 //   - the last short block (the sign-off) is set apart, words unchanged
 //   - the first sentence after the greeting is repeated, hidden, as the line
@@ -98,8 +100,31 @@ const LINKABLE = /(https?:\/\/[^\s<>"']+)|([A-Za-z0-9._+-]+@[A-Za-z0-9-]+(?:\.[A
 
 const linkStyle = `color:${C.link};text-decoration:underline`;
 
-/** One line of text as HTML: escaped, with addresses made into links. */
+/**
+ * **words**: the one piece of emphasis an email's text can ask for. Both pairs
+ * of asterisks on the same line, with no asterisk between them, around text
+ * that doesn't start or end with a space. Anything else with asterisks in it
+ * is just text.
+ */
+const BOLD = /\*\*([^\s*](?:[^*\n]*[^\s*])?)\*\*/g;
+
+/** The email's plain-text alternative: the same words, without the asterisks of **bold**. */
+export const plainText = (text: string) => text.replace(BOLD, "$1");
+
+/** One line of text as HTML: escaped, with addresses made into links and **words** bold. */
 function inline(text: string): string {
+  let out = "";
+  let last = 0;
+  for (const match of text.matchAll(BOLD)) {
+    const at = match.index ?? 0;
+    out += linked(text.slice(last, at)) + `<strong style="font-weight:bold">${linked(match[1])}</strong>`;
+    last = at + match[0].length;
+  }
+  return out + linked(text.slice(last));
+}
+
+/** Text as HTML: escaped (always, before anything else is made of it), with addresses made into links. */
+function linked(text: string): string {
   let out = "";
   let last = 0;
   for (const match of text.matchAll(LINKABLE)) {
@@ -240,7 +265,7 @@ export function renderEmail(text: string, options: EmailLayoutOptions): string {
 
   // What an inbox shows after the subject: the email's own first sentence
   // (past the greeting), not shown in the email itself.
-  const opening = groups.flat().filter((b): b is { kind: "text"; lines: string[] } => b.kind === "text").map(b => b.lines.join(" "));
+  const opening = groups.flat().filter((b): b is { kind: "text"; lines: string[] } => b.kind === "text").map(b => plainText(b.lines.join(" ")));
   const first = (opening.find(t => !/^.{0,40},$/.test(t)) ?? "").match(/^.*?[.!?](?=\s|$)/)?.[0] ?? "";
   const preheader = first
     ? `<div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:${C.page};mso-hide:all">${escapeHtml(first.slice(0, 160))}</div>`

@@ -4,12 +4,6 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
-import Index from "./pages/Index";
-import ThemeIndex from "./pages/ThemeIndex";
-import Groove from "./themes/groove";
-import Pop from "./themes/pop";
-import Press from "./themes/press";
-import { NoIndex } from "./components/NoIndex";
 import Home from "./pages/Home";
 import { PortalBoundary } from "./portal/PortalBoundary";
 import { portal } from "./portal/paths";
@@ -77,12 +71,8 @@ const App = () => (
               static design drafts that used to be served under /datacraft/, all go to the homepage. */}
           <Route path="/datacraft/*" element={<Navigate to="/" replace />} />
           <Route path="/minecraft/*" element={<Navigate to="/" replace />} />
-          {/* Design mockups: placeholder dates and figures, kept out of search. */}
-          <Route path="/themes" element={<><NoIndex /><ThemeIndex /></>} />
-          <Route path="/pop" element={<><NoIndex /><Pop /></>} />
-          <Route path="/press" element={<><NoIndex /><Press /></>} />
-          <Route path="/groove" element={<><NoIndex /><Groove /></>} />
-          <Route path="/legacy" element={<><NoIndex /><Index /></>} />
+          {/* The 2026 site (/legacy) and the design mockups (/themes, /pop, /press, /groove) are removed:
+              those addresses get the "Page not found" page below, like any other unknown one. */}
           <Route path="/apply-with-ai" element={<Suspense fallback={<PortalLoading />}><ApplyWithAi /></Suspense>} />
           <Route path="/stats" element={<PortalBoundary><Suspense fallback={<StatsLoading />}><Stats /></Suspense></PortalBoundary>} />
           {/* The privacy policy (Google's sign-in screen links here). */}

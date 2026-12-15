@@ -64,7 +64,7 @@ describe("AttendanceCard", () => {
   it("reads the applicant's own hacker application and asks", async () => {
     wrap(<AttendanceCard />);
     expect(await screen.findByRole("heading", { name: "Are you coming to DataHacks?" })).toBeTruthy();
-    expect(screen.getByText("Please let us know by Sunday, January 3.")).toBeTruthy();
+    expect(screen.getByText("Please let us know by Sunday, December 20.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "I'll be there" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "I can't make it" })).toBeTruthy();
     expect(fake.eq).toEqual([["user_id", "user-1"], ["event_id", "event-1"], ["applicant_type", "hacker"]]);
@@ -138,7 +138,7 @@ describe("AttendanceCard", () => {
     vi.setSystemTime(new Date("2027-01-10T12:00:00-08:00"));
     try {
       wrap(<AttendanceCard />);
-      expect(await screen.findByText("Please let us know by Sunday, January 3.")).toBeTruthy();
+      expect(await screen.findByText("Please let us know by Sunday, December 20.")).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "I'll be there" }));
       expect(await screen.findByText("You told us you'll be there.")).toBeTruthy();
       expect(fake.rpcCalls[0].args).toEqual({ p_event_id: "event-1", p_attendance: "confirmed" });

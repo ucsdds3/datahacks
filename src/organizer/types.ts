@@ -127,7 +127,7 @@ export type Row = ListApplication & {
 /**
  * The most a hacker can be reimbursed for travel, in whole dollars: what the
  * database suggests from their distance, an organizer's own amount if one was
- * saved, and the one that counts (the override, else the suggestion).
+ * saved, and the one that counts (the override, else 0: the suggestion is only a hint).
  */
 export type Travel = { suggested: number; override: number | null; effective: number };
 

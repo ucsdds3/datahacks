@@ -4,7 +4,7 @@
 // previews, so all three produce the same email. No Deno or npm imports: the
 // site's tests (vitest) check it (src/organizer/emailLayout.test.ts).
 
-import { QR_MARK, renderEmail, type EmailTone } from "./emailLayout.ts";
+import { QR_MARK, plainText, renderEmail, type EmailTone } from "./emailLayout.ts";
 import { fillTravel, travelLine } from "./travel.ts";
 
 /** What the placeholders are filled from. */
@@ -88,7 +88,8 @@ export function buildMessage(
 ): BuiltMessage {
   const filled = fillFor(template.body, r);
   const subject = oneLine(fillFor(template.subject, r).split(QR_MARK).join(""));
-  const text = filled.split(QR_MARK).join(`Check-in code: ${r.code ?? ""}`);
+  // **bold** is for the designed email; the plain-text part has the same words without the asterisks.
+  const text = plainText(filled.split(QR_MARK).join(`Check-in code: ${r.code ?? ""}`));
   const qrSrc = options.qrSrc === undefined ? `cid:${QR_CID}` : options.qrSrc;
   return {
     subject: `${options.subjectPrefix ?? ""}${subject}`,

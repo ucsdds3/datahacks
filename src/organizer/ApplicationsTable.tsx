@@ -11,6 +11,7 @@ import { errorText } from "./errors";
 import { useStoredFlag } from "./storedFlag";
 import { hasTravel } from "./travel";
 import { TravelCounter } from "./TravelControls";
+import ApplicationsWindowNote from "./ApplicationsWindow";
 import {
   ATTENDANCE_LABEL, DECISION_LABEL, TAB_LABEL, TYPE_LABEL, acceptedNotReleased, attendanceOf, attendanceTally, canGetPass, fullName, isDraft, isStaged, isWithdrawn,
   mlhAgreed, passOnHold, placeOf, tabOf, type AttendanceState, type Decision, type Kind, type Row, type Tab,
@@ -282,6 +283,7 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
   return (
     <section className="sp-card og-table-card">
       {/* Every accepted hacker, whatever the tab, search or school filter below shows. */}
+      {kind === "hacker" && <ApplicationsWindowNote />}
       {kind === "hacker" && hasTravel(rows) && <TravelCounter rows={rows} />}
       <div className="sp-card-header">
         <div className="sp-tabs" role="tablist">

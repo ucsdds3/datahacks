@@ -137,13 +137,13 @@ describe("the layout", () => {
 describe("the message send-email builds", () => {
   const accepted = DEFAULT_TEMPLATES["accepted:hacker"];
 
-  it("accepted hacker with travel money: amount sentence, list, button, band, nothing unfilled", () => {
+  it("accepted hacker with travel money: amount sentence, bold deadline, button, band, nothing unfilled", () => {
     const m = buildMessage(accepted, alex({ travel: 100 }), "decision");
     expect(m.subject).toBe("You're in! Welcome to DataHacks 2027");
     expect(m.text).toContain(travelSentence(100));
-    expect(m.text).toContain("- sign the liability waiver (required to attend)");
+    expect(m.text).toContain("Do that by Sunday, December 20, and sign the liability waiver (required to attend), both in the portal.");
     expect(visible(m.html)).toContain("You're eligible for up to $100 in travel reimbursement.".replace("'", "&#39;"));
-    expect(m.html).toMatch(/<li [^>]*>sign the liability waiver \(required to attend\)<\/li>/);
+    expect(m.html).toMatch(/<strong [^>]*>Do that by Sunday, December 20<\/strong>, and sign the liability waiver \(required to attend\), both in the portal\./);
     expect(m.html).toContain(`>${PORTAL_BUTTON_LABEL}</a>`);
     expect(m.html).toContain(BAND);
     expect(m.html).toContain("DH27-H000");
@@ -153,7 +153,7 @@ describe("the message send-email builds", () => {
   it("accepted hacker who asked and gets none: the \"none this year\" sentence", () => {
     const m = buildMessage(accepted, alex({ travel: 0 }), "decision");
     expect(m.text).toContain(TRAVEL_NONE_SENTENCE);
-    expect(visible(m.html)).toContain("we aren&#39;t able to offer you one this year");
+    expect(visible(m.html)).toContain("unfortunately we aren&#39;t able to offer you travel reimbursement. We&#39;d still love to see you at DataHacks.");
     expect(m.html).not.toContain("eligible for up to");
   });
 

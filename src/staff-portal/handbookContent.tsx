@@ -46,13 +46,33 @@ const QUESTIONS: HandbookSection = {
   content: <p>Email us at {EMAIL}.</p>,
 };
 
-// The hacker portal's handbook pages (see HACKER_GUIDE_PAGES). Sections marked draft are
-// placeholders for organizers to fill in.
+// The hacker portal's handbook pages (see HACKER_GUIDE_PAGES).
 
-export type GuideSection = HandbookSection & { draft?: boolean };
+export type GuideSection = HandbookSection;
 export type GuidePage = { title: string; intro: string; sections: GuideSection[] };
 
-export const HACKER_GUIDE: Record<HackerGuideSlug, GuidePage> = {
+/**
+ * The Travel page, for a hacker with a travel reimbursement amount (nobody else can open it):
+ * their amount, the project requirement, and where the claim steps will appear (wording per Mohak, 2026-12-14).
+ */
+export const travelGuide = (amount: number): GuidePage => ({
+  title: "Travel",
+  intro: "Your travel reimbursement.",
+  sections: [
+    {
+      id: "reimbursement",
+      title: "Travel reimbursement",
+      content: <>
+        <p>Congrats! You're eligible for up to <strong>${amount}</strong> in travel reimbursement.</p>
+        <p>To receive it, you need to submit a project at DataHacks.</p>
+        <p>There's a separate procedure for claiming it. We'll post the details on this page soon, so keep an eye out. Please keep your travel receipts.</p>
+      </>,
+    },
+  ],
+});
+
+/** The hacker pages with fixed content (Travel is travelGuide, above). */
+export const HACKER_GUIDE: Record<Exclude<HackerGuideSlug, "travel">, GuidePage> = {
   overview: {
     title: "Overview",
     intro: "The basics: dates, venue, check-in, food and sleep.",
@@ -82,20 +102,6 @@ export const HACKER_GUIDE: Record<HackerGuideSlug, GuidePage> = {
         </>,
       },
       QUESTIONS,
-    ],
-  },
-  travel: {
-    title: "Travel",
-    intro: "How travel reimbursement works.",
-    sections: [
-      {
-        id: "reimbursement",
-        title: "Travel reimbursement",
-        content: <>
-          <p>Travel reimbursement isn't guaranteed. It's decided case by case.</p>
-          <p>If you asked for it on your application, we'll email you the next steps.</p>
-        </>,
-      },
     ],
   },
   tracks: {
