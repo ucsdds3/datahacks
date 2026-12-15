@@ -28,6 +28,8 @@ const db = vi.hoisted(() => ({
   /** While set, reads of applications wait for it (to look at the screen before the role is known). */
   hold: null as null | Promise<void>,
   authListener: null as null | ((event: string, session: unknown) => void),
+  /** What my_travel_reimbursement answers for whoever is signed in. */
+  travel: null as number | null,
 }));
 
 /** Every page render: which page, at which address, for which account. */
@@ -68,7 +70,7 @@ vi.mock("@/lib/supabaseClient", () => {
         signOut: async () => ({ error: null }),
       },
       from: query,
-      rpc: async () => ({ data: [], error: null }),
+      rpc: async (fn: string) => ({ data: fn === "my_travel_reimbursement" ? db.travel : [], error: null }),
       functions: { invoke: async () => ({ data: null, error: null }) },
       channel: () => ({ on() { return this; }, subscribe() { return this; } }),
       removeChannel: () => {},
@@ -159,6 +161,7 @@ beforeEach(() => {
   db.application = null;
   db.roles = [];
   db.hold = null;
+  db.travel = null;
   renders.length = 0;
   consoleRenders.length = 0;
   seenText = [];
@@ -172,7 +175,7 @@ afterEach(() => {
 
 // Every page of the mentor, judge and hybrid sections, and the pages only hackers have.
 const STAFF_PORTALS = ["mentor", "judge", "hybrid"] as const;
-const PAGES = ["", "/questions", "/handbook", "/schedule", "/waiver", "/judging", "/mentors", "/resources"];
+const PAGES = ["", "/questions", "/handbook", "/schedule", "/waiver", "/judging", "/mentors", "/overview"];
 const STAFF_URLS = STAFF_PORTALS.flatMap(portal => PAGES.map(page => `/portal/${portal}${page}`));
 
 // Ways to write the same address.
@@ -202,8 +205,14 @@ const ROUTES: Record<(typeof STAFF_PORTALS)[number], string[]> = {
   judge: ["", "/questions", "/handbook", "/schedule", "/waiver", "/judging"],
   hybrid: ["", "/questions", "/handbook", "/schedule", "/waiver", "/judging"],
 };
-/** The hacker pages open once accepted (of those above); before that, Status and Application. */
-const HACKER_OPEN_WHEN_ACCEPTED = ["", "/questions", "/schedule", "/waiver", "/mentors", "/resources"];
+/**
+ * The hacker pages open once accepted (of those above): Status and the waiver. The run of show,
+ * Mentors and Overview are switched off for hackers (HACKER_PORTAL_PAGES), and hackers have no
+ * Application or Handbook page; before a decision, Status is the only page.
+ */
+const HACKER_OPEN_WHEN_ACCEPTED = ["", "/waiver"];
+/** Hacker pages that exist as routes but aren't open to any hacker right now. */
+const HACKER_CLOSED = ["/questions", "/schedule", "/mentors", "/overview", "/tracks", "/handbook"];
 const NOT_FOUND = "Page not found";
 
 describe("a signed-in hacker on mentor, judge and hybrid addresses", () => {
@@ -218,16 +227,46 @@ describe("a signed-in hacker on mentor, judge and hybrid addresses", () => {
         expect(where()).toBe(url);
         expect(renders).toEqual([]);
       } else {
-        // Same page in their own section when they can open it there; the handbook is Resources for hackers.
-        const own = page === "/handbook" ? "/resources" : page;
-        const open = status === "accepted" ? HACKER_OPEN_WHEN_ACCEPTED.includes(own) : own === "/questions" || own === "";
+        // Same page in their own section when they can open it there; anything else is their Status page.
+        const own = page;
+        const open = status === "accepted" ? HACKER_OPEN_WHEN_ACCEPTED.includes(own) : own === "";
         await waitFor(() => expect(where()).toBe(`/portal/hacker${open ? own : ""}`));
         await waitFor(() => expect(renders.length).toBeGreaterThan(0));
       }
       expect(renders.every(r => r.path.startsWith("/portal/hacker") && r.user === user), pagesRendered().join(", ")).toBe(true);
-      expect(pagesRendered().filter(p => /^(Handbook|Judging)@/.test(p))).toEqual([]);
+      expect(pagesRendered().filter(p => /^(Handbook|Judging|Questions|Schedule|Mentors|HackerGuide)@/.test(p))).toEqual([]);
       expect(neverShown(STAFF_ONLY)).toEqual([]);
     });
+
+    // Their own section's closed pages: the address goes to Status, and the page never renders, not even for a frame.
+    it.each([...HACKER_CLOSED, "/travel"])("/portal/hacker%s -> Status, and that page never renders", async page => {
+      signIn("hacker", status);
+      visit(`/portal/hacker${page}`);
+      await waitFor(() => expect(where()).toBe("/portal/hacker"));
+      await waitFor(() => expect(renders.length).toBeGreaterThan(0));
+      await act(() => new Promise(r => setTimeout(r, 50)));
+      expect(pagesRendered().every(p => p === "Status@/portal/hacker"), pagesRendered().join(", ")).toBe(true);
+      expect(neverShown(["Price Center Ballrooms", "Mentor office hours", "Tracks & judging", "Your application has been submitted", "travel reimbursement"])).toEqual([]);
+    });
+  });
+
+  it("a hacker with a travel amount opens Travel; it is their own amount the page shows", async () => {
+    signIn("hacker");
+    db.travel = 100;
+    visit("/portal/hacker/travel");
+    await waitFor(() => expect(pagesRendered()).toContain("HackerGuide@/portal/hacker/travel"));
+    await waitFor(() => expect(document.body.textContent).toContain("up to $100 in travel reimbursement"));
+    expect(where()).toBe("/portal/hacker/travel");
+  });
+
+  it.each(["submitted", "waitlisted", "rejected"])("a %s hacker can't open Travel even if an amount came back", async status => {
+    signIn("hacker", status);
+    db.travel = 100;
+    visit("/portal/hacker/travel");
+    await waitFor(() => expect(where()).toBe("/portal/hacker"));
+    await act(() => new Promise(r => setTimeout(r, 50)));
+    expect(pagesRendered().filter(p => p.startsWith("HackerGuide@"))).toEqual([]);
+    expect(neverShown(["travel reimbursement"])).toEqual([]);
   });
 
   it.each(ODD_URLS)("accepted hacker: %s", async url => {

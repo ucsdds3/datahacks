@@ -120,9 +120,10 @@ select pg_temp.expect('East Coast: null is no', public.travel_is_east_coast(null
 
 -- 2. Organizers read and set ---------------------------------------------------
 
-select pg_temp.expect('organizer reads the event: only the hacker who can be reimbursed',
+-- Nothing saved is $0: the suggestion is a hint, never what they're promised (*_travel_only_set_amounts.sql).
+select pg_temp.expect('organizer reads the event: only the hacker who can be reimbursed, at $0 until an amount is saved',
   pg_temp.val_as(:org, 'authenticated', format('select travel_reimbursements(%L)::text', :'ev')),
-  format('[{"id": "%s", "override": null, "effective": 150, "suggested": 150}]', pg_temp.app(:east)));
+  format('[{"id": "%s", "override": null, "effective": 0, "suggested": 150}]', pg_temp.app(:east)));
 select pg_temp.expect('organizer sets $100',
   pg_temp.val_as(:org, 'authenticated', format('select set_travel_reimbursement(%L, %L, 100)::text', :'ev', pg_temp.app(:east))),
   '%"override": 100, "effective": 100, "suggested": 150%');
@@ -137,9 +138,12 @@ select pg_temp.expect('organizer sets none: 0 is an override, not the suggestion
   '%"override": 0, "effective": 0, "suggested": 150%');
 select pg_temp.expect('the read shows it',
   pg_temp.val_as(:org, 'authenticated', format('select travel_reimbursements(%L)::text', :'ev')), '%"override": 0, "effective": 0,%');
-select pg_temp.expect('null goes back to the suggestion',
+select pg_temp.expect('organizer sets the suggested amount: saved like any other',
+  pg_temp.val_as(:org, 'authenticated', format('select set_travel_reimbursement(%L, %L, 150)::text', :'ev', pg_temp.app(:east))),
+  '%"override": 150, "effective": 150, "suggested": 150%');
+select pg_temp.expect('null removes the saved amount, which is $0, not the suggestion',
   pg_temp.val_as(:org, 'authenticated', format('select set_travel_reimbursement(%L, %L, null)::text', :'ev', pg_temp.app(:east))),
-  '%"override": null, "effective": 150, "suggested": 150%');
+  '%"override": null, "effective": 0, "suggested": 150%');
 select pg_temp.expect('and removes the row', (select count(*)::text from public.travel_reimbursement_overrides), '0');
 select pg_temp.expect('a negative amount is refused',
   pg_temp.as_req(:org, 'authenticated', format('select set_travel_reimbursement(%L, %L, -5)', :'ev', pg_temp.app(:east))), '22023: %');
@@ -150,10 +154,10 @@ select pg_temp.expect('a UCSD hacker can''t be given one',
 select pg_temp.expect('nor one who didn''t ask',
   pg_temp.as_req(:org, 'authenticated', format('select set_travel_reimbursement(%L, %L, 50)', :'ev', pg_temp.app(:noask))), '23514: %');
 
--- The suggestion follows an edit to the application; an override doesn't.
+-- The suggestion follows an edit to the application; a saved amount doesn't.
 update public.applications set travel_region = 'Chicago', city_of_residence = 'Chicago' where user_id = :east;
 select pg_temp.expect('suggestion follows the application',
-  pg_temp.val_as(:org, 'authenticated', format('select travel_reimbursements(%L)::text', :'ev')), '%"override": null, "effective": 100, "suggested": 100%');
+  pg_temp.val_as(:org, 'authenticated', format('select travel_reimbursements(%L)::text', :'ev')), '%"override": null, "effective": 0, "suggested": 100%');
 select pg_temp.expect('organizer sets $150',
   pg_temp.val_as(:org, 'authenticated', format('select set_travel_reimbursement(%L, %L, 150)::text', :'ev', pg_temp.app(:east))), '%"effective": 150,%');
 -- Once they stop being eligible (their school is corrected to UCSD), the override no longer counts.
@@ -207,7 +211,7 @@ select pg_temp.expect('this event''s organizer can''t set another event''s appli
 select pg_temp.expect('still $150', (select amount::text from public.travel_reimbursement_overrides where application_id = pg_temp.app(:east)), '150');
 select pg_temp.expect('each organizer reads only their own event',
   pg_temp.val_as(:orgother, 'authenticated', format('select travel_reimbursements(%L)::text', :'other')),
-  format('[{"id": "%s", "override": null, "effective": 150, "suggested": 150}]', pg_temp.app(:far)));
+  format('[{"id": "%s", "override": null, "effective": 0, "suggested": 150}]', pg_temp.app(:far)));
 select pg_temp.expect('this event''s read has no row from the other event',
   pg_temp.val_as(:org, 'authenticated', format('select travel_reimbursements(%L)::text', :'ev')),
   format('[{"id": "%s", "override": 150, "effective": 150, "suggested": 100}]', pg_temp.app(:east)));
@@ -220,6 +224,143 @@ select pg_temp.expect('service role reads amounts for the ids it is sending to, 
     :'ev', pg_temp.app(:east), pg_temp.app(:ucsd), pg_temp.app(:far))),
   pg_temp.app(:east) || ':150');
 
+select pg_temp.expect('service role reads $0 for someone with nothing saved',
+  pg_temp.val_as(null, 'service_role', format($q$select string_agg(id || ':' || effective, ',') from travel_reimbursement_rows(%L, array[%L]::uuid[])$q$,
+    :'other', pg_temp.app(:far))),
+  pg_temp.app(:far) || ':0');
+
+
+-- 6. The change to "only a saved amount counts" (*_travel_only_set_amounts.sql) --------------------
+-- A database as it was before that migration: the old rule (the saved amount, else the suggestion) and
+-- applications in every state. Then the migration's own file runs, and the amounts are compared.
+
+\set mig '00000000-0000-0000-0000-00000000f003'
+insert into public.events (id, name, code, applications_open) values (:'mig', 'Travel Migration Test', 'TRM', true);
+insert into auth.users (id, email, email_confirmed_at)
+  select ('77777777-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid, 'mig' || n || '@example.edu', now() from generate_series(1, 14) n;
+insert into public.profiles (id, email) select id, email from auth.users where email like 'mig%';
+create function pg_temp.mig(n int) returns uuid language sql as $$
+  select id from public.applications where email = 'mig' || n || '@example.edu' $$;
+
+insert into public.applications (user_id, event_id, applicant_type, status, decision, email, first_name, school, wants_travel_stipend, travel_distance, travel_region)
+select ('77777777-0000-0000-0000-0000000000' || lpad(v.n::text, 2, '0'))::uuid, :'mig', v.kind, v.status, v.decision, 'mig' || v.n || '@example.edu', 'M' || v.n, v.school, true, v.distance, v.region
+from (values
+  ( 1, 'hacker', 'submitted',  'accepted',   'Example University', 'From outside the US', 'Toronto'),      -- staged to accept, suggested 150, nothing saved
+  ( 2, 'hacker', 'accepted',   'accepted',   'Example University', 'Over 500 miles',      'Chicago'),      -- released, suggested 100, nothing saved
+  ( 3, 'hacker', 'accepted',   'accepted',   'Example University', '200–500 miles',       'Berkeley, CA'), -- released, suggested 50, nothing saved
+  ( 4, 'hacker', 'accepted',   'accepted',   'Example University', 'From outside the US', 'Toronto'),      -- suggested 150, organizer saved 50
+  ( 5, 'hacker', 'submitted',  'accepted',   'Example University', 'Over 500 miles',      'Chicago'),      -- suggested 100, organizer saved None (0)
+  ( 6, 'hacker', 'accepted',   'accepted',   'Example University', 'Under 50 miles',      'San Diego'),    -- asked, suggested 0, nothing saved
+  ( 7, 'hacker', 'submitted',  'waitlisted', 'Example University', 'Over 500 miles',      'Chicago'),      -- waitlisted, suggested 100
+  ( 8, 'hacker', 'submitted',  null,         'Example University', 'From outside the US', 'Toronto'),      -- undecided, suggested 150
+  ( 9, 'hacker', 'submitted',  'rejected',   'Example University', 'From outside the US', 'Toronto'),      -- picked to reject
+  (10, 'hacker', 'draft',      null,         'Example University', 'From outside the US', 'Toronto'),      -- never submitted
+  (11, 'hacker', 'accepted',   'accepted',   'UC San Diego',       'From outside the US', 'Toronto'),      -- UCSD: can't get one
+  (13, 'hacker', 'accepted',   'accepted',   'Example University', 'From outside the US', 'Toronto'),      -- suggested 150, withdrawn below
+  (14, 'hacker', 'accepted',   'accepted',   'Example University', 'Over 500 miles',      'Chicago')       -- suggested 100, organizer saved a custom 75
+) as v(n, kind, status, decision, school, distance, region);
+-- Not a hacker.
+insert into public.applications (user_id, event_id, applicant_type, status, decision, email, first_name, school, wants_travel_stipend, travel_distance, travel_region,
+                                 organization, role_title, linkedin_url, ucsd_affiliation, acknowledged_onsite_mentoring)
+values ('77777777-0000-0000-0000-000000000012', :'mig', 'mentor', 'accepted', 'accepted', 'mig12@example.edu', 'M12', 'Example University', true, 'From outside the US', 'Toronto',
+        'O', 'R', 'https://l', 'none', true);
+update public.applications set status = 'withdrawn', withdrawn_at = now(), withdrawn_from_status = 'accepted' where id = pg_temp.mig(13);
+insert into public.travel_reimbursement_overrides (application_id, amount, set_by) values
+  (pg_temp.mig(4), 50, :org), (pg_temp.mig(5), 0, :org), (pg_temp.mig(14), 75, :org);
+
+-- The rule as it was (migration *_travel_reimbursement.sql, word for word).
+create or replace function public.travel_reimbursement_rows(p_event_id uuid, p_ids uuid[] default null)
+  returns table(id uuid, suggested integer, override integer, effective integer)
+  language sql stable
+  set search_path to ''
+as $$
+  select a.id, s.suggested, o.amount, coalesce(o.amount, s.suggested)
+    from public.applications a
+    cross join lateral (
+      select public.travel_reimbursement_suggestion(
+               a.applicant_type, a.school, a.wants_travel_stipend, a.travel_distance, a.travel_region, a.city_of_residence
+             ) as suggested
+    ) s
+    left join public.travel_reimbursement_overrides o on o.application_id = a.id
+   where a.event_id = p_event_id
+     and (p_ids is null or a.id = any(p_ids))
+     and public.travel_reimbursement_eligible(a.applicant_type, a.school, a.wants_travel_stipend)
+$$;
+
+-- What the console's counter shows (travelCounts in src/organizer/travel.ts): accepted hackers, staged
+-- or released, by amount. "50:2,75:1,100:1,150:1" style.
+create function pg_temp.counter(p_event uuid) returns text language sql as $$
+  select coalesce(string_agg(amount || ':' || n, ',' order by amount), 'none') from (
+    select r.effective as amount, count(*) as n
+      from public.travel_reimbursement_rows(p_event) r join public.applications a on a.id = r.id
+     where a.applicant_type = 'hacker' and a.status not in ('draft', 'withdrawn')
+       and coalesce(a.decision, a.status) = 'accepted' and r.effective > 0
+     group by r.effective) c $$;
+-- Every accepted application's amount, one by one (a withdrawn application isn't accepted).
+create function pg_temp.amounts(p_event uuid) returns text language sql as $$
+  select string_agg(a.first_name || '=' || r.effective, ',' order by a.email)
+    from public.travel_reimbursement_rows(p_event) r join public.applications a on a.id = r.id
+   where a.status not in ('draft', 'withdrawn') and (a.status = 'accepted' or a.decision = 'accepted') $$;
+
+select pg_temp.expect('before: the counter', pg_temp.counter(:'mig'), '50:2,75:1,100:1,150:1');
+create temp table before_migration as
+  select pg_temp.counter(:'mig') as counter, pg_temp.amounts(:'mig') as amounts,
+         (select count(*) from public.travel_reimbursement_overrides) as saved;
+
+set client_min_messages = warning;
+\ir ../migrations/20261214060000_travel_only_set_amounts.sql
+set client_min_messages = notice;
+
+select pg_temp.expect('after: the counter is identical', pg_temp.counter(:'mig'), (select counter from before_migration));
+select pg_temp.expect('after: every accepted hacker''s amount is identical', pg_temp.amounts(:'mig'), (select amounts from before_migration));
+select pg_temp.expect('exactly the three accepted hackers on the suggestion got a saved amount',
+  (select string_agg(a.first_name || '=' || o.amount || '/' || coalesce(o.set_by::text, 'nobody'), ',' order by a.email)
+     from public.travel_reimbursement_overrides o join public.applications a on a.id = o.application_id
+    where a.event_id = :'mig' and o.set_by is null),
+  'M1=150/nobody,M2=100/nobody,M3=50/nobody');
+select pg_temp.expect('three rows more, no others', (select count(*)::text from public.travel_reimbursement_overrides),
+  ((select saved from before_migration) + 3)::text);
+select pg_temp.expect('amounts an organizer saved are untouched',
+  (select string_agg(a.first_name || '=' || o.amount, ',' order by a.email) from public.travel_reimbursement_overrides o
+     join public.applications a on a.id = o.application_id where a.event_id = :'mig' and o.set_by is not null),
+  'M14=75,M4=50,M5=0');
+select pg_temp.expect('an explicit None stays $0',
+  (select effective::text from public.travel_reimbursement_rows(:'mig', array[pg_temp.mig(5)])), '0');
+select pg_temp.expect('an accepted asker with a $0 suggestion and nothing saved gets $0, and no row',
+  (select effective || '/' || coalesce(override::text, 'null') from public.travel_reimbursement_rows(:'mig', array[pg_temp.mig(6)])), '0/null');
+select pg_temp.expect('waitlisted, undecided, rejected, draft and withdrawn applications got no row and are $0',
+  (select string_agg(a.first_name || '=' || r.effective || '/' || coalesce(r.override::text, 'null'), ',' order by a.email)
+     from public.travel_reimbursement_rows(:'mig') r join public.applications a on a.id = r.id
+    where a.first_name in ('M7', 'M8', 'M9', 'M10', 'M13')),
+  'M10=0/null,M13=0/null,M7=0/null,M8=0/null,M9=0/null');
+select pg_temp.expect('the other events'' undecided hacker is $0 too',
+  (select effective::text from public.travel_reimbursement_rows(:'other', array[pg_temp.app(:far)])), '0');
+
+-- Accepted later: still $0 until an organizer saves an amount.
+update public.applications set decision = 'accepted' where id = pg_temp.mig(7);
+select pg_temp.expect('a waitlisted asker (suggested $100) accepted afterwards gets $0',
+  (select effective || '/' || suggested from public.travel_reimbursement_rows(:'mig', array[pg_temp.mig(7)])), '0/100');
+
+-- Running the migration again, even with someone newly accepted and unset, saves nothing more.
+create temp table after_migration as
+  select pg_temp.amounts(:'mig') as amounts, (select count(*) from public.travel_reimbursement_overrides) as saved;
+set client_min_messages = warning;
+\ir ../migrations/20261214060000_travel_only_set_amounts.sql
+\ir ../migrations/20261214060000_travel_only_set_amounts.sql
+set client_min_messages = notice;
+select pg_temp.expect('re-running: no new rows', (select count(*)::text from public.travel_reimbursement_overrides), (select saved::text from after_migration));
+select pg_temp.expect('re-running: amounts unchanged, the later accept still $0', pg_temp.amounts(:'mig'), (select amounts from after_migration));
+insert into public.event_roles (event_id, user_id, role) values (:'mig', :org, 'organizer');
+select pg_temp.expect('an organizer saving $100 for them makes it $100',
+  pg_temp.val_as(:org, 'authenticated', format('select set_travel_reimbursement(%L, %L, 100)::text', :'mig', pg_temp.mig(7))),
+  '%"override": 100, "effective": 100, "suggested": 100%');
+select pg_temp.expect('the function is still closed to applicants and anon',
+  pg_temp.as_req(:east, 'authenticated', format('select * from travel_reimbursement_rows(%L)', :'mig')) || ' | ' ||
+  pg_temp.as_req(null, 'anon', format('select * from travel_reimbursement_rows(%L)', :'mig')), '42501: % | 42501: %');
+
+
 -- Deleting the application takes its override with it.
+create temp table east_app as select pg_temp.app(:east) as id;
 delete from public.applications where user_id = :east;
-select pg_temp.expect('override deleted with the application', (select count(*)::text from public.travel_reimbursement_overrides), '0');
+select pg_temp.expect('override deleted with the application',
+  (select count(*)::text from public.travel_reimbursement_overrides where application_id = (select id from east_app)), '0');

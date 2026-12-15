@@ -16,6 +16,11 @@ type StaffPortalState = {
   submittedAt: string | null;
   /** A signed waiver is on file (public.waivers). */
   waiverSubmitted: boolean;
+  /**
+   * Hackers: the most they can be reimbursed for travel, in dollars, once an organizer has set an
+   * amount above $0 and their acceptance is released. Null for everyone else (my_travel_reimbursement).
+   */
+  travelAmount: number | null;
   /** Who signs the waiver: name, email and application id for the PowerForm link. */
   signer: { name: string; email: string; id: string };
   /**
@@ -23,6 +28,8 @@ type StaffPortalState = {
    * message to show if DocuSign has no signature, or it couldn't be recorded.
    */
   submitWaiver: (envelopeId: string | null) => Promise<void>;
+  /** Reads "waiver on file" from the database again now (the waiver page does, while it waits for a signature). */
+  recheckWaiver: () => void;
   /** Dev `?preview` mode: mock data and a simulated DocuSign. */
   preview: boolean;
   /** Preview only: forget the submitted waiver so the flow can be tried again. */
@@ -51,7 +58,7 @@ const writeWaiver = (key: string, onFile: boolean) => {
   } catch { /* storage blocked */ }
 };
 
-export function StaffPortalProvider({ application, preview, children }: { application: StaffApplication; preview: boolean; children: ReactNode }) {
+export function StaffPortalProvider({ application, preview, travelAmount = null, children }: { application: StaffApplication; preview: boolean; travelAmount?: number | null; children: ReactNode }) {
   const { session } = useAuth();
   const queryClient = useQueryClient();
   const userId = session?.user?.id;
@@ -94,6 +101,12 @@ export function StaffPortalProvider({ application, preview, children }: { applic
     setCached(true);
   }, [key, preview, queryClient, userId]);
 
+  const refetchOnFile = onFile.refetch;
+  const recheckWaiver = useCallback(() => {
+    // One read at a time: a check already on its way isn't restarted.
+    if (!preview && userId) void refetchOnFile({ cancelRefetch: false });
+  }, [preview, userId, refetchOnFile]);
+
   const resetWaiver = useCallback(() => {
     writeWaiver(key, false);
     setCached(false);
@@ -106,7 +119,7 @@ export function StaffPortalProvider({ application, preview, children }: { applic
     id: application.id ?? "",
   };
   return (
-    <StaffPortalContext.Provider value={{ portal, basePath: `/portal/${portal}`, fullName, status: application.status, submittedAt: application.submittedAt, waiverSubmitted, signer, submitWaiver, preview, resetWaiver }}>
+    <StaffPortalContext.Provider value={{ portal, basePath: `/portal/${portal}`, fullName, status: application.status, submittedAt: application.submittedAt, waiverSubmitted, travelAmount, signer, submitWaiver, recheckWaiver, preview, resetWaiver }}>
       {children}
     </StaffPortalContext.Provider>
   );

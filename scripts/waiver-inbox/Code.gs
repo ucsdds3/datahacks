@@ -36,7 +36,9 @@ function parseSubject(subject) {
  *   - SPF passes for an envelope sender at docusign.net.
  * UC San Diego's mail filter rewrites links before Gmail sees the message, which
  * breaks the DKIM body hash ("dkim=neutral"), so in practice SPF is the one that
- * passes. Gmail checks SPF against the original sending server.
+ * passes. Gmail checks SPF against the original sending server. The sender's
+ * name part can't hold a quote or a second @, so a quoted name ending in
+ * "@docusign.net " at some other domain doesn't pass for DocuSign.
  */
 function trustedHeaders(headers) {
   var lines = String(headers || "").replace(/\r\n/g, "\n").split(/\n(?=\S)/);
@@ -45,7 +47,7 @@ function trustedHeaders(headers) {
     if (!m) continue;
     var auth = m[1].replace(/\s+/g, " ");
     var dkim = /(^|;)\s*dkim=pass\b[^;]*\bheader\.i=@docusign\.net(\s|;|$)/i.test(auth);
-    var spf = /(^|;)\s*spf=pass\b[^;]*\bsmtp\.mailfrom=\S*@([a-z0-9-]+\.)*docusign\.net(\s|;|$)/i.test(auth);
+    var spf = /(^|;)\s*spf=pass\b[^;]*\bsmtp\.mailfrom=[^\s"@]*@([a-z0-9-]+\.)*docusign\.net(\s|;|$)/i.test(auth);
     return dkim || spf;
   }
   return false;

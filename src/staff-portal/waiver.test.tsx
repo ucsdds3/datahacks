@@ -79,7 +79,8 @@ describe("PowerForm waiver page", () => {
     expect(href.searchParams.get("Participant_UserName")).toBe("Jane Doe");
     expect(href.searchParams.get("Participant_Email")).toBe("jane.doe@example.com");
     expect(href.searchParams.get("datahacks_id")).toMatch(/^[0-9a-f-]{36}$/);
-    expect(screen.getByText(/Signed\? It shows here within a day once we sync with DocuSign/)).toBeInTheDocument();
+    expect(screen.getByText(/Signed\? It shows here within a few minutes\. DocuSign also emails you a copy/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/within a day|once we sync/);
     // Nothing on the page can mark it signed except the preview-only stand-in for a sync.
     expect(screen.queryByRole("button", { name: /I signed|Submit/ })).not.toBeInTheDocument();
     expect(invoke).not.toHaveBeenCalled();

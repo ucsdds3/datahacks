@@ -66,6 +66,8 @@
 }
 .sp-root .sp-nav-link:hover { background: var(--sp-bg); color: var(--sp-text); }
 .sp-root .sp-nav-link.active { background: var(--sp-accent-soft); color: var(--sp-accent); }
+/* A page that isn't open yet (the hackers' Run of show): on the list, greyed out, and not a link. */
+.sp-root .sp-nav-link.disabled { opacity: 0.45; pointer-events: none; cursor: default; user-select: none; }
 
 /* Main column */
 .sp-main { flex: 1; min-width: 0; padding: 40px 48px; }

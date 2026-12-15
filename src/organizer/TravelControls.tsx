@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { TRAVEL_REIMBURSEMENT_MAX } from "@/staff-portal/config";
 import { setTravelAmount } from "./data";
 import { errorText } from "./errors";
+import InfoTip from "./InfoTip";
 import { TRAVEL_CHOICES, dollars, travelCounts } from "./travel";
 import type { Row, Travel } from "./types";
 
@@ -30,10 +31,11 @@ export function TravelCounter({ rows }: { rows: readonly Row[] }) {
 
 /**
  * The review drawer's dropdown for the most a hacker can be reimbursed: none,
- * each tier, or a custom whole-dollar amount. It starts on the amount that
- * counts now (the suggestion until an organizer picks something else), and
- * each pick is saved right away. Picking the suggested amount goes back to
- * following the suggestion. Only rendered for hackers who can get one.
+ * each tier, or a custom whole-dollar amount. It starts on the amount an
+ * organizer saved, or None when nobody has: only a saved amount is ever
+ * promised. The suggestion is marked in the list as a hint, and every pick,
+ * the suggested one included, is saved as that amount right away. Only
+ * rendered for hackers who can get one.
  */
 export function TravelAmount({ eventId, row, onChanged }: { eventId: string | undefined; row: Row; onChanged: () => void }) {
   const [saved, setSaved] = useState<Travel | null>(null);
@@ -59,7 +61,7 @@ export function TravelAmount({ eventId, row, onChanged }: { eventId: string | un
     setBusy(true);
     setError(null);
     try {
-      setSaved(await setTravelAmount(eventId, row.id, amount === travel.suggested ? null : amount));
+      setSaved(await setTravelAmount(eventId, row.id, amount));
       setCustom(null);
     } catch (e) {
       setError(`Couldn't save the amount: ${errorText(e)}`);
@@ -103,12 +105,12 @@ export function TravelAmount({ eventId, row, onChanged }: { eventId: string | un
         </form>
       )}
       <p className="og-hint" role="status">
-        {busy ? "Saving…"
-          : travel.override === null ? `Suggested from how far they're traveling. `
-          : `Set by an organizer (the suggestion was ${amountLabel(travel.suggested).toLowerCase()}). `}
-        {!busy && (emailed
-          ? "Their acceptance email has already gone out, so a change here isn't sent to them."
-          : travel.effective > 0 ? "Their acceptance email tells them this amount." : "Their acceptance email won't mention reimbursement.")}
+        {busy ? "Saving…" : emailed && (
+          <>
+            Already emailed
+            <InfoTip label="About changing this amount">Their acceptance email has already gone out, so a change here isn't sent to them.</InfoTip>
+          </>
+        )}
       </p>
       {error && <p className="sp-error" role="alert">{error}</p>}
     </div>

@@ -63,21 +63,35 @@ export const HANDBOOK_TITLE: Record<PortalRole, string> = {
  * "schedule" is the run of show. Content is in handbookContent.tsx.
  */
 export const HACKER_GUIDE_PAGES = [
-  { slug: "resources", label: "Resources" },
-  { slug: "transportation", label: "Transportation" },
+  { slug: "overview", label: "Overview" },
   { slug: "travel", label: "Travel" },
-  { slug: "reimbursement", label: "Reimbursement" },
   { slug: "schedule", label: "Run of show" },
-  { slug: "food", label: "Food" },
-  { slug: "mentorship", label: "Mentorship" },
-  { slug: "prizes", label: "Prizes" },
-  { slug: "tracks", label: "Tracks & challenges" },
-  { slug: "hardware", label: "Hardware" },
-  { slug: "devpost", label: "Devpost" },
+  { slug: "tracks", label: "Tracks & judging" },
 ] as const;
 export type HackerGuideSlug = Exclude<(typeof HACKER_GUIDE_PAGES)[number]["slug"], "schedule">;
 /** The hacker pages drawn from handbookContent (everything but the run of show). */
 export const HACKER_GUIDE_SLUGS = HACKER_GUIDE_PAGES.map(p => p.slug).filter((s): s is HackerGuideSlug => s !== "schedule");
+
+/**
+ * What an accepted hacker's portal has besides Status and the Liability Waiver
+ * (Mohak, 2026-12-14). Each is one switch: true brings the page back, in the
+ * sidebar and at its address.
+ *   overview, tracks, mentors   hidden for now: no sidebar item, and their addresses go to Status.
+ *   runOfShow                   false shows "Run of show" in the sidebar greyed out and not
+ *                               clickable, with no page behind it; true makes it a page again.
+ * Travel isn't a switch: it shows only to a hacker with a travel reimbursement amount.
+ * Mentors' and judges' portals don't read this.
+ */
+export const HACKER_PORTAL_PAGES: { overview: boolean; tracks: boolean; mentors: boolean; runOfShow: boolean } = {
+  overview: false,
+  tracks: false,
+  mentors: false,
+  runOfShow: false,
+};
+
+/** The hacker handbook pages that are open, in order: what "previous / next" moves through. */
+export const openHackerGuidePages = (hasTravel: boolean) => HACKER_GUIDE_PAGES.filter(p =>
+  p.slug === "travel" ? hasTravel : p.slug === "schedule" ? HACKER_PORTAL_PAGES.runOfShow : HACKER_PORTAL_PAGES[p.slug]);
 
 export const hasMentorAccess =(portal: PortalRole) => portal === "mentor" || portal === "hybrid";
 export const hasJudgeAccess = (portal: PortalRole) => portal === "judge" || portal === "hybrid";
@@ -150,7 +164,7 @@ export const SCHEDULE: ScheduleDay[] = [
 ];
 
 /** The mentor office-hours block in the run of show: the one time mentors have to be there. */
-const MENTOR_BLOCK = SCHEDULE[0].events.find(e => e.audience === "mentor" && e.required)!;
+export const MENTOR_BLOCK = SCHEDULE[0].events.find(e => e.audience === "mentor" && e.required)!;
 
 /**
  * What mentors tick on the application, from the run of show above so the two can't
@@ -160,6 +174,12 @@ const MENTOR_BLOCK = SCHEDULE[0].events.find(e => e.audience === "mentor" && e.r
 export const MENTOR_HOURS = `${MENTOR_BLOCK.start.replace(" PM", "")}–${MENTOR_BLOCK.end}`;
 export const MENTOR_ONSITE_ACKNOWLEDGEMENT =
   `I understand that mentors must be onsite from ${MENTOR_HOURS} on ${SCHEDULE[0].date}th, checking in at ${MENTOR_BLOCK.start}.`;
+
+/**
+ * When judges are needed on Sunday, per Mohak (2026-12-04). Shown in the judge handbook.
+ * The run of show above still has judges arriving at 1:00 PM and judging from 2:00 PM.
+ */
+export const JUDGING_HOURS = { start: "12:00 PM", end: "4:00 PM" };
 
 export const GENERAL_CONTACT_EMAIL = "info@ds3.club";
 
@@ -208,14 +228,15 @@ export const TIMELINE = {
    */
   mentorsTabOpens: new Date("2027-01-16T08:00:00-08:00"),
   /**
-   * Accepted hackers are asked to say whether they're coming by then (Mohak,
-   * 2026-12-04): the first Sunday of January, 11:59 PM Pacific. A soft
-   * deadline: the portal shows it, and answers are still taken after it.
+   * Accepted hackers are asked to say whether they're coming by then: Sunday,
+   * December 20, 11:59 PM Pacific, for this batch (Mohak, 2026-12-14; it was
+   * January 3). A soft deadline: the portal, the console and the acceptance
+   * email state it (all from here), and answers are still taken after it.
    */
-  rsvpDeadline: new Date("2027-01-03T23:59:59-08:00"),
+  rsvpDeadline: new Date("2026-12-20T23:59:59-08:00"),
 };
 
-/** "Sunday, January 3": the RSVP deadline as the portal and the console show it. */
+/** "Sunday, December 20": the RSVP deadline as the portal and the console show it. */
 export const RSVP_DEADLINE_DAY = formatPacificDate(TIMELINE.rsvpDeadline, { weekday: "long", month: "long", day: "numeric" });
 
 /**
@@ -230,12 +251,12 @@ export const HACKER_GOAL = 1500;
  * hacker, and how many accepted hackers the budget covers at each. The
  * organizer console's Hackers table counts against these caps. Changing an
  * amount here also needs the suggestion rule in the database to change
- * (supabase/migrations/*_travel_reimbursement.sql).
+ * (supabase/migrations/*_travel_reimbursement.sql). The plan is 19 + 10 + 7 = 36.
  */
 export const TRAVEL_REIMBURSEMENT_TIERS = [
   { amount: 50, cap: 19 },
   { amount: 100, cap: 10 },
-  { amount: 150, cap: 6 },
+  { amount: 150, cap: 7 },
 ] as const;
 
 /** The most an organizer can type as a custom amount, in dollars (the database refuses more). */

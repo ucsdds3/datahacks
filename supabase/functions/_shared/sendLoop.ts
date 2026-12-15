@@ -10,6 +10,10 @@
 //      150 s limit, never emails anyone twice.
 // It stops starting new emails once the time budget is spent and hands back
 // the ids it didn't get to, for the caller to send in another request.
+// It also stops after FAILURES_IN_A_ROW emails in a row fail (Gmail is
+// refusing the account: a rate limit, too many logins, a wrong password, or
+// the database can't record claims), so a throttled account isn't sent one
+// attempt for every person left. Those stay unsent for a later retry.
 
 export type ClaimResult = "claimed" | "sent" | "busy" | "quota";
 
@@ -38,8 +42,11 @@ export type SendLoopResult = {
   failed: { id: string; error: string }[];
   /** Ids not tried in this request: send them again in the next one. */
   remaining: string[];
-  /** Why it stopped early: out of time (send the rest again), or the daily limit (try tomorrow). */
-  stopped: "time" | "daily_limit" | null;
+  /**
+   * Why it stopped early: out of time (send the rest again), the daily limit (try tomorrow), or
+   * every recent email failed (wait, then send the rest again).
+   */
+  stopped: "time" | "daily_limit" | "failing" | null;
   /** Sent, but marking them failed: they may show as unsent. */
   unrecorded: string[];
 };
@@ -56,6 +63,13 @@ export const shortError = (error: unknown) => {
   return text.replace(/[\x00-\x1f\x7f]+/g, " ").trim().slice(0, 300) || "Unknown error";
 };
 
+/**
+ * This many failures in a row stop a request. One bad address or a single
+ * dropped connection fails alone and the loop carries on; a run of them means
+ * the problem is the account or the service, not the recipients.
+ */
+export const FAILURES_IN_A_ROW = 5;
+
 const defaultSleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
 export async function runSendLoop<J extends { id: string }>(
@@ -67,6 +81,14 @@ export async function runSendLoop<J extends { id: string }>(
   const sleep = options.sleep ?? defaultSleep;
   const result: SendLoopResult = { sent: [], skipped: [], failed: [], remaining: [], stopped: null, unrecorded: [] };
   let delivered = 0;
+  let failedInARow = 0;
+  /** Counts a failure; true (and the rest handed back) once too many came in a row. */
+  const tooManyFailures = (i: number) => {
+    if (++failedInARow < FAILURES_IN_A_ROW) return false;
+    result.remaining = jobs.slice(i + 1).map(j => j.id);
+    result.stopped = "failing";
+    return true;
+  };
 
   for (let i = 0; i < jobs.length; i++) {
     const job = jobs[i];
@@ -83,6 +105,7 @@ export async function runSendLoop<J extends { id: string }>(
     } catch (error) {
       console.error("claim failed", shortError(error));
       result.failed.push({ id: job.id, error: "Couldn't record the send in the database, so it wasn't sent. Try again." });
+      if (tooManyFailures(i)) break;
       continue;
     }
     if (claim === "sent") { result.skipped.push({ id: job.id, reason: "already_sent" }); continue; }
@@ -110,9 +133,11 @@ export async function runSendLoop<J extends { id: string }>(
         result.stopped = "daily_limit";
         break;
       }
+      if (tooManyFailures(i)) break;
       continue;
     }
 
+    failedInARow = 0;
     result.sent.push(job.id);
     try {
       await hooks.finish(job, true);

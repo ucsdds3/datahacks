@@ -186,6 +186,27 @@ td .og-badge { margin-left: 0; }
 .og-preview { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--sp-border); border-radius: 8px; background: var(--sp-bg); }
 .og-preview pre { margin: 8px 0 0; white-space: pre-wrap; font: inherit; font-size: 14px; color: #3b4448; }
 .og-send-row { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+/* The designed email, in a sandboxed frame (EmailPreview.tsx): as wide as an inbox shows it. */
+.og-email-frame { display: block; width: 100%; max-width: 660px; margin: 10px auto 0; border: 1px solid var(--sp-border); background: #f3e8d5; }
+.og-email-frame.narrow { max-width: 380px; }
+.og-template-preview { margin-top: 10px; }
+/* (i): the few sentences of explanation the console has, shown on hover, focus or tap (InfoTip.tsx). */
+.og-info { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-left: 4px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; opacity: 0.7; cursor: help; vertical-align: middle; }
+.og-info:hover, .og-info:focus-visible { opacity: 1; }
+.og-info:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.og-info-text { max-width: 320px; font-size: 13px; line-height: 1.45; background: #1e2925; color: #f0efe4; border-color: #1e2925; }
+/* Testing */
+.og-testing-to { align-items: center; }
+.og-testing-to label { min-width: 0; margin: 0; }
+.og-testing-to input { flex: 1 1 240px; max-width: 340px; }
+.og-testing-table { width: 100%; margin-top: 14px; border-collapse: collapse; }
+.og-testing-table th, .og-testing-table td { padding: 8px 8px; border-top: 1px solid var(--sp-border); text-align: left; vertical-align: middle; font-weight: 500; }
+.og-testing-n { width: 28px; color: var(--sp-muted); font-variant-numeric: tabular-nums; }
+.og-testing-state { font-size: 13px; }
+.og-testing-state .sp-error, .og-testing-state .og-success { margin: 0; font-size: 13px; }
+.og-testing-actions { width: 1%; white-space: nowrap; text-align: right; }
+.og-testing-actions .sp-button + .sp-button { margin-left: 6px; }
+.og-testing-preview td { padding: 6px 8px 16px; border-top: 0; }
 .og-success { margin: 0; color: var(--sp-green); font-weight: 600; }
 
 @media (max-width: 860px) {
@@ -379,6 +400,8 @@ label.og-pass-row:hover, .og-pass-row.selected { background: #dfe6cf; }
 .og-stats dt { font: 400 16px/1.3 "VT323", monospace; letter-spacing: 0.05em; text-transform: uppercase; color: #3d4836; }
 .og-stats dd { margin: 2px 0 0; font: 400 34px/1 "VT323", monospace; color: var(--sp-text); }
 .og-stats dd span { margin-left: 4px; font: 400 14px/1 "DM Sans", system-ui, sans-serif; color: var(--sp-muted); }
+.og-stats .og-dayof-over { border-color: var(--sp-red); }
+.og-stats .og-dayof-over dt, .og-stats .og-dayof-over dd { color: var(--sp-red); }
 .og-dayof-settings > summary { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; cursor: pointer; list-style: none; }
 .og-dayof-settings > summary::-webkit-details-marker { display: none; }
 .og-dayof-settings > summary .og-hint { margin: 0; }
@@ -502,3 +525,12 @@ label.og-pass-row:hover, .og-pass-row.selected { background: #dfe6cf; }
 .og-travel-custom .sp-button { padding: 6px 12px; }
 .og-travel .og-hint { margin-top: 6px; font-size: 12px; }
 .og-travel .sp-error { margin: 6px 0 0; }
+
+/* Day of → Walk-ins */
+.og-walkins-switch { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.og-walkins-switch input { width: 18px; height: 18px; margin: 0; accent-color: var(--sp-accent); }
+.og-walkins-url { flex: 1 1 260px; min-width: 0; padding: 6px 10px; border: 2px solid #b0b9a3; background: #ecede2; font: 13px/1.4 ui-monospace, monospace; }
+.og-walkins-qr { display: inline-block; margin: 4px 0 12px; padding: 8px; background: #fff; border: 2px solid #b0b9a3; }
+.og-walkins .og-pass-date { white-space: normal; overflow-wrap: anywhere; }
+.og-walkins-state { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.og-walkins-state .og-badge { margin-left: 0; white-space: nowrap; }

@@ -8,6 +8,8 @@ const supabase = vi.hoisted(() => ({
   session: null as null | { user: { id: string; email: string } },
   rows: [] as unknown[],
   queryError: null as null | { message: string },
+  /** What my_travel_reimbursement answers: the signed-in hacker's own amount, or null. */
+  travel: null as number | null,
 }));
 
 vi.mock("@/lib/supabaseClient", () => ({
@@ -31,6 +33,7 @@ vi.mock("@/lib/supabaseClient", () => ({
       return query;
     },
     functions: { invoke: async () => ({ data: null, error: null }) },
+    rpc: async (fn: string) => ({ data: fn === "my_travel_reimbursement" ? supabase.travel : null, error: null }),
   },
 }));
 
@@ -40,7 +43,8 @@ import StaffPortalLayout from "./StaffPortalLayout";
 import Dashboard from "./Dashboard";
 import Handbook from "./Handbook";
 import HackerGuide from "./HackerGuide";
-import { HACKER_GUIDE_SLUGS } from "./config";
+import { HACKER_GUIDE_SLUGS, HACKER_PORTAL_PAGES } from "./config";
+import { travelSentence } from "../../supabase/functions/_shared/travel";
 import JudgingPortal from "./JudgingPortal";
 
 const Where = () => {
@@ -65,6 +69,10 @@ function renderAt(path: string) {
               <Route key={portal} path={`/portal/${portal}`} element={<StaffPortalLayout portal={portal} />}>
                 <Route index element={<Dashboard />} />
                 <Route path="handbook" element={<Handbook />} />
+                <Route path="questions" element={<h1>application page</h1>} />
+                <Route path="schedule" element={<h1>run of show page</h1>} />
+                <Route path="waiver" element={<h1>waiver page</h1>} />
+                {portal === "hacker" && <Route path="mentors" element={<h1>mentors page</h1>} />}
                 {portal === "hacker" && HACKER_GUIDE_SLUGS.map(slug => <Route key={slug} path={slug} element={<HackerGuide page={slug} />} />)}
                 {(portal === "judge" || portal === "hybrid") && <Route path="judging" element={<JudgingPortal />} />}
               </Route>
@@ -81,11 +89,17 @@ const signedIn = (type: string, status = "accepted") => {
   supabase.rows = [{ first_name: "Jane", last_name: "Doe", applicant_type: type, status }];
 };
 const at = () => screen.getByTestId("where").textContent;
+const SHIPPED_PAGES = { ...HACKER_PORTAL_PAGES };
+/** Switches hidden hacker pages back on for one test (config.ts HACKER_PORTAL_PAGES). */
+const switchOn = (pages: Partial<typeof HACKER_PORTAL_PAGES>) => Object.assign(HACKER_PORTAL_PAGES, pages);
+const ALL_ON = { overview: true, tracks: true, mentors: true, runOfShow: true };
 
 beforeEach(() => {
   supabase.session = null;
   supabase.rows = [];
   supabase.queryError = null;
+  supabase.travel = null;
+  Object.assign(HACKER_PORTAL_PAGES, SHIPPED_PAGES);
   localStorage.clear();
 });
 
@@ -175,46 +189,195 @@ describe("people on the wrong portal are moved to their own", () => {
   });
 });
 
-describe("the hacker handbook is a page per topic", () => {
+describe("the hacker portal's pages", () => {
   const nav = () => within(screen.getByRole("navigation", { name: "Portal" }));
   const links = () => nav().getAllByRole("link").map(a => a.textContent?.trim());
+  const items = () => [...screen.getByRole("navigation", { name: "Portal" }).querySelectorAll(".sp-nav-link")].map(el => el.textContent?.trim());
 
-  it("accepted hackers get each page, in order, and the Mentors tab", async () => {
+  it("ships with Overview, Tracks & judging and Mentors hidden and Run of show greyed out", () => {
+    expect(SHIPPED_PAGES).toEqual({ overview: false, tracks: false, mentors: false, runOfShow: false });
+  });
+
+  it("an accepted hacker gets Status, Liability Waiver and a greyed-out Run of show, in one flat list", async () => {
     signedIn("hacker");
     renderAt("/portal/hacker");
     await screen.findByText("Hello, Jane Doe!");
-    expect(links()).toEqual([
-      "Status", "Application", "Resources", "Transportation", "Travel", "Reimbursement", "Run of show", "Food",
-      "Mentorship", "Prizes", "Tracks & challenges", "Hardware", "Devpost", "Mentors", "Liability Waiver",
-    ]);
-    expect(screen.queryByText("Hacker Handbook")).not.toBeInTheDocument();
+    expect(items()).toEqual(["Status", "Liability Waiver", "Run of show"]);
+    expect(links()).toEqual(["Status", "Liability Waiver"]);
+    expect(nav().queryByRole("group")).toBeNull();
+    expect(document.querySelector(".sp-nav-group, .sp-nav-group-label")).toBeNull();
+    expect(nav().queryByText(/^(Application|Event info)$/i)).not.toBeInTheDocument();
   });
 
-  it("the pages stay closed until they're accepted", async () => {
-    signedIn("hacker", "pending");
-    renderAt("/portal/hacker/food");
+  it("Run of show is there but isn't a link: nothing to click, focus or follow", async () => {
+    signedIn("hacker");
+    renderAt("/portal/hacker");
+    await screen.findByText("Hello, Jane Doe!");
+    const item = nav().getByText("Run of show");
+    expect(item.tagName).toBe("SPAN");
+    expect(item).toHaveAttribute("aria-disabled", "true");
+    expect(item).toHaveClass("disabled");
+    expect(item).not.toHaveAttribute("href");
+    expect(item).not.toHaveAttribute("tabindex");
+    expect(item.closest("a")).toBeNull();
+    expect(nav().queryByRole("link", { name: "Run of show" })).toBeNull();
+  });
+
+  it("Travel shows, between the waiver and the run of show, only to a hacker with an amount", async () => {
+    signedIn("hacker");
+    supabase.travel = 100;
+    renderAt("/portal/hacker");
+    await screen.findByText("Hello, Jane Doe!");
+    await waitFor(() => expect(items()).toEqual(["Status", "Liability Waiver", "Travel", "Run of show"]));
+  });
+
+  it("the Travel page states their amount, the project requirement, and nothing unconfirmed", async () => {
+    signedIn("hacker");
+    supabase.travel = 150;
+    renderAt("/portal/hacker/travel");
+    expect(await screen.findByRole("heading", { level: 1, name: "Travel" })).toBeInTheDocument();
+    const main = document.querySelector("main")!;
+    expect(main.textContent).toContain("You're eligible for up to $150 in travel reimbursement.");
+    expect(main.textContent).toContain("Congrats! You're eligible for up to $150 in travel reimbursement.");
+    expect(main.textContent).toContain("To receive it, you need to submit a project at DataHacks.");
+    expect(main.textContent).toContain("We'll post the details on this page soon");
+    expect(main.textContent).not.toMatch(/draft|coming soon|to be confirmed|isn't guaranteed|case by case|run of show|overview/i);
+    expect(at()).toBe("/portal/hacker/travel");
+  });
+
+  it.each([
+    ["no amount", null], ["an amount of 0", 0], ["something that isn't an amount", "100" as unknown as number],
+  ])("a hacker with %s has no Travel tab and can't open the page by its address", async (_, travel) => {
+    signedIn("hacker");
+    supabase.travel = travel;
+    renderAt("/portal/hacker/travel");
     await waitFor(() => expect(at()).toBe("/portal/hacker"));
-    expect(screen.queryByRole("link", { name: /Food|Mentors/ })).not.toBeInTheDocument();
+    await screen.findByText("Hello, Jane Doe!");
+    expect(items()).toEqual(["Status", "Liability Waiver", "Run of show"]);
+    expect(screen.queryByText(/travel reimbursement/i)).not.toBeInTheDocument();
   });
 
-  it("opens a page", async () => {
-    signedIn("hacker");
-    renderAt("/portal/hacker/hardware");
-    expect(await screen.findByRole("heading", { level: 1, name: "Hardware" })).toBeInTheDocument();
-    expect(screen.getByText("Draft — details coming soon")).toBeInTheDocument();
+  it.each(["pending", "waitlisted", "rejected", "withdrawn"])("a %s hacker gets Status only, even if the database had an amount", async status => {
+    signedIn("hacker", status);
+    supabase.travel = 100;
+    renderAt("/portal/hacker/travel");
+    await waitFor(() => expect(at()).toBe("/portal/hacker"));
+    await screen.findByText("Hello, Jane Doe!");
+    expect(items()).toEqual(["Status"]);
   });
 
-  it("old handbook links open Resources", async () => {
+  it.each(["questions", "schedule", "overview", "tracks", "mentors", "handbook"])("/portal/hacker/%s goes to Status", async page => {
     signedIn("hacker");
-    renderAt("/portal/hacker/handbook");
-    await waitFor(() => expect(at()).toBe("/portal/hacker/resources"));
+    supabase.travel = 100;
+    renderAt(`/portal/hacker/${page}`);
+    await waitFor(() => expect(at()).toBe("/portal/hacker"));
+    expect(await screen.findByText("Hello, Jane Doe!")).toBeInTheDocument();
+    expect(screen.queryByText(/application page|run of show page|mentors page/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 1, name: /Overview|Tracks/ })).not.toBeInTheDocument();
+  });
+
+  it("before a decision, the old Application page goes to Status too", async () => {
+    signedIn("hacker", "pending");
+    renderAt("/portal/hacker/questions");
+    await waitFor(() => expect(at()).toBe("/portal/hacker"));
+    expect(await screen.findByText("Application submitted")).toBeInTheDocument();
+    expect(screen.queryByText("application page")).not.toBeInTheDocument();
+  });
+
+  it("the waiver page still opens", async () => {
+    signedIn("hacker");
+    renderAt("/portal/hacker/waiver");
+    expect(await screen.findByRole("heading", { name: "waiver page" })).toBeInTheDocument();
+  });
+
+  it("each hidden page comes back with its switch", async () => {
+    switchOn(ALL_ON);
+    signedIn("hacker");
+    supabase.travel = 100;
+    renderAt("/portal/hacker");
+    await screen.findByText("Hello, Jane Doe!");
+    await waitFor(() => expect(links()).toEqual(["Status", "Overview", "Liability Waiver", "Travel", "Run of show", "Tracks & judging", "Mentors"]));
+    expect(nav().getByRole("link", { name: "Run of show" })).toHaveAttribute("href", "/portal/hacker/schedule");
+  });
+
+  it.each([["overview", "Overview"], ["tracks", "Tracks & judging"]] as const)("switched on, /%s opens", async (slug, title) => {
+    switchOn({ [slug]: true });
+    signedIn("hacker");
+    renderAt(`/portal/hacker/${slug}`);
+    expect(await screen.findByRole("heading", { level: 1, name: title })).toBeInTheDocument();
+    expect(at()).toBe(`/portal/hacker/${slug}`);
+  });
+
+  it("switched on, the run of show page opens", async () => {
+    switchOn({ runOfShow: true });
+    signedIn("hacker");
+    renderAt("/portal/hacker/schedule");
+    expect(await screen.findByRole("heading", { name: "run of show page" })).toBeInTheDocument();
+  });
+
+  it("the pages stay closed until they're accepted, whatever is switched on", async () => {
+    switchOn(ALL_ON);
+    signedIn("hacker", "pending");
+    renderAt("/portal/hacker/tracks");
+    await waitFor(() => expect(at()).toBe("/portal/hacker"));
+    expect(screen.queryByRole("link", { name: /Tracks|Mentors/ })).not.toBeInTheDocument();
+    expect(items()).toEqual(["Status"]);
   });
 
   it("mentors keep their handbook", async () => {
     signedIn("mentor");
     renderAt("/portal/mentor/handbook");
     expect(await screen.findByRole("heading", { level: 1, name: "Mentor Handbook" })).toBeInTheDocument();
-    expect(nav().queryByRole("link", { name: "Resources" })).not.toBeInTheDocument();
+    expect(nav().queryByRole("link", { name: "Overview" })).not.toBeInTheDocument();
+  });
+});
+
+describe("the handbook has the 2027 details", () => {
+  const main = () => document.querySelector("main")!;
+  const shows = async (text: string) => waitFor(() => expect(main().textContent).toContain(text));
+  const MENTORING = "Mentoring is on Saturday, January 16, from 11:00 AM to 4:00 PM.";
+  const JUDGING = "Judging is on Sunday, January 17, from 12:00 PM to 4:00 PM.";
+  const CRITERIA = "innovation, technical depth, impact and presentation";
+
+  it.each([
+    ["mentor", "Mentor Handbook", [MENTORING], [JUDGING, CRITERIA]],
+    ["judge", "Judge Handbook", [JUDGING, CRITERIA], [MENTORING]],
+    ["hybrid", "Mentor & Judge Handbook", [MENTORING, JUDGING, CRITERIA], []],
+  ])("%s: their own part, plus venue, ID, in person and contact", async (type, title, has, hasNot) => {
+    signedIn(type);
+    renderAt(`/portal/${type}/handbook`);
+    expect(await screen.findByRole("heading", { level: 1, name: title })).toBeInTheDocument();
+    for (const text of [...has, "Price Center West Ballroom", "in person only", "Bring a government-issued ID.", "info@ds3.club"]) await shows(text);
+    for (const text of hasNot) expect(main().textContent).not.toContain(text);
+    expect(main().textContent).not.toContain("student ID");
+  });
+
+  it("hackers: who can attend and both IDs, with recent graduates", async () => {
+    switchOn(ALL_ON);
+    signedIn("hacker");
+    renderAt("/portal/hacker/overview");
+    await shows("Hackers must be 18 or older by January 16, 2027, and be college students (undergraduate or graduate) or recent graduates.");
+    await shows("Bring a student ID and a government-issued ID. You need both to check in.");
+    await shows("Recent graduates can bring their student ID or other proof of their university.");
+  });
+
+  // What the 2026 demo handbook had and 2027 doesn't: dates, venue, links, rules and contacts.
+  const LEFTOVERS = /2026|April|Rec Gym|Demo content|datahacks@ucsd\.edu|TWO tracks|own judges|dataset|menu|Devpost|Discord|Instagram/i;
+  const PAGES = [
+    ...HACKER_GUIDE_SLUGS.map(slug => ["hacker", slug]),
+    ["mentor", "handbook"], ["judge", "handbook"], ["hybrid", "handbook"],
+  ];
+
+  it.each(PAGES)("%s /%s: nothing left from 2026, and only portal and email links", async (type, page) => {
+    switchOn(ALL_ON);
+    supabase.travel = 100;
+    signedIn(type);
+    renderAt(`/portal/${type}/${page}`);
+    await waitFor(() => expect(main().querySelector("h1")).not.toBeNull());
+    expect(main().textContent).not.toMatch(LEFTOVERS);
+    for (const a of main().querySelectorAll("a[href]")) {
+      expect(a.getAttribute("href")).toMatch(new RegExp(`^(#|/portal/${type}/|mailto:info@ds3\\.club$)`));
+    }
   });
 });
 
@@ -240,7 +403,7 @@ describe("people who can't open a portal", () => {
     signedIn("hacker");
     renderAt("/portal");
     await waitFor(() => expect(at()).toBe("/portal/hacker"));
-    expect(await screen.findByRole("link", { name: /Resources/ })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Liability Waiver" })).toBeInTheDocument();
   });
 
   it("Supabase error", async () => {

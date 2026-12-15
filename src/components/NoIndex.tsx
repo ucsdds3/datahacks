@@ -8,7 +8,7 @@ import { useEffect } from "react";
  * suppresses it, and removes it again on unmount so a client-side navigation back
  * to the real site does not leave the tag behind.
  *
- * Used on the design mockups, which carry placeholder dates and figures.
+ * Used on the portal's pages and the apply-with-AI page before it's live.
  */
 export function NoIndex() {
   useEffect(() => {

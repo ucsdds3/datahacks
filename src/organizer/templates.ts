@@ -16,6 +16,28 @@ export function fillTemplate(text: string, vars: TemplateVars): string {
   return fillTravel(text, vars.travel ?? "").replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_, name: string) => vars[name as Placeholder] ?? "");
 }
 
+const KNOWN_PLACEHOLDERS = new Set<string>(PLACEHOLDERS);
+
+/**
+ * What's wrong with a decision email before it goes to a whole group, or null.
+ * The send-email function refuses an empty subject or message, and that would
+ * only show after the decisions are already released. It fills only the
+ * placeholders above and leaves anything else in {{braces}} as written, so a
+ * typo like {{firstname}} would reach everyone.
+ */
+export function templateProblem(t: Template): string | null {
+  if (!t.subject.trim()) return "has no subject";
+  if (!t.body.trim()) return "has no message";
+  const unknown = [...new Set([...`${t.subject}\n${t.body}`.matchAll(/\{\{([^{}]*)\}\}/g)]
+    .map(m => m[1]).filter(name => !KNOWN_PLACEHOLDERS.has(name.trim())))];
+  if (unknown.length) {
+    return `has ${unknown.map(u => `{{${u}}}`).join(", ")}, which ${unknown.length === 1 ? "isn't a placeholder" : "aren't placeholders"} and would be sent exactly as written`;
+  }
+  // Half a placeholder ("{{first_name}", "{{code}}}}"): the function fills what it can and sends the stray braces.
+  const stray = `${t.subject}\n${t.body}`.replace(/\{\{[^{}]*\}\}/g, "").match(/\{\{|\}\}/);
+  return stray ? `has a stray ${stray[0]}, which would be sent exactly as written` : null;
+}
+
 const STATUS_WORD: Record<string, string> = {
   accepted: "accepted",
   waitlisted: "waitlisted",
@@ -33,7 +55,7 @@ export function varsFor(row: Row): TemplateVars {
     code: row.code ?? "",
     // The email itself gets an image; the preview shows where it goes.
     qr: row.code ? `[QR code for ${row.code}]` : "[no check-in code yet]",
-    // Accepted hackers only, as the email function fills it: their amount, "none this year" for
+    // Accepted hackers only, as the email function fills it: their amount, the "not able to offer" sentence for
     // someone who asked and gets $0, and empty for someone who never asked.
     travel: row.applicant_type === "hacker" && row.status === "accepted" ? travelLine(row.travel ? row.travel.effective : null) : "",
   };
@@ -48,11 +70,11 @@ export const DEFAULT_TEMPLATES: Record<`${Decision}:${Kind}`, Template> = {
     subject: "You're in! Welcome to DataHacks 2027",
     body:
       "Hi {{first_name}},\n\n" +
-      "Congratulations, you've been accepted to DataHacks 2027! It runs Saturday and Sunday, January 16–17, at UC San Diego.\n\n" +
+      "Congratulations, **you've been accepted** to DataHacks 2027! It runs Saturday and Sunday, January 16–17, at UC San Diego.\n\n" +
       // What the portal asks of an accepted hacker today: the "Are you coming?" card and the waiver.
-      "Two things to do in the portal now:\n" +
-      `- tell us whether you're coming, by ${RSVP_DEADLINE_DAY}\n` +
-      "- sign the liability waiver (required to attend)\n\n" +
+      // **...** is shown bold in the designed email (emailLayout.ts) and without the asterisks in the plain text.
+      `Your spot isn't confirmed until you tell us you're coming. **Do that by ${RSVP_DEADLINE_DAY}**, and sign the liability waiver (required to attend), both in the portal.\n\n` +
+      "We'll email you again before the event with the schedule, parking, what to bring and everything else.\n\n" +
       PORTAL + "\n\n" +
       // Their travel reimbursement amount, or that there is none; the whole line goes for anyone who never asked.
       "{{travel}}\n\n" +
@@ -66,9 +88,8 @@ export const DEFAULT_TEMPLATES: Record<`${Decision}:${Kind}`, Template> = {
     subject: "Welcome to the DataHacks 2027 team",
     body:
       "Hi {{first_name}},\n\n" +
-      "Thank you for applying. We're excited to confirm you as a {{type}} at DataHacks 2027!\n\n" +
-      "Mentors: we need you on Saturday, January 16, from 11:00 AM to 4:00 PM.\n" +
-      "Judges: judging is on Sunday, January 17.\n\n" +
+      "Thank you for applying. We're excited to **confirm you as a {{type}}** at DataHacks 2027!\n\n" +
+      "Mentors: we need you on Saturday, January 16, from 11:00 AM to 4:00 PM.\n\n" +
       "Your check-in code is {{code}}.\n\n" +
       "Please sign in to the portal to sign the liability waiver and read your handbook and the run of show:\n" +
       PORTAL + "\n\n" +
@@ -76,10 +97,10 @@ export const DEFAULT_TEMPLATES: Record<`${Decision}:${Kind}`, Template> = {
       SIGN_OFF,
   },
   "waitlisted:hacker": {
-    subject: "Your DataHacks 2027 application: you're on the waitlist",
+    subject: "You're on the waitlist for DataHacks 2027",
     body:
       "Hi {{first_name}},\n\n" +
-      "Thank you for applying to DataHacks 2027. We received far more applications than we have spots, and you're on our waitlist.\n\n" +
+      "Thank you for applying to DataHacks 2027. We received far more applications than we have spots, and **you're on our waitlist**.\n\n" +
       "Spots open up as accepted hackers drop out, and we'll email you right away if one becomes yours. " +
       "You can check your status anytime at " + PORTAL + "." +
       SIGN_OFF,
@@ -88,7 +109,7 @@ export const DEFAULT_TEMPLATES: Record<`${Decision}:${Kind}`, Template> = {
     subject: "Your DataHacks 2027 {{type}} application",
     body:
       "Hi {{first_name}},\n\n" +
-      "Thank you for offering to be a {{type}} at DataHacks 2027. Our spots are full for now, so we've placed you on our waitlist " +
+      "Thank you for offering to be a {{type}} at DataHacks 2027. Our spots are full for now, so **we've placed you on our waitlist** " +
       "and will reach out if we need more help." +
       SIGN_OFF,
   },
@@ -97,7 +118,7 @@ export const DEFAULT_TEMPLATES: Record<`${Decision}:${Kind}`, Template> = {
     body:
       "Hi {{first_name}},\n\n" +
       "Thank you for applying to DataHacks 2027. We received far more applications than we could accept, " +
-      "and unfortunately we aren't able to offer you a spot this year.\n\n" +
+      "and unfortunately **we aren't able to offer you a spot** this year.\n\n" +
       "This isn't a judgement of your potential. We'd love to see you at other DS3 events, and we hope you'll apply again next year." +
       SIGN_OFF,
   },
@@ -105,7 +126,7 @@ export const DEFAULT_TEMPLATES: Record<`${Decision}:${Kind}`, Template> = {
     subject: "Your DataHacks 2027 {{type}} application",
     body:
       "Hi {{first_name}},\n\n" +
-      "Thank you for offering to be a {{type}} at DataHacks 2027. We aren't able to bring you on this year, " +
+      "Thank you for offering to be a {{type}} at DataHacks 2027. **We aren't able to bring you on this year**, " +
       "but we really appreciate it and hope to work with you in the future." +
       SIGN_OFF,
   },
