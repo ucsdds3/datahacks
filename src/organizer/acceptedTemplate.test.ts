@@ -13,7 +13,8 @@ describe("the hacker acceptance email", () => {
   });
 
   it("says the pass comes later and sends declines to the portal, not to a reply", () => {
-    expect(body).toContain("Your check-in code is {{code}}. Your check-in pass will arrive in a separate email closer to the event");
+    expect(body).toContain("Your check-in pass will arrive in a separate email closer to the event");
+    expect(body).not.toContain("{{code}}");
     expect(body).toContain("Press \"I can't make it\" in the portal");
     expect(body).not.toMatch(/reply to this email/i);
   });

@@ -78,7 +78,7 @@ describe("the samples", () => {
     expect(text("accepted-hacker-travel")).toContain(travelSentence(100));
     expect(text("accepted-hacker-no-travel")).toContain(TRAVEL_NONE_SENTENCE);
     expect(text("accepted-hacker")).not.toMatch(/travel reimbursement/i);
-    for (const id of ["accepted-hacker-travel", "accepted-hacker-no-travel", "accepted-hacker"] as const) expect(text(id)).toContain("Your check-in code is DH27-H000.");
+    for (const id of ["accepted-hacker-travel", "accepted-hacker-no-travel", "accepted-hacker"] as const) expect(text(id)).not.toMatch(/check-in code/i);
   });
 
   it("fill {{type}} for mentors and judges", () => {
