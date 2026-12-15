@@ -7,6 +7,7 @@ import {
   type DaySettings, type OfferEmailOutcome, type Overview,
 } from "./dayOf";
 import ScanTypesCard from "./ScanTypesCard";
+import WalkInsCard from "./WalkInsCard";
 import { PLACEHOLDERS, type Template } from "./templates";
 import { loadOfferTemplate, saveOfferTemplate } from "./templateStore";
 import { errorText } from "./errors";
@@ -16,8 +17,9 @@ import { errorText } from "./errors";
  * mark them as no-shows (frees their spots, reversible), and offer the open
  * spots to waitlisted hackers who asked to be emailed, in the order they
  * asked. Each offer moves them to accepted (check-in code), emails them a
- * "come check in by HH:MM" note, then their wallet pass. Last, the meal
- * and swag scans the check-in desk can switch to.
+ * "come check in by HH:MM" note, then their wallet pass. Then the walk-in
+ * link (people who never applied), and the meal and swag scans the check-in
+ * desk can switch to.
  */
 export default function DayOfPage({ eventId, onChanged }: { eventId: string; onChanged: () => void }) {
   const overview = useOverview(eventId);
@@ -43,6 +45,7 @@ export default function DayOfPage({ eventId, onChanged }: { eventId: string; onC
           <OffersCard eventId={eventId} o={o} onChanged={reload} />
         </>
       )}
+      <WalkInsCard eventId={eventId} onChanged={reload} />
       <ScanTypesCard eventId={eventId} />
     </div>
   );

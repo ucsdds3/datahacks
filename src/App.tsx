@@ -38,6 +38,8 @@ const ApplyWithAi = lazy(() => import("./pages/ApplyWithAi"));
 // Public: live application counts. Its own small chunk, no Supabase client (see pages/statsData).
 const Stats = lazy(() => import("./pages/Stats"));
 const Privacy = lazy(() => import("./pages/Privacy"));
+// Public: the short form behind the walk-in link an organizer switches on for the day. No sign-in, no Supabase client.
+const WalkIn = lazy(() => import("./pages/WalkIn"));
 // Any unknown address: the End-themed 404. Lazy, so the portal's styles stay out of the home page's bundle.
 const NotFound = lazy(() => import("./pages/NotFound"));
 // Dev only: sign tabs in as dummy applicants. Left out of production builds.
@@ -77,6 +79,8 @@ const App = () => (
           <Route path="/stats" element={<PortalBoundary><Suspense fallback={<StatsLoading />}><Stats /></Suspense></PortalBoundary>} />
           {/* The privacy policy (Google's sign-in screen links here). */}
           <Route path="/privacy" element={<PortalBoundary><Suspense fallback={null}><Privacy /></Suspense></PortalBoundary>} />
+          {/* Walk-ins on the day: /walkin?k=<secret> (organizer console, Day of). */}
+          <Route path="/walkin" element={<PortalBoundary><Suspense fallback={<PortalLoading />}><WalkIn /></Suspense></PortalBoundary>} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route element={<PortalBoundary><Suspense fallback={<PortalLoading />}><PortalShell /></Suspense></PortalBoundary>}>
             <Route path={portal.login("hacker")} element={<SignIn as="hacker" />} />
