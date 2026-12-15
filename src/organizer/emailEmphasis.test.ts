@@ -63,7 +63,7 @@ describe("**bold** in an email's text", () => {
 describe("the accepted-hacker email's bold deadline", () => {
   const template = DEFAULT_TEMPLATES["accepted:hacker"];
   const expectBold = (m: { html: string; text: string }) => {
-    expect(strongs(m.html)).toEqual(["Do that by Sunday, December 20"]);
+    expect(strongs(m.html)).toEqual(["you&#39;ve been accepted", "Do that by Sunday, December 20"]);
     expect(m.html).not.toContain("**");
     expect(m.text).not.toContain("**");
     expect(m.text).toContain("Your spot isn't confirmed until you tell us you're coming. Do that by Sunday, December 20, and sign the liability waiver (required to attend), both in the portal.");
@@ -71,7 +71,7 @@ describe("the accepted-hacker email's bold deadline", () => {
   };
 
   it("is written with the asterisks, once", () => {
-    expect(template.body.match(/\*\*[^*]+\*\*/g)).toEqual(["**Do that by Sunday, December 20**"]);
+    expect(template.body.match(/\*\*[^*]+\*\*/g)).toEqual(["**you've been accepted**", "**Do that by Sunday, December 20**"]);
   });
 
   it("is bold in what send-email builds, with a plain-text part that has no asterisks", () => {
@@ -100,9 +100,13 @@ describe("the accepted-hacker email's bold deadline", () => {
     expect(templateProblem({ subject: "s", body: "Hi {{first_name}}, **read this** and 2 * 3 ** 4" })).toBeNull();
   });
 
-  it("only the accepted and waitlisted hacker emails use bold, so the others' plain text is unchanged", () => {
-    const others = [...Object.entries(DEFAULT_TEMPLATES).filter(([k]) => k !== "accepted:hacker" && k !== "waitlisted:hacker").map(([, t]) => t), SPOT_OFFER_TEMPLATE, ...Object.values(BLASTS)];
-    for (const t of others) expect(`${(t as { subject: string }).subject}\n${(t as { body: string }).body}`).not.toContain("**");
+  it("every decision email bolds its verdict once, in the body; no subject and no other email uses asterisks", () => {
+    for (const [key, t] of Object.entries(DEFAULT_TEMPLATES)) {
+      expect(t.subject, key).not.toContain("**");
+      expect(t.body.match(/\*\*[^*\n]+\*\*/g)?.length ?? 0, key).toBe(key === "accepted:hacker" ? 2 : 1);
+      expect(templateProblem(t), key).toBeNull();
+    }
+    for (const t of [SPOT_OFFER_TEMPLATE, ...Object.values(BLASTS)]) expect(`${(t as { subject: string }).subject}\n${(t as { body: string }).body}`).not.toContain("**");
   });
 
   it("the waitlisted hacker email says it up front: subject first, bold in the body", () => {

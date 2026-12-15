@@ -72,7 +72,8 @@ describe("a hacker's timeline", () => {
 
   it("an accepted hacker is told the two things to do, with no handbook or run of show", () => {
     timeline("hacker", "accepted");
-    expect(screen.getByText("You're in! Sign the liability waiver and tell us if you're coming.")).toBeInTheDocument();
+    expect(document.body.textContent).toContain("You're in! Sign the liability waiver and tell us if you're coming.");
+    expect(screen.getByText("You're in!").tagName).toBe("STRONG");
     expect(document.querySelector(".sp-progress")!.textContent).not.toMatch(/handbook|run of show/i);
   });
 });
@@ -80,7 +81,7 @@ describe("a hacker's timeline", () => {
 describe("mentors and judges keep their timeline as it was", () => {
   it.each(["mentor", "judge", "hybrid"] as const)("an accepted %s", portal => {
     expect(timeline(portal, "accepted")).toEqual({ "Application submitted": "done", "Under review": "done", Decision: "done", DataHacks: "current" });
-    expect(screen.getByText("You're in! The handbook, run of show and liability waiver are now open in the sidebar.")).toBeInTheDocument();
+    expect(document.body.textContent).toContain("You're in! The handbook, run of show and liability waiver are now open in the sidebar.");
   });
 
   it("a mentor under review", () => {

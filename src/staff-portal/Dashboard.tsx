@@ -22,14 +22,14 @@ const formatDate = (value: Date | string) => formatPacificDate(value);
 
 const DECISION_TEXT: Record<ApplicationStatus, ReactNode> = {
   pending: "We'll email you when your decision is out.",
-  accepted: "You're in! The handbook, run of show and liability waiver are now open in the sidebar.",
+  accepted: <><strong>You're in!</strong> The handbook, run of show and liability waiver are now open in the sidebar.</>,
   waitlisted: <>You're on the <strong>waitlist</strong>. We'll email you if a spot opens up.</>,
-  rejected: "We couldn't offer you a spot this year. Thank you for applying, and we hope to see you next time.",
+  rejected: <>We <strong>couldn't offer you a spot</strong> this year. Thank you for applying, and we hope to see you next time.</>,
   withdrawn: `Your application was withdrawn. Questions? Email ${GENERAL_CONTACT_EMAIL}.`,
 };
 
 /** What an accepted hacker is asked to do next: the two things on this page (not the handbook or the run of show). */
-const HACKER_ACCEPTED_TEXT = "You're in! Sign the liability waiver and tell us if you're coming.";
+const HACKER_ACCEPTED_TEXT = <><strong>You're in!</strong> Sign the liability waiver and tell us if you're coming.</>;
 
 type Step = { title: string; detail: ReactNode; done: boolean };
 
