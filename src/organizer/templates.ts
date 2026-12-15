@@ -79,7 +79,7 @@ export const DEFAULT_TEMPLATES: Record<`${Decision}:${Kind}`, Template> = {
       // Their travel reimbursement amount, or that there is none; the whole line goes for anyone who never asked.
       "{{travel}}\n\n" +
       // Passes are sent later from the Passes page, not at release.
-      "Your check-in code is {{code}}. Your check-in pass will arrive in a separate email closer to the event, and you'll show it when you arrive.\n\n" +
+      "Your check-in pass will arrive in a separate email closer to the event, and you'll show it when you arrive.\n\n" +
       "Can't make it anymore? Press \"I can't make it\" in the portal so we can offer your spot to someone on the waitlist.\n\n" +
       "We can't wait to see what you build." +
       SIGN_OFF,
@@ -90,7 +90,6 @@ export const DEFAULT_TEMPLATES: Record<`${Decision}:${Kind}`, Template> = {
       "Hi {{first_name}},\n\n" +
       "Thank you for applying. We're excited to **confirm you as a {{type}}** at DataHacks 2027!\n\n" +
       "Mentors: we need you on Saturday, January 16, from 11:00 AM to 4:00 PM.\n\n" +
-      "Your check-in code is {{code}}.\n\n" +
       "Please sign in to the portal to sign the liability waiver and read your handbook and the run of show:\n" +
       PORTAL + "\n\n" +
       "If your plans change, just reply to this email." +

@@ -48,9 +48,9 @@ describe("templates", () => {
     expect(fillTemplate("{{first_name}}|{{nope}}|{{code}}", { first_name: "Jane" })).toBe("Jane||");
   });
 
-  it("puts the check-in code in acceptance emails", () => {
-    expect(DEFAULT_TEMPLATES["accepted:hacker"].body).toContain("{{code}}");
-    expect(DEFAULT_TEMPLATES["accepted:staff"].body).toContain("{{code}}");
+  it("keeps the check-in code out of acceptance emails: it comes with the pass", () => {
+    expect(DEFAULT_TEMPLATES["accepted:hacker"].body).not.toContain("{{code}}");
+    expect(DEFAULT_TEMPLATES["accepted:staff"].body).not.toContain("{{code}}");
   });
 });
 

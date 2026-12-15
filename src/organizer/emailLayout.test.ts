@@ -146,7 +146,7 @@ describe("the message send-email builds", () => {
     expect(m.html).toMatch(/<strong [^>]*>Do that by Sunday, December 20<\/strong>, and sign the liability waiver \(required to attend\), both in the portal\./);
     expect(m.html).toContain(`>${PORTAL_BUTTON_LABEL}</a>`);
     expect(m.html).toContain(BAND);
-    expect(m.html).toContain("DH27-H000");
+    expect(m.html).not.toContain("DH27-H000");
     expect(m.text + m.html + m.subject).not.toMatch(/\{\{|\}\}/);
   });
 
@@ -254,9 +254,9 @@ describe("needsCode", () => {
     expect(needsCode({ subject: "s", body: "Hi {{first_name}}, your {{type}} application is {{status}}. {{travel}}" })).toBe(false);
   });
 
-  it("the default acceptance emails need one; the waitlist and rejection emails don't", () => {
+  it("no decision email carries the code (the pass does, later); the event-day spot offer does", () => {
     expect(Object.entries(DEFAULT_TEMPLATES).map(([group, t]) => [group, needsCode(t)])).toEqual([
-      ["accepted:hacker", true], ["accepted:staff", true],
+      ["accepted:hacker", false], ["accepted:staff", false],
       ["waitlisted:hacker", false], ["waitlisted:staff", false],
       ["rejected:hacker", false], ["rejected:staff", false],
     ]);
@@ -264,6 +264,6 @@ describe("needsCode", () => {
   });
 
   it("this is the sentence that would otherwise go out", () => {
-    expect(buildMessage(DEFAULT_TEMPLATES["accepted:hacker"], alex({ code: null }), "decision").text).toContain("Your check-in code is . Your check-in pass");
+    expect(buildMessage(SPOT_OFFER_TEMPLATE, alex({ code: null }), "offer").text).toContain("Your check-in code is . Your wallet pass");
   });
 });
