@@ -30,8 +30,8 @@
 //
 // subject and body may use {{first_name}}, {{last_name}}, {{status}}, {{type}}
 // and {{code}} (the check-in code, once accepted). {{qr}} in the body becomes
-// that code as a QR image inside the email; people without a code are skipped
-// and reported. {{travel}} becomes a sentence telling an accepted hacker the
+// that code as a QR image inside the email. People without a code are skipped
+// and reported when the email uses {{code}} or {{qr}}. {{travel}} becomes a sentence telling an accepted hacker the
 // most they can be reimbursed for travel ("You're eligible for up to $100 in
 // travel reimbursement. ..."), a sentence saying there is none for an accepted
 // hacker who asked and gets $0, or nothing (taking its blank line with it) for
@@ -70,7 +70,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
 import nodemailer from "npm:nodemailer@6.9.16";
 import QRCode from "npm:qrcode@1.5.4";
-import { QR_CID, buildMessage, usesQr, type MessageRecipient } from "../_shared/emailMessage.ts";
+import { QR_CID, buildMessage, needsCode, usesQr, type MessageRecipient } from "../_shared/emailMessage.ts";
 import { isPlainEmail } from "../_shared/receivedEmail.ts";
 import { emailKeys, isUuid, runSendLoop, sha256Hex, shortError, type ClaimResult } from "../_shared/sendLoop.ts";
 import { testClaimRefusal, testEmailKey, testMessage, testRequest, withoutAddresses } from "../_shared/testEmail.ts";
@@ -176,7 +176,7 @@ async function handleTest(req: Request, input: unknown): Promise<Response> {
   }
 
   const message = testMessage(plan.sample, { subject: plan.subject, body: plan.body });
-  if (!message) return fail(400, "no_code", "This sample person has no check-in code (only accepted people get one), so an email with {{qr}} can't be shown for them. Nothing was sent.");
+  if (!message) return fail(400, "no_code", "This sample person has no check-in code (only accepted people get one), so an email with {{code}} or {{qr}} can't be shown for them. Nothing was sent.");
 
   const from = env("GMAIL_ADDRESS");
   const transport = gmailTransport(from, false);
@@ -264,10 +264,12 @@ async function handle(req: Request): Promise<Response> {
   const { data: profiles } = userIds.length
     ? await admin.from("profiles").select("id, email").in("id", userIds)
     : { data: [] };
-  const { data: attendees } = await admin
+  // Check-in codes. If they can't be read, nothing is sent: an email with {{code}} would go out with it blank.
+  const { data: attendees, error: attendeesError } = await admin
     .from("attendees")
     .select("application_id, code")
     .in("application_id", rows.map(r => r.id));
+  if (attendeesError) return dbFailure("load the check-in codes", attendeesError);
 
   // Travel reimbursement amounts, only when the template mentions them. Read with the service role
   // for this event's applications; if they can't be read, nothing is sent rather than leaving them out.
@@ -285,6 +287,7 @@ async function handle(req: Request): Promise<Response> {
   const failed: { id: string; error: string }[] = [];
   const recipients: Recipient[] = [];
   const withQr = usesQr(body);
+  const withCode = needsCode({ subject, body });
   for (const id of ids) {
     const r = byId.get(id);
     if (!r) { failed.push({ id, error: "Not an application in this event." }); continue; }
@@ -302,7 +305,7 @@ async function handle(req: Request): Promise<Response> {
     };
     if (!recipient.email) failed.push({ id, error: "No email address on file." });
     else if (!isPlainEmail(recipient.email)) failed.push({ id, error: "The email address on file isn't a single plain address." });
-    else if (withQr && !recipient.code) failed.push({ id, error: "No check-in code yet (only accepted people get one)." });
+    else if (withCode && !recipient.code) failed.push({ id, error: "No check-in code yet (only accepted people get one)." });
     else if (kind === "blast" && recipient.status === "draft") failed.push({ id, error: "Hasn't submitted their application, so blasts skip them." });
     else if (kind !== "blast" && (!DECISIONS.includes(recipient.status) || !recipient.released_at)) failed.push({ id, error: "No released decision to email yet." });
     else if (expectStatus && recipient.status !== expectStatus) failed.push({ id, error: `Their decision is now "${recipient.status}", not "${expectStatus}", so this email wasn't sent. Reload and send again.` });

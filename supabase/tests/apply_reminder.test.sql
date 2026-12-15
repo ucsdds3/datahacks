@@ -260,3 +260,47 @@ select pg_temp.expect('a test copy is logged as its own kind',
   pg_temp.val_as(null, 'service_role', format($q$select claim_email(%L, 'reminder_test', 'reminder-test:x', null)$q$, :'ev')), 'claimed');
 select pg_temp.expect('and doesn''t count as anyone''s reminder',
   (select count(*)::text from public.email_log where kind = 'reminder' and dedupe_key = 'reminder-test:x'), '0');
+
+
+-- Asked about one person, as claim_apply_reminder does (migration *_apply_reminder_fast.sql) --
+
+update public.events set applications_open = true where id = :'other';
+select pg_temp.expect('one person: listed when due',
+  pg_temp.val_as(null, 'service_role', format($q$select coalesce(string_agg(email, ' '), 'nobody') from apply_reminder_due(%L, null, %L)$q$,
+    :'other', pg_temp.id_of('named@example.edu'))), 'named@example.edu');
+select pg_temp.expect('one person: not listed when they applied',
+  pg_temp.val_as(null, 'service_role', format($q$select coalesce(string_agg(email, ' '), 'nobody') from apply_reminder_due(%L, null, %L)$q$,
+    :'other', pg_temp.id_of('otheronly@example.edu'))), 'nobody');
+select pg_temp.expect('one person: the answer is the same as being on the whole list, for every account',
+  (select count(*)::text from auth.users u
+    where exists (select 1 from public.apply_reminder_due(:'other', null) d where d.user_id = u.id)
+          is distinct from exists (select 1 from public.apply_reminder_due(:'other', null, u.id))), '0');
+select pg_temp.expect('a claim with no person is refused',
+  pg_temp.val_as(null, 'service_role', format('select claim_apply_reminder(%L, null, null)', :'other')), 'not_due');
+select pg_temp.expect('there is one apply_reminder_due, so a call by name can only mean it',
+  (select count(*)::text from pg_proc where pronamespace = 'public'::regnamespace and proname = 'apply_reminder_due'), '1');
+select pg_temp.expect('organizers still can''t list who is due',
+  pg_temp.val_as(:otherorg, 'authenticated', format($q$select count(*) from apply_reminder_due(%L, null, null)$q$, :'other')), '42501: %');
+
+-- The list is worked out fast enough to ask once per person: 3,000 accounts and 2,200 applications.
+insert into auth.users (id, email, email_confirmed_at, created_at, last_sign_in_at)
+select ('88888888-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, 'bulk' || n || '@example.edu', now(), '2026-11-03', '2026-11-03'
+  from generate_series(1, 3000) n;
+insert into public.profiles (id, email) select id, email from auth.users where email like 'bulk%@example.edu';
+insert into public.applications (event_id, user_id, applicant_type, status, first_name, email, submitted_at)
+select :'other', u.id, 'hacker', 'submitted', 'Bulk', u.email, now()
+  from auth.users u where u.email like 'bulk%@example.edu' and right(u.id::text, 4)::int <= 2200;
+analyze;
+do $$
+declare
+  v_at timestamptz := clock_timestamp();
+  v_n  integer;
+  v_ms numeric;
+begin
+  select count(*) into v_n from public.apply_reminder_due('00000000-0000-0000-0000-00000000a702', null);
+  v_ms := extract(epoch from clock_timestamp() - v_at) * 1000;
+  if v_n < 800 then raise exception 'FAIL  the 800 accounts with no application are due: got %', v_n; end if;
+  -- It took about 2,100 ms before; about 15 ms now. One second leaves room for a slow machine.
+  if v_ms > 1000 then raise exception 'FAIL  the whole list took % ms', round(v_ms); end if;
+  raise notice 'PASS  800 of 3,000 accounts are due, worked out in under a second';
+end $$;

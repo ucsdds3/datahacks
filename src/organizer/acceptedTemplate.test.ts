@@ -46,6 +46,15 @@ describe("templateProblem", () => {
       .toBe("has {{First_Name}}, {{deadline}}, {{first name}}, which aren't placeholders and would be sent exactly as written");
   });
 
+  it("names half a placeholder, which the function would leave or half fill", () => {
+    // Found by the post-merge review: "{{first_name}" went out as written, and "{{code}}}}" as "DH27-H001}}".
+    expect(templateProblem({ subject: "s", body: "Hi {{first_name}," })).toBe("has a stray {{, which would be sent exactly as written");
+    expect(templateProblem({ subject: "Code {{code}}}}", body: "b" })).toBe("has a stray }}, which would be sent exactly as written");
+    expect(templateProblem({ subject: "s", body: "Hi {{first_name}} {{" })).toBe("has a stray {{, which would be sent exactly as written");
+    // Single braces are just text.
+    expect(templateProblem({ subject: "s", body: "Sets like {a, b} and {{first_name}} are fine" })).toBeNull();
+  });
+
   it("refuses an empty subject or message, as the function does", () => {
     expect(templateProblem({ subject: "  ", body: "x" })).toBe("has no subject");
     expect(templateProblem({ subject: "s", body: "\n " })).toBe("has no message");

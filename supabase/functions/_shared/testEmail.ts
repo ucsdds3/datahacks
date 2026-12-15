@@ -15,7 +15,7 @@
 //     (claim_test_email), so it counts towards the daily limit, is rate-limited
 //     per organizer, and can never stand in for, or block, a real send.
 
-import { buildMessage, usesQr, type BuiltMessage, type MessageKind, type MessageRecipient } from "./emailMessage.ts";
+import { buildMessage, needsCode, usesQr, type BuiltMessage, type MessageKind, type MessageRecipient } from "./emailMessage.ts";
 import { renderEmail } from "./emailLayout.ts";
 import { isPlainEmail, receivedEmail } from "./receivedEmail.ts";
 import { isUuid } from "./sendLoop.ts";
@@ -95,8 +95,8 @@ export type TestMessage = BuiltMessage & { /** The sample's check-in code, when 
 /**
  * The test copy of one sample: the same email a real person in that class
  * would get from this template, marked "[Test]" in the subject and above the
- * text. Null when the template can't be shown for the sample ({{qr}} for
- * someone with no check-in code, which a real send skips too).
+ * text. Null when the template can't be shown for the sample ({{code}} or {{qr}}
+ * for someone with no check-in code, which a real send skips too).
  */
 export function testMessage(
   sample: TestSampleId,
@@ -115,7 +115,7 @@ export function testMessage(
     };
   }
   const withQr = usesQr(template.body);
-  if (withQr && !recipient.code) return null;
+  if (needsCode(template) && !recipient.code) return null;
   return {
     ...buildMessage(template, recipient, kind, { note, subjectPrefix: TEST_SUBJECT_PREFIX, assetBase: options.assetBase, qrSrc: options.qrSrc }),
     qrCode: withQr ? recipient.code : null,

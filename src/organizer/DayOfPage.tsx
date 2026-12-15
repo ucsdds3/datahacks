@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, X } from "lucide-react";
 import {
   emailOffers, eventDateTime, eventTime, fromEventInput, markNoShows, markable, nextOffers, offerSpots,
-  openAfterMarking, phaseOf, saveSettings, toEventInput, unemailedOffers, unmarkNoShows, useOverview, withDeadline,
+  openAfterMarking, overCapacity, phaseOf, saveSettings, toEventInput, unemailedOffers, unmarkNoShows, useOverview, withDeadline,
   type DaySettings, type OfferEmailOutcome, type Overview,
 } from "./dayOf";
 import ScanTypesCard from "./ScanTypesCard";
@@ -53,13 +53,16 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 function Summary({ o }: { o: Overview }) {
   const { hacker_capacity: cap, checkin_cutoff_at: cutoff, ucsd_checkin_cutoff_at: ucsd } = o.settings;
   const now = Date.parse(o.now);
+  const over = overCapacity(o);
   const closes = (iso: string) => `${Date.parse(iso) <= now ? "closed" : "closes"} at ${eventTime(iso)}`;
   return (
     <section className="sp-card og-dayof-summary" aria-label="Check-in so far">
       <dl className="og-stats">
         <div><dt>Checked in</dt><dd>{o.checked_in}{cap !== null && <span> of {cap}</span>}</dd></div>
         <div><dt>Still expected</dt><dd>{o.expected}</dd></div>
-        <div><dt>Open spots</dt><dd>{o.open_spots ?? "–"}</dd></div>
+        {over > 0
+          ? <div className="og-dayof-over"><dt>Over capacity</dt><dd>{over}</dd></div>
+          : <div><dt>Open spots</dt><dd>{o.open_spots ?? "–"}</dd></div>}
         <div><dt>Asked for a spot</dt><dd>{o.queue.length}<span> of {o.waitlisted} waitlisted</span></dd></div>
       </dl>
       <p className="og-hint">

@@ -184,7 +184,14 @@ const isSignOff = (group: Block[]) =>
   group.length === 1 && group[0].kind === "text" && group[0].lines.length >= 2 && group[0].lines.length <= 5 &&
   group[0].lines.every(l => l.length <= 70);
 
-const P = `margin:0 0 16px;font-family:${SANS};font-size:16px;line-height:1.6;color:${C.ink}`;
+/**
+ * A long word (a web address, a long name) breaks onto the next line instead of
+ * pushing the email wider than the screen: without it a 90-character link made
+ * the 600px card 1,200px wide.
+ */
+const WRAP = "word-break:break-word;overflow-wrap:anywhere";
+
+const P = `margin:0 0 16px;font-family:${SANS};font-size:16px;line-height:1.6;color:${C.ink};${WRAP}`;
 
 function button(url: string, large: boolean): string {
   const href = escapeHtml(url);
@@ -194,7 +201,7 @@ function button(url: string, large: boolean): string {
     `<td align="center" bgcolor="${C.button}" style="background-color:${C.button};border-radius:6px">` +
     `<a href="${href}" target="_blank" style="display:inline-block;${size};font-family:${SANS};font-weight:bold;line-height:1.25;color:${C.buttonText};text-decoration:none;border-radius:6px">${PORTAL_BUTTON_LABEL}</a>` +
     `</td></tr></table>` +
-    `<p style="margin:0 0 16px;font-family:${SANS};font-size:13px;line-height:1.5;color:${C.muted}">Or use this link: <a href="${href}" style="${linkStyle};color:${C.muted}">${href}</a></p>`
+    `<p style="margin:0 0 16px;font-family:${SANS};font-size:13px;line-height:1.5;color:${C.muted};${WRAP}">Or use this link: <a href="${href}" style="${linkStyle};color:${C.muted}">${href}</a></p>`
   );
 }
 
@@ -228,7 +235,7 @@ export function renderEmail(text: string, options: EmailLayoutOptions): string {
       const lines = (group[0] as { lines: string[] }).lines;
       return (
         `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:26px 0 0"><tr>` +
-        `<td style="border-top:1px solid ${C.edge};padding:18px 0 0;font-family:${SANS};font-size:15px;line-height:1.6;color:${C.muted}">` +
+        `<td style="border-top:1px solid ${C.edge};padding:18px 0 0;font-family:${SANS};font-size:15px;line-height:1.6;color:${C.muted};${WRAP}">` +
         lines.map(inline).join("<br>") +
         `</td></tr></table>`
       );
@@ -241,7 +248,7 @@ export function renderEmail(text: string, options: EmailLayoutOptions): string {
           return `<p style="${leadIn ? P.replace("0 0 16px", "0 0 8px") : P}">${block.lines.map(inline).join("<br>")}</p>`;
         case "list":
           return (
-            `<ul style="margin:0 0 16px;padding:0 0 0 22px;font-family:${SANS};font-size:16px;line-height:1.6;color:${C.ink}">` +
+            `<ul style="margin:0 0 16px;padding:0 0 0 22px;font-family:${SANS};font-size:16px;line-height:1.6;color:${C.ink};${WRAP}">` +
             block.items.map(item => `<li style="margin:0 0 6px;padding:0">${inline(item)}</li>`).join("") +
             `</ul>`
           );
@@ -268,13 +275,13 @@ export function renderEmail(text: string, options: EmailLayoutOptions): string {
   const accepted = tone === "accepted";
   const heading = subject
     ? `<tr><td bgcolor="${accepted ? C.acceptedBand : C.card}" style="background-color:${accepted ? C.acceptedBand : C.card};padding:${accepted ? `22px ${PAD}px 20px` : `30px ${PAD}px 0`}">` +
-      `<h1 style="margin:0;font-family:${SERIF};font-size:24px;line-height:1.3;font-weight:bold;color:${accepted ? C.acceptedInk : C.heading}">${escapeHtml(subject)}</h1>` +
+      `<h1 style="margin:0;font-family:${SERIF};font-size:24px;line-height:1.3;font-weight:bold;color:${accepted ? C.acceptedInk : C.heading};${WRAP}">${escapeHtml(subject)}</h1>` +
       `</td></tr>`
     : "";
 
   const note = options.note?.trim()
     ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:${WIDTH}px;margin:0 auto 12px"><tr>` +
-      `<td style="border:1px dashed ${C.muted};border-radius:6px;padding:10px 14px;font-family:${SANS};font-size:13px;line-height:1.5;color:${C.muted}">${escapeHtml(options.note.trim())}</td>` +
+      `<td style="border:1px dashed ${C.muted};border-radius:6px;padding:10px 14px;font-family:${SANS};font-size:13px;line-height:1.5;color:${C.muted};${WRAP}">${escapeHtml(options.note.trim())}</td>` +
       `</tr></table>`
     : "";
 

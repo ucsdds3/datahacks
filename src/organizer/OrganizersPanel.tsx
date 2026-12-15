@@ -8,9 +8,9 @@ import { errorText } from "./errors";
 type Organizer = { email: string; status: "active" | "invited"; added_at: string };
 
 const PREVIEW_ORGANIZERS: Organizer[] = [
-  { email: "mprakash@ucsd.edu", status: "active", added_at: "2026-10-22T00:00:00Z" },
-  { email: "abhatnagar@ucsd.edu", status: "invited", added_at: "2026-10-22T00:00:00Z" },
-  { email: "tchhabra@ucsd.edu", status: "invited", added_at: "2026-10-22T00:00:00Z" },
+  { email: "lead@example.com", status: "active", added_at: "2026-10-22T00:00:00Z" },
+  { email: "logistics@example.com", status: "invited", added_at: "2026-10-22T00:00:00Z" },
+  { email: "sponsors@example.com", status: "invited", added_at: "2026-10-22T00:00:00Z" },
 ];
 
 const rpcError = (error: { message: string } | null) => {

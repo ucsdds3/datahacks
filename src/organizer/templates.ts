@@ -30,9 +30,12 @@ export function templateProblem(t: Template): string | null {
   if (!t.body.trim()) return "has no message";
   const unknown = [...new Set([...`${t.subject}\n${t.body}`.matchAll(/\{\{([^{}]*)\}\}/g)]
     .map(m => m[1]).filter(name => !KNOWN_PLACEHOLDERS.has(name.trim())))];
-  return unknown.length
-    ? `has ${unknown.map(u => `{{${u}}}`).join(", ")}, which ${unknown.length === 1 ? "isn't a placeholder" : "aren't placeholders"} and would be sent exactly as written`
-    : null;
+  if (unknown.length) {
+    return `has ${unknown.map(u => `{{${u}}}`).join(", ")}, which ${unknown.length === 1 ? "isn't a placeholder" : "aren't placeholders"} and would be sent exactly as written`;
+  }
+  // Half a placeholder ("{{first_name}", "{{code}}}}"): the function fills what it can and sends the stray braces.
+  const stray = `${t.subject}\n${t.body}`.replace(/\{\{[^{}]*\}\}/g, "").match(/\{\{|\}\}/);
+  return stray ? `has a stray ${stray[0]}, which would be sent exactly as written` : null;
 }
 
 const STATUS_WORD: Record<string, string> = {
