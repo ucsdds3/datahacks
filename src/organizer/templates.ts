@@ -95,10 +95,10 @@ export const DEFAULT_TEMPLATES: Record<`${Decision}:${Kind}`, Template> = {
       SIGN_OFF,
   },
   "waitlisted:hacker": {
-    subject: "Your DataHacks 2027 application: you're on the waitlist",
+    subject: "You're on the waitlist for DataHacks 2027",
     body:
       "Hi {{first_name}},\n\n" +
-      "Thank you for applying to DataHacks 2027. We received far more applications than we have spots, and you're on our waitlist.\n\n" +
+      "Thank you for applying to DataHacks 2027. We received far more applications than we have spots, and **you're on our waitlist**.\n\n" +
       "Spots open up as accepted hackers drop out, and we'll email you right away if one becomes yours. " +
       "You can check your status anytime at " + PORTAL + "." +
       SIGN_OFF,

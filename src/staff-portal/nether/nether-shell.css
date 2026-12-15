@@ -760,7 +760,9 @@
    with the page; only the lava stays. */
 @media (max-width: 860px) {
   .sp-root.sp-nether { --lava-h: 56px; --nether-sticky-top: 16px; }
-  .sp-root.sp-nether .sp-shell { display: block; padding: 0 max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left)); }
+  /* A column as tall as the screen, so a short page's board still reaches down to the lava. */
+  .sp-root.sp-nether .sp-shell { display: flex; flex-direction: column; min-height: 100dvh; padding: 0 max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left)); }
+  .sp-root.sp-nether .sp-sidebar { flex: none; }
   .sp-root.sp-nether .sp-sidebar {
     position: relative;
     top: auto;
@@ -810,6 +812,7 @@
   .sp-root.sp-nether .sp-nav-group-label { padding: 6px 12px; }
   .sp-root.sp-nether .sp-nav-link { min-height: 38px; padding: 9px 16px 10px; font-size: 12px; white-space: nowrap; }
   .sp-root.sp-nether .sp-main {
+    flex: 1 0 auto;
     min-height: 0;
     margin: 6px 0 calc(var(--lava-h) + 20px);
     padding: 24px 18px 28px;

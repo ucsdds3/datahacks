@@ -231,15 +231,16 @@ describe("the hacker portal's pages", () => {
     await waitFor(() => expect(items()).toEqual(["Status", "Liability Waiver", "Travel", "Run of show"]));
   });
 
-  it("the Travel page states their amount, in the acceptance email's words, and nothing unconfirmed", async () => {
+  it("the Travel page states their amount, the project requirement, and nothing unconfirmed", async () => {
     signedIn("hacker");
     supabase.travel = 150;
     renderAt("/portal/hacker/travel");
     expect(await screen.findByRole("heading", { level: 1, name: "Travel" })).toBeInTheDocument();
     const main = document.querySelector("main")!;
     expect(main.textContent).toContain("You're eligible for up to $150 in travel reimbursement.");
-    expect(main.textContent).toContain("Please keep your travel receipts, and we'll follow up with how to claim it.");
-    expect([...main.querySelectorAll("p")].slice(-2).map(p => p.textContent).join(" ")).toBe(travelSentence(150));
+    expect(main.textContent).toContain("Congrats! You're eligible for up to $150 in travel reimbursement.");
+    expect(main.textContent).toContain("To receive it, you need to submit a project at DataHacks.");
+    expect(main.textContent).toContain("We'll post the details on this page soon");
     expect(main.textContent).not.toMatch(/draft|coming soon|to be confirmed|isn't guaranteed|case by case|run of show|overview/i);
     expect(at()).toBe("/portal/hacker/travel");
   });

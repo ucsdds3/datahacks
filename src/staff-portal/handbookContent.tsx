@@ -53,7 +53,7 @@ export type GuidePage = { title: string; intro: string; sections: GuideSection[]
 
 /**
  * The Travel page, for a hacker with a travel reimbursement amount (nobody else can open it):
- * the same words as their acceptance email (travelSentence in supabase/functions/_shared/travel.ts).
+ * their amount, the project requirement, and where the claim steps will appear (wording per Mohak, 2026-12-14).
  */
 export const travelGuide = (amount: number): GuidePage => ({
   title: "Travel",
@@ -63,8 +63,9 @@ export const travelGuide = (amount: number): GuidePage => ({
       id: "reimbursement",
       title: "Travel reimbursement",
       content: <>
-        <p>You're eligible for up to <strong>${amount}</strong> in travel reimbursement.</p>
-        <p>Please keep your travel receipts, and we'll follow up with how to claim it.</p>
+        <p>Congrats! You're eligible for up to <strong>${amount}</strong> in travel reimbursement.</p>
+        <p>To receive it, you need to submit a project at DataHacks.</p>
+        <p>There's a separate procedure for claiming it. We'll post the details on this page soon, so keep an eye out. Please keep your travel receipts.</p>
       </>,
     },
   ],

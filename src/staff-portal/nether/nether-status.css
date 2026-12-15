@@ -594,3 +594,6 @@
   .sp-root.sp-nether .sp-card.sp-mlh-card { padding: 20px 16px 22px; }
   .sp-root.sp-nether .sp-mlh-card .sp-mlh-actions .sp-button { flex: 1; }
 }
+
+/* The one word a waitlisted hacker must not miss. */
+.sp-root.sp-nether .sp-status-card .sp-progress li strong { color: var(--nether-text); font-weight: 800; }

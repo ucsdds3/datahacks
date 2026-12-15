@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Check } from "lucide-react";
 import { useStaffPortal } from "./StaffPortalContext";
@@ -20,10 +20,10 @@ export const STATUS_LABEL: Record<ApplicationStatus, string> = {
 // Pacific time, wherever the applicant is: the priority deadline is 11:59 PM Pacific on Nov 30.
 const formatDate = (value: Date | string) => formatPacificDate(value);
 
-const DECISION_TEXT: Record<ApplicationStatus, string> = {
+const DECISION_TEXT: Record<ApplicationStatus, ReactNode> = {
   pending: "We'll email you when your decision is out.",
   accepted: "You're in! The handbook, run of show and liability waiver are now open in the sidebar.",
-  waitlisted: "You're on the waitlist. We'll email you if a spot opens up.",
+  waitlisted: <>You're on the <strong>waitlist</strong>. We'll email you if a spot opens up.</>,
   rejected: "We couldn't offer you a spot this year. Thank you for applying, and we hope to see you next time.",
   withdrawn: `Your application was withdrawn. Questions? Email ${GENERAL_CONTACT_EMAIL}.`,
 };
@@ -31,7 +31,7 @@ const DECISION_TEXT: Record<ApplicationStatus, string> = {
 /** What an accepted hacker is asked to do next: the two things on this page (not the handbook or the run of show). */
 const HACKER_ACCEPTED_TEXT = "You're in! Sign the liability waiver and tell us if you're coming.";
 
-type Step = { title: string; detail: string; done: boolean };
+type Step = { title: string; detail: ReactNode; done: boolean };
 
 /**
  * Hackers: which step is the one they're at. With a decision out that's "Decision", and

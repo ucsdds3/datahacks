@@ -100,8 +100,15 @@ describe("the accepted-hacker email's bold deadline", () => {
     expect(templateProblem({ subject: "s", body: "Hi {{first_name}}, **read this** and 2 * 3 ** 4" })).toBeNull();
   });
 
-  it("no other email uses asterisks, so their plain text is unchanged", () => {
-    const others = [...Object.entries(DEFAULT_TEMPLATES).filter(([k]) => k !== "accepted:hacker").map(([, t]) => t), SPOT_OFFER_TEMPLATE, ...Object.values(BLASTS)];
+  it("only the accepted and waitlisted hacker emails use bold, so the others' plain text is unchanged", () => {
+    const others = [...Object.entries(DEFAULT_TEMPLATES).filter(([k]) => k !== "accepted:hacker" && k !== "waitlisted:hacker").map(([, t]) => t), SPOT_OFFER_TEMPLATE, ...Object.values(BLASTS)];
     for (const t of others) expect(`${(t as { subject: string }).subject}\n${(t as { body: string }).body}`).not.toContain("**");
+  });
+
+  it("the waitlisted hacker email says it up front: subject first, bold in the body", () => {
+    const t = DEFAULT_TEMPLATES["waitlisted:hacker"];
+    expect(t.subject).toBe("You're on the waitlist for DataHacks 2027");
+    expect(t.body).toContain("**you're on our waitlist**");
+    expect(templateProblem(t)).toBeNull();
   });
 });
