@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -87,7 +87,7 @@ describe("AttendanceCard", () => {
     wrap(<AttendanceCard />);
     fireEvent.click(await button("I can't make it"));
     expect(screen.getByRole("heading", { name: "Can't make it?" })).toBeTruthy();
-    const question = screen.getByText("Are you sure? Once you tell us you can't make it, you can't change it here.");
+    const question = screen.getByText("Are you sure? You can change your answer until Sunday, December 20. After that, email info@ds3.club.");
     await waitFor(() => expect(document.activeElement).toBe(question));
     expect(fake.rpcCalls).toHaveLength(0);
 
@@ -112,8 +112,21 @@ describe("AttendanceCard", () => {
     expect(fake.rpcCalls[0].args).toEqual({ p_event_id: "event-1", p_attendance: "declined" });
   });
 
-  it("a decline is final here: no buttons, and how to reach us", async () => {
+  it("before the deadline, someone who declined can switch back to coming", async () => {
     fake.attendance = "declined";
+    wrap(<AttendanceCard />);
+    expect(await screen.findByText("You can change your answer until Sunday, December 20.")).toBeTruthy();
+    expect(screen.queryByText(/Changed your mind\? Email/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "I'll be there after all" }));
+    expect(await screen.findByText("You told us you'll be there.")).toBeTruthy();
+    expect(fake.rpcCalls[0].args).toEqual({ p_event_id: "event-1", p_attendance: "confirmed" });
+  });
+
+  it("after the deadline a decline is final here: no buttons, and how to reach us", async () => {
+    fake.attendance = "declined";
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-21T00:00:01-08:00"));
+    onTestFinished(() => { vi.useRealTimers(); });
     wrap(<AttendanceCard />);
     expect(await screen.findByRole("heading", { name: "Thanks for letting us know" })).toBeTruthy();
     expect(screen.getByText("You told us you can't make it to DataHacks.")).toBeTruthy();

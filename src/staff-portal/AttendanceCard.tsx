@@ -5,16 +5,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabaseClient";
 import { currentEventId } from "@/portal/event";
-import { GENERAL_CONTACT_EMAIL, RSVP_DEADLINE_DAY } from "./config";
+import { GENERAL_CONTACT_EMAIL, RSVP_DEADLINE_DAY, TIMELINE } from "./config";
 
 /**
  * On an accepted hacker's dashboard: "Are you coming to DataHacks?", so
  * organizers know the headcount. Saved on their application
  * (applications.attendance, through set_attendance). After "I'll be there" they
- * can still say they can't make it; that's final here (it asks first), and
- * changing it back means emailing us. Nothing is emailed and nothing else
- * about their spot changes. It asks for an answer by TIMELINE.rsvpDeadline, a
- * soft deadline: answers are still taken after it.
+ * can still say they can't make it (it asks first). Until TIMELINE.rsvpDeadline
+ * they can change the answer either way; after it, "can't make it" is final
+ * here and changing it back means emailing us. Nothing is emailed and nothing
+ * else about their spot changes. A first answer is still taken after the deadline.
  */
 
 export type Attendance = "confirmed" | "declined";
@@ -74,12 +74,26 @@ export default function AttendanceCard({ preview = false }: { preview?: boolean 
     <p className="sp-error" role="alert">Couldn't save that. {errorKind(mutation.error) === "other" ? mutation.error.message : friendlyError(mutation.error)}</p>
   );
 
+  const canChange = Date.now() <= TIMELINE.rsvpDeadline.getTime();
+
   if (answer === "declined") {
     return (
       <section className="sp-card sp-attendance" data-attendance="declined" aria-labelledby="sp-attendance-heading">
         <h2 id="sp-attendance-heading">Thanks for letting us know</h2>
         <p role="status">You told us you can't make it to DataHacks.</p>
-        <p>Changed your mind? Email <a href={`mailto:${GENERAL_CONTACT_EMAIL}`}>{GENERAL_CONTACT_EMAIL}</a>.</p>
+        {canChange ? (
+          <>
+            <p>You can change your answer until {RSVP_DEADLINE_DAY}.</p>
+            <div className="sp-attendance-actions">
+              <button type="button" className="sp-button" disabled={saving} onClick={() => mutation.mutate("confirmed")}>
+                {saving ? "Saving…" : "I'll be there after all"}
+              </button>
+            </div>
+          </>
+        ) : (
+          <p>Changed your mind? Email <a href={`mailto:${GENERAL_CONTACT_EMAIL}`}>{GENERAL_CONTACT_EMAIL}</a>.</p>
+        )}
+        {error}
       </section>
     );
   }
@@ -91,7 +105,11 @@ export default function AttendanceCard({ preview = false }: { preview?: boolean 
       </h2>
       {askingToDecline ? (
         <>
-          <p ref={question} tabIndex={-1}>Are you sure? Once you tell us you can't make it, you can't change it here.</p>
+          <p ref={question} tabIndex={-1}>
+            {canChange
+              ? `Are you sure? You can change your answer until ${RSVP_DEADLINE_DAY}. After that, email ${GENERAL_CONTACT_EMAIL}.`
+              : "Are you sure? Once you tell us you can't make it, you can't change it here."}
+          </p>
           <div className="sp-attendance-actions">
             <button type="button" className="sp-button" disabled={saving} onClick={() => mutation.mutate("declined")}>
               {saving ? "Saving…" : "Yes, I can't make it"}

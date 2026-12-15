@@ -176,8 +176,16 @@ select pg_temp.expect('confirming again changes nothing', pg_temp.rsvp(:yes, :'e
 select pg_temp.expect('and keeps the first time', (select attendance_at::date::text from applications where id = pg_temp.app(:yes, :'ev')), '2027-01-02');
 
 select pg_temp.expect('another accepted hacker says they can''t make it', pg_temp.rsvp(:no, :'ev', 'declined'), 'declined');
-select pg_temp.expect('a decline is final from their side',
-  pg_temp.rsvp(:no, :'ev', 'confirmed'), 'P0001: You''ve already told us you can''t make it.');
+-- Until the deadline they can change their mind either way.
+create or replace function public.attendance_change_deadline() returns timestamptz language sql immutable set search_path to ''
+as $f$ select now() + interval '1 day' $f$;
+select pg_temp.expect('before the deadline, a decline can become coming', pg_temp.rsvp(:no, :'ev', 'confirmed'), 'confirmed');
+select pg_temp.expect('and back again', pg_temp.rsvp(:no, :'ev', 'declined'), 'declined');
+-- After it, a decline is final from their side.
+create or replace function public.attendance_change_deadline() returns timestamptz language sql immutable set search_path to ''
+as $f$ select now() - interval '1 day' $f$;
+select pg_temp.expect('after the deadline, a decline is final from their side',
+  pg_temp.rsvp(:no, :'ev', 'confirmed'), 'P0001: You''ve already told us you can''t make it. To change it, email info@ds3.club.');
 select pg_temp.expect('declining again is fine', pg_temp.rsvp(:no, :'ev', 'declined'), 'declined');
 select pg_temp.expect('still declined', pg_temp.answer(:no, :'ev'), 'declined/true');
 
