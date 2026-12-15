@@ -73,7 +73,7 @@ describe("a hacker's timeline", () => {
   it("an accepted hacker is told the two things to do, with no handbook or run of show", () => {
     timeline("hacker", "accepted");
     expect(document.body.textContent).toContain("You're in! Sign the liability waiver and tell us if you're coming.");
-    expect(screen.getByText("You're in!").tagName).toBe("STRONG");
+    expect(screen.getByText("You're in!")).toHaveClass("sp-verdict");
     expect(document.querySelector(".sp-progress")!.textContent).not.toMatch(/handbook|run of show/i);
   });
 });

@@ -596,4 +596,4 @@
 }
 
 /* The one word a waitlisted hacker must not miss. */
-.sp-root.sp-nether .sp-status-card .sp-progress li strong { color: var(--nether-text); font-weight: 800; }
+.sp-root.sp-nether .sp-verdict { color: var(--nether-text); font-weight: 800; }
