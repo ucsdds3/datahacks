@@ -228,15 +228,17 @@ export const TIMELINE = {
    */
   mentorsTabOpens: new Date("2027-01-16T08:00:00-08:00"),
   /**
-   * Accepted hackers are asked to say whether they're coming by then: Sunday,
-   * December 20, 11:59 PM Pacific, for this batch (Mohak, 2026-12-14; it was
-   * January 3). A soft deadline: the portal, the console and the acceptance
+   * Accepted hackers are asked to say whether they're coming by then: Wednesday,
+   * December 23, 11:59 PM Pacific, for this batch (Mohak, 2026-12-15; it was
+   * December 20, and January 3 before that). Until then they can change their
+   * answer either way (attendance_change_deadline() in the database is the same
+   * moment). A soft deadline for a first answer: the portal, the console and the acceptance
    * email state it (all from here), and answers are still taken after it.
    */
-  rsvpDeadline: new Date("2026-12-20T23:59:59-08:00"),
+  rsvpDeadline: new Date("2026-12-23T23:59:59-08:00"),
 };
 
-/** "Sunday, December 20": the RSVP deadline as the portal and the console show it. */
+/** "Wednesday, December 23": the RSVP deadline as the portal and the console show it. */
 export const RSVP_DEADLINE_DAY = formatPacificDate(TIMELINE.rsvpDeadline, { weekday: "long", month: "long", day: "numeric" });
 
 /**

@@ -17,10 +17,10 @@ const strongs = (html: string) => [...html.matchAll(/<strong[^>]*>(.*?)<\/strong
 
 describe("**bold** in an email's text", () => {
   it("becomes <strong> in the HTML and loses its asterisks in the plain text", () => {
-    const html = body("Come along. **Do that by Sunday, December 20**, and sign.");
-    expect(html).toContain('Come along. <strong style="font-weight:bold">Do that by Sunday, December 20</strong>, and sign.');
+    const html = body("Come along. **Do that by Wednesday, December 23**, and sign.");
+    expect(html).toContain('Come along. <strong style="font-weight:bold">Do that by Wednesday, December 23</strong>, and sign.');
     expect(html).not.toContain("**");
-    expect(plainText("Come along. **Do that by Sunday, December 20**, and sign.")).toBe("Come along. Do that by Sunday, December 20, and sign.");
+    expect(plainText("Come along. **Do that by Wednesday, December 23**, and sign.")).toBe("Come along. Do that by Wednesday, December 23, and sign.");
   });
 
   it("works more than once on a line, in a list item and in the sign-off, and never across lines", () => {
@@ -63,15 +63,15 @@ describe("**bold** in an email's text", () => {
 describe("the accepted-hacker email's bold deadline", () => {
   const template = DEFAULT_TEMPLATES["accepted:hacker"];
   const expectBold = (m: { html: string; text: string }) => {
-    expect(strongs(m.html)).toEqual(["you&#39;ve been accepted", "Do that by Sunday, December 20"]);
+    expect(strongs(m.html)).toEqual(["you&#39;ve been accepted", "Do that by Wednesday, December 23"]);
     expect(m.html).not.toContain("**");
     expect(m.text).not.toContain("**");
-    expect(m.text).toContain("Your spot isn't confirmed until you tell us you're coming. Do that by Sunday, December 20, and sign the liability waiver (required to attend), both in the portal.");
+    expect(m.text).toContain("Your spot isn't confirmed until you tell us you're coming. Do that by Wednesday, December 23, and sign the liability waiver (required to attend), both in the portal.");
     expect(m.text).toContain("We'll email you again before the event with the schedule, parking, what to bring and everything else.");
   };
 
   it("is written with the asterisks, once", () => {
-    expect(template.body.match(/\*\*[^*]+\*\*/g)).toEqual(["**you've been accepted**", "**Do that by Sunday, December 20**"]);
+    expect(template.body.match(/\*\*[^*]+\*\*/g)).toEqual(["**you've been accepted**", "**Do that by Wednesday, December 23**"]);
   });
 
   it("is bold in what send-email builds, with a plain-text part that has no asterisks", () => {
