@@ -89,6 +89,9 @@ export const HACKER_PORTAL_PAGES: { overview: boolean; tracks: boolean; mentors:
   runOfShow: false,
 };
 
+/** The accepted hacker's Team page (teammates, and the team's sensor kit). false hides it; its address then goes to Status. */
+export const HACKER_TEAM_PAGE = true;
+
 /** The hacker handbook pages that are open, in order: what "previous / next" moves through. */
 export const openHackerGuidePages = (hasTravel: boolean) => HACKER_GUIDE_PAGES.filter(p =>
   p.slug === "travel" ? hasTravel : p.slug === "schedule" ? HACKER_PORTAL_PAGES.runOfShow : HACKER_PORTAL_PAGES[p.slug]);

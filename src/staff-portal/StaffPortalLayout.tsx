@@ -10,7 +10,7 @@ import { usePortalTheme } from "@/portal/portalTheme";
 import { StaffPortalProvider, useStaffPortal } from "./StaffPortalContext";
 import { StaffGate } from "./StaffGate";
 import { useStaffAccess } from "./useStaffAccess";
-import { GENERAL_CONTACT_EMAIL, HACKER_GUIDE_PAGES, HACKER_PORTAL_PAGES, HANDBOOK_TITLE, hasJudgeAccess, type PortalRole } from "./config";
+import { GENERAL_CONTACT_EMAIL, HACKER_GUIDE_PAGES, HACKER_PORTAL_PAGES, HANDBOOK_TITLE, hasJudgeAccess, type PortalRole, HACKER_TEAM_PAGE } from "./config";
 import { useMyTravelAmount } from "./myTravel";
 import { PortalBackdrop, useThemeClass } from "./PortalBackdrop";
 import { ThemeToggle } from "./ThemeToggle";
@@ -40,7 +40,7 @@ const WAIVER: NavItem = { path: "/waiver", label: "Liability Waiver", icon: <Fil
 
 /**
  * A hacker's pages. Before they're accepted, Status only (it says when the application went in;
- * there's no separate Application page). Accepted: Status, Liability Waiver, Travel for someone
+ * there's no separate Application page). Accepted: Status, Liability Waiver, Team, Travel for someone
  * with a travel reimbursement amount, and Run of show, greyed out until it's switched on.
  * HACKER_PORTAL_PAGES in config.ts brings the hidden pages back.
  */
@@ -51,6 +51,7 @@ function hackerNavItems(accepted: boolean, hasTravel: boolean): NavItem[] {
     STATUS,
     ...(on.overview ? [guideItem("overview")] : []),
     WAIVER,
+    ...(HACKER_TEAM_PAGE ? [{ path: "/team", label: "Team", icon: <Users size={18} /> }] : []),
     ...(hasTravel ? [guideItem("travel")] : []),
     { ...guideItem("schedule"), disabled: !on.runOfShow },
     ...(on.tracks ? [guideItem("tracks")] : []),

@@ -15,6 +15,7 @@ export const portalPages = {
   schedule: () => import("@/staff-portal/Schedule"),
   mentors: () => import("@/staff-portal/Mentors"),
   waiver: () => import("@/staff-portal/Waiver"),
+  team: () => import("@/staff-portal/Team"),
   handbook: () => import("@/staff-portal/Handbook"),
   hackerGuide: () => import("@/staff-portal/HackerGuide"),
   judging: () => import("@/staff-portal/JudgingPortal"),
