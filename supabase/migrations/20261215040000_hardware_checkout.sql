@@ -246,7 +246,8 @@ begin
   end if;
   select * into v_kit from public.hardware_loans where team_id = v_team and kind = 'sensor_kit' and returned_at is null;
   if found and v_kit.attendee_id = p_attendee_id then
-    raise exception 'They signed for the team''s sensor kit (%). Return it at the hardware desk first.', v_kit.item_number;
+    raise exception '% signed for the team''s sensor kit (%). Return it at the hardware desk first.',
+      case when p_attendee_id = me.id then 'You' else 'They' end, v_kit.item_number;
   end if;
   delete from public.hardware_team_members where attendee_id = p_attendee_id;
   if not exists (select 1 from public.hardware_team_members where team_id = v_team) then

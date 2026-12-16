@@ -125,7 +125,7 @@ select pg_temp.expect('joining a team that has a kit is fine', pg_temp.remove(:a
 select pg_temp.expect('(f joins)', pg_temp.add(:a, 'f@example.com'), 'ok');
 select pg_temp.expect('so f cannot get a kit either', pg_temp.lend('HW-F', 'sensor_kit', 'S-3'), 'team_has');
 select pg_temp.expect('whoever signed stays until it is back', pg_temp.remove(:a, 'HW-B'), 'P0001: They signed for the team''s sensor kit (S-1)%');
-select pg_temp.expect('the solo holder cannot leave either', pg_temp.remove(:e, 'HW-E'), 'P0001: They signed for the team''s sensor kit (S-2)%');
+select pg_temp.expect('the solo holder cannot leave either', pg_temp.remove(:e, 'HW-E'), 'P0001: You signed for the team''s sensor kit (S-2)%');
 select pg_temp.expect('counts', pg_temp.val_as(:org, 'authenticated', format($q$select (c -> 'uno_q' ->> 'out') || '/' || (c -> 'uno_q' ->> 'total') || ' ' || (c -> 'sensor_kit' ->> 'out') || '/' || (c -> 'sensor_kit' ->> 'total') from (select hardware_overview(%L) -> 'counts' c) x$q$, :'ev')), '2/125 2/50');
 insert into public.hardware_stock (event_id, kind, total) values (:'ev', 'sensor_kit', 3);
 select pg_temp.expect('stock rows override the defaults', pg_temp.val_as(:org, 'authenticated', format($q$select hardware_person(%L, 'HW-B') -> 'counts' -> 'sensor_kit' ->> 'total'$q$, :'ev')), '3');
