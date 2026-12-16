@@ -6,7 +6,7 @@ describe("the hacker acceptance email", () => {
   const { body } = DEFAULT_TEMPLATES["accepted:hacker"];
 
   it("asks for the portal's two steps, with the RSVP deadline the portal shows", () => {
-    expect(body).toContain("Your spot isn't confirmed until you tell us you're coming. **Do that by Sunday, December 20**, and sign the liability waiver (required to attend), both in the portal.");
+    expect(body).toContain("Your spot isn't confirmed until you tell us you're coming. **Do that by Wednesday, December 23**, and sign the liability waiver (required to attend), both in the portal.");
     expect(body).toContain("We'll email you again before the event with the schedule, parking, what to bring and everything else.");
     expect(body).toContain("https://datahacks.ds3ucsd.com/portal");
     expect(body).not.toMatch(/January 3|Two things to do/);
