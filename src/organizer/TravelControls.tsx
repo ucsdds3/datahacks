@@ -34,16 +34,20 @@ export function TravelCounter({ rows }: { rows: readonly Row[] }) {
  * each tier, or a custom whole-dollar amount. It starts on the amount an
  * organizer saved, or None when nobody has: only a saved amount is ever
  * promised. The suggestion is marked in the list as a hint, and every pick,
- * the suggested one included, is saved as that amount right away. Only
- * rendered for hackers who can get one.
+ * the suggested one included, is saved as that amount right away. Offered
+ * for every hacker: for one at UCSD or who didn't ask, it's an exception.
  */
+const NO_AMOUNT: Travel = { suggested: 0, override: null, effective: 0 };
+
 export function TravelAmount({ eventId, row, onChanged }: { eventId: string | undefined; row: Row; onChanged: () => void }) {
   const [saved, setSaved] = useState<Travel | null>(null);
   // The custom box's text while it's open (null: closed, unless the amount itself is a custom one).
   const [custom, setCustom] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const loaded = row.travel ?? null;
+  // Not loaded (undefined) or not a hacker: nothing. A hacker off the list (UCSD, or didn't ask) starts at None,
+  // and an amount saved for them is an exception (*_travel_organizer_exception.sql).
+  const loaded = row.travel === undefined || row.applicant_type !== "hacker" ? null : row.travel ?? NO_AMOUNT;
 
   // What we just saved shows until the table's reload brings it back on the row.
   useEffect(() => { setSaved(null); }, [row.id, loaded?.suggested, loaded?.override, loaded?.effective]);

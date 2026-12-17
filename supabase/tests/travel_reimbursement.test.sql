@@ -149,10 +149,6 @@ select pg_temp.expect('a negative amount is refused',
   pg_temp.as_req(:org, 'authenticated', format('select set_travel_reimbursement(%L, %L, -5)', :'ev', pg_temp.app(:east))), '22023: %');
 select pg_temp.expect('an amount over 1000 is refused',
   pg_temp.as_req(:org, 'authenticated', format('select set_travel_reimbursement(%L, %L, 1500)', :'ev', pg_temp.app(:east))), '22023: %');
-select pg_temp.expect('a UCSD hacker can''t be given one',
-  pg_temp.as_req(:org, 'authenticated', format('select set_travel_reimbursement(%L, %L, 50)', :'ev', pg_temp.app(:ucsd))), '23514: %');
-select pg_temp.expect('nor one who didn''t ask',
-  pg_temp.as_req(:org, 'authenticated', format('select set_travel_reimbursement(%L, %L, 50)', :'ev', pg_temp.app(:noask))), '23514: %');
 
 -- The suggestion follows an edit to the application; a saved amount doesn't.
 update public.applications set travel_region = 'Chicago', city_of_residence = 'Chicago' where user_id = :east;
@@ -165,6 +161,41 @@ update public.applications set school = 'UCSD' where user_id = :east;
 select pg_temp.expect('an override on someone no longer eligible is ignored',
   pg_temp.val_as(:org, 'authenticated', format('select travel_reimbursements(%L)::text', :'ev')), '[]');
 update public.applications set school = 'Example University' where user_id = :east;
+
+-- Exceptions (*_travel_organizer_exception.sql): an organizer gives an amount to a hacker who
+-- couldn't otherwise get one. It counts whatever the application says; $0 or null removes it.
+select pg_temp.expect('a UCSD hacker who asked can be given one as an exception',
+  pg_temp.val_as(:org, 'authenticated', format('select set_travel_reimbursement(%L, %L, 50)::text', :'ev', pg_temp.app(:ucsd))),
+  '%"override": 50, "effective": 50, "suggested": 0%');
+select pg_temp.expect('so can a hacker who didn''t ask',
+  pg_temp.val_as(:org, 'authenticated', format('select set_travel_reimbursement(%L, %L, 50)::text', :'ev', pg_temp.app(:noask))),
+  '%"override": 50, "effective": 50, "suggested": 0%');
+select pg_temp.expect('those two are saved as exceptions; the one who could be reimbursed isn''t',
+  (select string_agg(a.first_name || '=' || o.exception, ',' order by a.first_name)
+     from public.travel_reimbursement_overrides o join public.applications a on a.id = o.application_id),
+  'Eas=false,Noa=true,Uma=true');
+select pg_temp.expect('the read lists all three',
+  pg_temp.val_as(:org, 'authenticated', format('select jsonb_array_length(travel_reimbursements(%L))::text', :'ev')), '3');
+select pg_temp.expect('the email function''s read gives the exception''s amount',
+  (select effective::text from public.travel_reimbursement_rows(:'ev', array[pg_temp.app(:ucsd)])), '50');
+select pg_temp.expect('an exception set to $0 is removed, not kept as "none"',
+  pg_temp.val_as(:org, 'authenticated', format('select set_travel_reimbursement(%L, %L, 0)::text', :'ev', pg_temp.app(:noask))),
+  '%"override": null, "effective": 0, "suggested": 0%');
+select pg_temp.expect('so they drop off the list (never told "we weren''t able to offer you one")',
+  (pg_temp.val_as(:org, 'authenticated', format('select travel_reimbursements(%L)::text', :'ev')) not like '%' || pg_temp.app(:noask) || '%')::text, 'true');
+select pg_temp.expect('null removes an exception too',
+  pg_temp.val_as(:org, 'authenticated', format('select set_travel_reimbursement(%L, %L, null)::text', :'ev', pg_temp.app(:ucsd))),
+  '%"override": null, "effective": 0, "suggested": 0%');
+select pg_temp.expect('no exceptions left', (select count(*)::text from public.travel_reimbursement_overrides where exception), '0');
+\set mentor '''66666666-0000-0000-0000-000000000007'''
+insert into auth.users (id, email, email_confirmed_at) values (:mentor, 'mentor@example.edu', now());
+insert into public.profiles (id, email) values (:mentor, 'mentor@example.edu');
+insert into public.applications (user_id, event_id, applicant_type, status, email, first_name, school, wants_travel_stipend,
+                                 organization, role_title, linkedin_url, ucsd_affiliation, acknowledged_onsite_mentoring) values
+  (:mentor, :'ev', 'mentor', 'submitted', 'mentor@example.edu', 'Men', 'Example University', true,
+   'Example Co', 'Engineer', 'https://www.linkedin.com/in/example', 'none', true);
+select pg_temp.expect('a mentor still can''t be given one',
+  pg_temp.as_req(:org, 'authenticated', format('select set_travel_reimbursement(%L, %L, 50)', :'ev', pg_temp.app(:mentor))), '23514: %');
 
 
 -- 3. Applicants and anon -------------------------------------------------------

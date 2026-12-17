@@ -126,3 +126,10 @@ select pg_temp.expect('amy sees nothing again', pg_temp.mine(:amy, :'ev'), 'null
 -- No longer able to be reimbursed (their school is corrected to UCSD): the saved amount stops counting.
 update public.applications set school = 'UCSD' where user_id = :ben;
 select pg_temp.expect('a saved amount on someone who can no longer be reimbursed: null', pg_temp.mine(:ben, :'ev'), 'null');
+-- An exception (*_travel_organizer_exception.sql): an organizer gives the accepted UCSD hacker $50.
+select pg_temp.expect('organizer gives hal (UCSD) $50 as an exception',
+  pg_temp.as_org(format($q$select 'ok' from (select set_travel_reimbursement(%L, %L, 50)) s$q$, :'ev', pg_temp.app(:hal))), 'ok');
+select pg_temp.expect('hal sees 50', pg_temp.mine(:hal, :'ev'), '50');
+select pg_temp.expect('organizer sets hal back to None',
+  pg_temp.as_org(format($q$select 'ok' from (select set_travel_reimbursement(%L, %L, 0)) s$q$, :'ev', pg_temp.app(:hal))), 'ok');
+select pg_temp.expect('hal sees nothing again', pg_temp.mine(:hal, :'ev'), 'null');
