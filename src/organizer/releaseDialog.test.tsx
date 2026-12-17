@@ -108,6 +108,34 @@ describe("ReleaseDialog", () => {
     expect(fake.emailCalls.flatMap(c => c.ids).sort()).toEqual(["p1", "p2"]);
   });
 
+  it("releases only mentors & judges when picked; staged hackers stay staged and are never emailed", async () => {
+    const mixed = [
+      row("h1", "submitted", "accepted"),
+      row("h2", "submitted", "waitlisted"),
+      row("m1", "submitted", "accepted", { applicant_type: "mentor" }),
+      row("j1", "submitted", "accepted", { applicant_type: "judge" }),
+      row("x1", "submitted", "accepted", { applicant_type: "hybrid" }),
+      row("j2", "submitted", "rejected", { applicant_type: "judge" }),
+    ];
+    fake.release = async targets => ({ released: targets.map(t => released(mixed.find(r => r.id === t.id)!)), notReleased: [] });
+    fake.fresh = mixed.map(r => (r.applicant_type !== "hacker" ? { ...r, status: r.decision, decision_released_at: "2026-12-16T00:00:00Z" } : r)) as Row[];
+    open(mixed);
+    expect(screen.getByRole("button", { name: "Release 6 decisions" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Mentors & judges" }));
+    expect(screen.getAllByRole("listitem").map(li => li.textContent)).toEqual(["1 rejected mentors & judges", "3 accepted mentors & judges"]);
+    confirm("Release 4 decisions");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument());
+    expect(fake.releaseCalls).toHaveLength(1);
+    expect(fake.releaseCalls.flat().map(t => t.id).sort()).toEqual(["j1", "j2", "m1", "x1"]);
+    expect(fake.emailCalls.flatMap(c => c.ids).sort()).toEqual(["j1", "j2", "m1", "x1"]);
+    expect(fake.emailCalls.map(c => c.subject)).toEqual(["Your DataHacks 2027 {{type}} application", "Welcome to the DataHacks 2027 team"]);
+  });
+
+  it("shows no hackers / mentors & judges picker when only one kind is staged", () => {
+    open();
+    expect(screen.queryByRole("group", { name: "People to release" })).toBeNull();
+  });
+
   it("shows no batch picker when everyone staged is in one batch", () => {
     open();
     expect(screen.queryByRole("group", { name: "Batch to release" })).toBeNull();
