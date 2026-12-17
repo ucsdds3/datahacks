@@ -13,6 +13,8 @@ import { applicationBatch } from "@/staff-portal/config";
 
 type BatchScope = "all" | ReturnType<typeof applicationBatch>;
 const BATCH_SCOPES: [BatchScope, string][] = [["all", "All batches"], ["priority", "Priority batch"], ["regular", "Regular batch"]];
+type RoleScope = "all" | Kind;
+const ROLE_SCOPES: [RoleScope, string][] = [["all", "Everyone"], ["hacker", "Hackers"], ["staff", "Mentors & judges"]];
 
 type GroupKey = `${Decision}:${Kind}`;
 // Emails go out rejections first, then the waitlist, then acceptances.
@@ -149,13 +151,18 @@ export default function ReleaseDialog({ mode: initialMode, eventId, rows, passPi
   const [current, setCurrent] = useState(rows);
   // Which batch a release covers. Whoever isn't in it stays staged.
   const [batch, setBatch] = useState<BatchScope>("all");
+  // And whose: hackers, mentors & judges, or both.
+  const [who, setWho] = useState<RoleScope>("all");
   const stagedBatches = useMemo(() => new Set(current.filter(isStaged).map(r => applicationBatch(r.submitted_at))), [current]);
+  const stagedKinds = useMemo(() => new Set(current.filter(isStaged).map(r => kindOf(r.applicant_type))), [current]);
   const targets: Target[] = useMemo(
     () => (mode === "release"
-      ? current.filter(isStaged).filter(r => batch === "all" || applicationBatch(r.submitted_at) === batch)
+      ? current.filter(isStaged)
+        .filter(r => batch === "all" || applicationBatch(r.submitted_at) === batch)
+        .filter(r => who === "all" || kindOf(r.applicant_type) === who)
         .map(r => ({ id: r.id, decision: r.decision, type: r.applicant_type, decision_version: r.decision_version }))
       : unsentDecisionRows(current).map(r => ({ id: r.id, decision: r.status as Decision, type: r.applicant_type, decision_version: r.decision_version }))),
-    [mode, current, batch],
+    [mode, current, batch, who],
   );
   const groups = useMemo(() => groupIds(targets), [targets]);
   const presentKeys = GROUP_ORDER.filter(k => groups.has(k));
@@ -459,6 +466,14 @@ export default function ReleaseDialog({ mode: initialMode, eventId, rows, passPi
           </div>
         ) : (
           <div className="og-modal-body">
+            {mode === "release" && stagedKinds.size > 1 && (
+              <div className="og-batch-scope" role="group" aria-label="People to release">
+                {ROLE_SCOPES.map(([value, label]) => (
+                  <button key={value} type="button" className={`sp-button${who === value ? " primary" : ""}`} aria-pressed={who === value}
+                    disabled={phase === "working"} onClick={() => { setWho(value); setTyped(""); }}>{label}</button>
+                ))}
+              </div>
+            )}
             {mode === "release" && stagedBatches.size > 1 && (
               <div className="og-batch-scope" role="group" aria-label="Batch to release">
                 {BATCH_SCOPES.map(([value, label]) => (
