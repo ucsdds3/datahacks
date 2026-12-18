@@ -25,8 +25,12 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import jpeg from "npm:jpeg-js@0.4.4";
-import jsQR from "npm:jsqr@1.4.0";
-import { deskCode, findQr, isGlassesKey, isScanId, pairingCode } from "./scan.ts";
+import jsQRModule from "npm:jsqr@1.4.0";
+import { deskCode, findQr, isGlassesKey, isScanId, pairingCode, type QrReader } from "./scan.ts";
+
+// jsqr is CommonJS: Deno types its default import as the whole module, whose
+// default is jsQR (at run time both are the same function).
+const jsQR: QrReader = jsQRModule.default;
 
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 
