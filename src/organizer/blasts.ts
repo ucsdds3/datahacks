@@ -1,6 +1,17 @@
-import type { Tab } from "./types";
+import type { ApplicantType, Tab } from "./types";
 
-export type Audience = "hacker" | "staff" | "all";
+/** Who a blast goes to. "judge" and "mentor" both take in mentor-and-judges (hybrid). */
+export type Audience = "hacker" | "staff" | "judge" | "mentor" | "all";
+
+export function inAudience(type: ApplicantType, audience: Audience): boolean {
+  switch (audience) {
+    case "all": return true;
+    case "hacker": return type === "hacker";
+    case "staff": return type !== "hacker";
+    case "judge": return type === "judge" || type === "hybrid";
+    case "mentor": return type === "mentor" || type === "hybrid";
+  }
+}
 
 /**
  * Ready-made emails for the run-up to the event. Anything in [[double brackets]]

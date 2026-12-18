@@ -6,18 +6,20 @@ import { errorText } from "./errors";
 import QuotaNote from "./QuotaNote";
 import ReceivedEmailsCard from "./ReceivedEmailsCard";
 import { PLACEHOLDERS } from "./templates";
-import { ATTENDANCE_LABEL, TAB_LABEL, attendanceOf, fullName, isDraft, isWithdrawn, kindOf, tabOf, type AttendanceState, type Row, type Tab } from "./types";
-import { BLASTS, hasBlanks, type Audience } from "./blasts";
+import { ATTENDANCE_LABEL, TAB_LABEL, attendanceOf, fullName, isDraft, isWithdrawn, tabOf, type AttendanceState, type Row, type Tab } from "./types";
+import { BLASTS, hasBlanks, inAudience, type Audience } from "./blasts";
 import { loadBlastDraft, saveBlastDraft } from "./blastDraft";
 import EmailPreview from "./EmailPreview";
 import { previewEmail } from "./emailPreviews";
-const AUDIENCE_LABEL: Record<Audience, string> = { all: "Everyone", hacker: "Hackers", staff: "Mentors & judges" };
+const AUDIENCE_LABEL: Record<Audience, string> = {
+  all: "Everyone", hacker: "Hackers", staff: "Mentors & judges", judge: "Judges (and mentor & judges)", mentor: "Mentors (and mentor & judges)",
+};
 
 /** Writes one message to a filtered group and sends it from the console. */
 export default function EmailComposer({ eventId, rows }: { eventId: string; rows: Row[] }) {
   const [audience, setAudience] = useState<Audience>("all");
   const [status, setStatus] = useState<Tab | "any">("accepted");
-  // Accepted hackers only: whether they said they're coming (the portal's "Are you coming?" card).
+  // Accepted people only: whether they said they're coming (the portal's "Are you coming?" card).
   const [coming, setComing] = useState<"all" | AttendanceState>("all");
   // Kept while the console is open (blastDraft.ts), so the Testing page can send a test copy of it.
   const [subject, setSubjectState] = useState(() => loadBlastDraft(eventId).subject);
@@ -35,12 +37,12 @@ export default function EmailComposer({ eventId, rows }: { eventId: string; rows
 
   // Never drafts (they haven't applied yet) or withdrawn applications.
   const recipients = useMemo(
-    () => rows.filter(r => !isDraft(r) && !isWithdrawn(r) && (audience === "all" || kindOf(r.applicant_type) === audience) && (status === "any" || tabOf(r.status) === status)
-      // Only accepted hackers have an answer, so any choice but "all" leaves everyone else out.
+    () => rows.filter(r => !isDraft(r) && !isWithdrawn(r) && inAudience(r.applicant_type, audience) && (status === "any" || tabOf(r.status) === status)
+      // Only accepted people have an answer, so any choice but "all" leaves everyone else out.
       && (coming === "all" || attendanceOf(r) === coming)),
     [rows, audience, status, coming],
   );
-  const canFilterComing = status === "accepted" && audience !== "staff";
+  const canFilterComing = status === "accepted";
   const sample = recipients[0];
   // Built by the code the server sends with, so this is the email as it goes out.
   const preview = useMemo(() => (sample ? previewEmail({ subject, body }, sample, "blast") : null), [subject, body, sample]);

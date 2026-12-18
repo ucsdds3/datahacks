@@ -148,8 +148,9 @@ export async function setTravelAmount(eventId: string, id: string, amount: numbe
 type AttendanceRow = { id: string; attendance: string | null; attendance_at: string | null };
 
 /**
- * Hackers' answers to "Are you coming to DataHacks?" (*_hacker_rsvp.sql), by
- * application id; only people who answered. Null on a database from before
+ * Answers to "Are you coming?" from the portal (*_hacker_rsvp.sql for hackers,
+ * *_staff_attendance.sql for mentors and judges), by application id; only
+ * people who answered. Null on a database from before
  * the columns (or if the read fails): the console then shows no answers rather
  * than "No answer" for everyone.
  */
@@ -157,7 +158,7 @@ async function fetchAttendance(eventId: string): Promise<Map<string, { answer: A
   try {
     const rows = await fetchAllPages<AttendanceRow>((from, to) =>
       supabase.from("applications").select("id, attendance, attendance_at")
-        .eq("event_id", eventId).eq("applicant_type", "hacker").not("attendance", "is", null)
+        .eq("event_id", eventId).not("attendance", "is", null)
         .order("created_at", { ascending: true }).order("id", { ascending: true }).range(from, to) as unknown as Page<AttendanceRow>);
     const answers = new Map<string, { answer: Attendance; at: string }>();
     for (const r of rows) {
@@ -216,7 +217,7 @@ export async function fetchApplicationRows(eventId: string): Promise<Row[]> {
     return {
       ...app, code: entry?.code ?? null, checkedIn: !!entry?.checked_in_at, passSentAt: entry?.emailed_at ?? null, waiverSignedAt: entry?.waiver_signed_at ?? null,
       ...(consent ? { mlh: consent } : {}),
-      ...(attendance && app.applicant_type === "hacker" ? { attendance: attendance.get(app.id) ?? null } : {}),
+      ...(attendance ? { attendance: attendance.get(app.id) ?? null } : {}),
       // null: they can't get one. Left off when the amounts couldn't be read.
       ...(travel ? { travel: travel.get(app.id) ?? null } : {}),
     };

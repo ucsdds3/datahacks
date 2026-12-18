@@ -71,7 +71,7 @@ const staff = (id: number, first: string, last: string, type: Application["appli
   email: `${first.toLowerCase()}@example.com`, organization: org, role_title: "Engineer", ucsd_affiliation: "alumni",
   resume_url: "https://drive.google.com/file/d/example/view",
   bio: type === "judge" ? null : "I build data pipelines and love helping teams get unstuck on modelling questions.",
-  judging_track: type === "mentor" ? null : "biotech_life_sciences", code: null, checkedIn: false, passSentAt: null, waiverSignedAt: null, ...extra,
+  judging_track: type === "mentor" ? null : "biotech_life_sciences", code: null, checkedIn: false, passSentAt: null, waiverSignedAt: null, attendance: null, ...extra,
 });
 
 let rows: Sample[] = [
@@ -107,14 +107,14 @@ let rows: Sample[] = [
     })),
   staff(1, "Jane", "Doe", "mentor", "Qualcomm", { heard_about: ["Word of Mouth"] }),
   staff(2, "Raj", "Iyer", "hybrid", "Intuit", { decision: "accepted", heard_about: ["DataHacks Industry Sponsor", "MLH email"] }),
-  staff(3, "Mia", "Lopez", "judge", "UC San Diego", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", code: "DH27-J001" }),
+  staff(3, "Mia", "Lopez", "judge", "UC San Diego", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", code: "DH27-J001", attendance: { answer: "confirmed", at: "2026-12-18T09:00:00-08:00" } }),
 ];
 
 export const previewRows = (): Row[] => rows.map(r => ({
   ...(Object.fromEntries([...LIST_FIELDS, ...REVIEW_FIELDS].map(f => [f, r[f]])) as ListApplication),
   code: r.code, checkedIn: r.checkedIn, passSentAt: r.passSentAt, waiverSignedAt: r.waiverSignedAt,
   ...(r.mlh ? { mlh: r.mlh } : {}),
-  ...(r.applicant_type === "hacker" ? { attendance: r.attendance ?? null } : {}),
+  attendance: r.attendance ?? null,
   travel: travelFor(r, r.travelOverride),
 }));
 

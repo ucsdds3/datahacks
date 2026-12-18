@@ -181,12 +181,12 @@ describe("fetchApplicationRows", () => {
     }
   });
 
-  it("adds accepted hackers' \"Coming?\" answers, and loads without them on a database from before them", async () => {
+  it("adds accepted hackers', mentors' and judges' \"Coming?\" answers, and loads without them on a database from before them", async () => {
     fake.tables.applications = [
       application(1, { status: "accepted", attendance: "confirmed", attendance_at: "2027-01-02T00:00:00Z" }),
       application(2, { status: "accepted", attendance: "declined", attendance_at: "2027-01-03T00:00:00Z" }),
       application(3, { status: "accepted", attendance: null, attendance_at: null }),
-      application(4, { applicant_type: "mentor", status: "accepted" }),
+      application(4, { applicant_type: "judge", status: "accepted", attendance: "confirmed", attendance_at: "2027-01-04T00:00:00Z" }),
     ];
     fake.tables.attendees = [];
     const rows = await fetchApplicationRows("event-1");
@@ -194,11 +194,11 @@ describe("fetchApplicationRows", () => {
       { answer: "confirmed", at: "2027-01-02T00:00:00Z" },
       { answer: "declined", at: "2027-01-03T00:00:00Z" },
       null,
-      undefined, // mentors and judges aren't asked
+      { answer: "confirmed", at: "2027-01-04T00:00:00Z" }, // mentors and judges answer too
     ]);
     const call = fake.calls.find(c => c.table === "applications" && c.select?.includes("attendance"))!;
     expect(call.select).toBe("id, attendance, attendance_at");
-    expect(call.eq).toEqual([["event_id", "event-1"], ["applicant_type", "hacker"]]);
+    expect(call.eq).toEqual([["event_id", "event-1"]]);
     expect(call.not).toEqual(["attendance", "is", null]);
     expect(call.order).toEqual(["created_at", "id"]);
 

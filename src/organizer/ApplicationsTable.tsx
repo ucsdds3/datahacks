@@ -91,9 +91,9 @@ const MLH_CSV: Column[] = [
 type MlhFilter = "all" | "agreed" | "not-yet";
 
 /**
- * Hackers' answers to "Are you coming to DataHacks?" from the portal
- * (AttendanceCard): a column, a filter and counts on the Accepted tab, and the
- * answer with its time in the CSV. Only shown once the answers have loaded.
+ * Answers to "Are you coming?" from the portal (AttendanceCard), on both
+ * tables: a column, a filter and counts on the Accepted tab, and the answer
+ * with its time in the CSV. Only shown once the answers have loaded.
  */
 const ATTENDANCE_COLUMN: Column = { header: "Coming?", value: r => { const a = attendanceOf(r); return a ? ATTENDANCE_LABEL[a] : ""; } };
 const ATTENDANCE_CSV: Column[] = [{ header: "Coming? (answered at)", value: r => r.attendance?.at ?? "" }];
@@ -129,7 +129,7 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
   const [error, setError] = useState<string | null>(null);
   const mlh = mlhOn && kind === "hacker";
   const [mlhFilter, setMlhFilter] = useState<MlhFilter>("all");
-  const attendanceOn = kind === "hacker" && rows.some(r => r.attendance !== undefined);
+  const attendanceOn = rows.some(r => r.attendance !== undefined);
   const [attendanceFilter, setAttendanceFilter] = useState<AttendanceFilter>("all");
   // The filter is on the Accepted tab only: nobody else can answer.
   const attendanceFiltered = attendanceOn && tab === "accepted" && attendanceFilter !== "all";
@@ -389,7 +389,7 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
       {attendanceOn && tab === "accepted" && (
         <p className="og-hint og-attendance-counts">
           Coming? Of {coming.accepted} released as accepted: <strong>{coming.confirmed}</strong> confirmed,{" "}
-          <strong>{coming.declined}</strong> declined, <strong>{coming.none}</strong> no answer yet. Deadline: {RSVP_DEADLINE_DAY}.
+          <strong>{coming.declined}</strong> declined, <strong>{coming.none}</strong> no answer yet.{kind === "hacker" && <> Deadline: {RSVP_DEADLINE_DAY}.</>}
         </p>
       )}
       {tab === "draft" && visible.length > 0 && (
