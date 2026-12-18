@@ -6,6 +6,7 @@ import {
   openAfterMarking, overCapacity, phaseOf, saveSettings, toEventInput, unemailedOffers, unmarkNoShows, useOverview, withDeadline,
   type DaySettings, type OfferEmailOutcome, type Overview,
 } from "./dayOf";
+import GlassesCard from "./GlassesCard";
 import ScanTypesCard from "./ScanTypesCard";
 import WalkInsCard from "./WalkInsCard";
 import { PLACEHOLDERS, type Template } from "./templates";
@@ -18,8 +19,8 @@ import { errorText } from "./errors";
  * spots to waitlisted hackers who asked to be emailed, in the order they
  * asked. Each offer moves them to accepted (check-in code), emails them a
  * "come check in by HH:MM" note, then their wallet pass. Then the walk-in
- * link (people who never applied), and the meal and swag scans the check-in
- * desk can switch to.
+ * link (people who never applied), the smart glasses that can check people
+ * in, and the meal and swag scans the check-in desk can switch to.
  */
 export default function DayOfPage({ eventId, onChanged }: { eventId: string; onChanged: () => void }) {
   const overview = useOverview(eventId);
@@ -46,6 +47,7 @@ export default function DayOfPage({ eventId, onChanged }: { eventId: string; onC
         </>
       )}
       <WalkInsCard eventId={eventId} onChanged={reload} />
+      <GlassesCard eventId={eventId} />
       <ScanTypesCard eventId={eventId} />
     </div>
   );

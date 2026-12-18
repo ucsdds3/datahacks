@@ -534,6 +534,8 @@ label.og-pass-row:hover, .og-pass-row.selected { background: #dfe6cf; }
 .og-walkins .og-pass-date { white-space: normal; overflow-wrap: anywhere; }
 .og-walkins-state { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .og-walkins-state .og-badge { margin-left: 0; white-space: nowrap; }
+.og-glasses-pair { margin: 4px 0 12px; }
+.og-glasses-pair p { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
 .og-batch-scope { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 
 /* Hardware desk */

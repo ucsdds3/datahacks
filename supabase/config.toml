@@ -32,3 +32,8 @@ verify_jwt = true
 # must not reject calls without one.
 [functions.mcp]
 verify_jwt = false
+
+# Smart glasses send their own key (x-glasses-key), not a Supabase sign-in, and
+# the function checks it against public.glasses itself.
+[functions.glasses-checkin]
+verify_jwt = false
