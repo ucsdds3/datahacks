@@ -128,8 +128,10 @@ const EAST = "Price Center East Ballroom";
 
 // From the "Run of Show" tab of "Final Sheet DataHacks 2027" (checked 2026-11-17): the
 // public rows plus the mentor and judge rows. Organizer-only rows (venue check, ballroom
-// divider, room check-out) are left out. Mentor hours are 11 AM–4 PM per Mohak, not the
-// sheet's 12–4. The sheet doesn't give a hacking or submission deadline yet.
+// divider, room check-out) are left out. Mentor and judge hours are Mohak's (2026-12-16):
+// mentors Saturday 12–4 PM with coffee the whole time and lunch at 1; judges Sunday 12–5 PM,
+// a campus tour 12–1, then onboarding at 1 with food. The sheet doesn't give a hacking or
+// submission deadline yet.
 export const SCHEDULE: ScheduleDay[] = [
   {
     label: "Day 1",
@@ -139,7 +141,7 @@ export const SCHEDULE: ScheduleDay[] = [
       { start: "9:30 AM", title: "Keynote", location: WEST },
       { start: "10:00 AM", title: "Opening Ceremony", description: "Welcome, sponsor appreciation, logistics and Major League Hacking.", location: WEST },
       { start: "10:30 AM", title: "Hacking begins", description: `Snacks and drinks are in the ${EAST} all day.`, location: `${WEST} A|B` },
-      { start: "11:00 AM", end: "4:00 PM", title: "Mentor office hours", description: "Mentors check in at 11:00 AM.", location: "Art of Espresso", audience: "mentor", required: true },
+      { start: "12:00 PM", end: "4:00 PM", title: "Mentor office hours", description: "Coffee is served the whole time, and lunch is at 1:00 PM.", location: "Art of Espresso", audience: "mentor", required: true },
       { start: "1:00 PM", title: "Lunch", location: EAST },
       { start: "6:00 PM", title: "Dinner", location: EAST },
     ],
@@ -150,9 +152,10 @@ export const SCHEDULE: ScheduleDay[] = [
     events: [
       { start: "12:00 AM", title: "Sleep section opens", description: "Ballroom A becomes a quiet sleep area overnight; hacking continues in Ballroom B.", location: `${WEST} A` },
       { start: "8:00 AM", title: "Breakfast", location: EAST },
+      { start: "12:00 PM", end: "1:00 PM", title: "Judges arrive: campus tour", audience: "judge", required: true },
       { start: "1:00 PM", title: "Lunch", location: EAST },
       { start: "1:00 PM", title: "Judging set-up", location: WEST },
-      { start: "1:00 PM", title: "Judges arrive", location: "Muir College Room", audience: "judge", required: true },
+      { start: "1:00 PM", title: "Judge onboarding", description: "Food is served.", location: "Muir College Room", audience: "judge", required: true },
       { start: "2:00 PM", title: "Track judging", location: WEST },
       { start: "2:00 PM", title: "Challenge judging", location: "Muir College Room" },
       { start: "3:00 PM", title: "Track & challenge judging", location: WEST },
@@ -176,10 +179,10 @@ export const MENTOR_ONSITE_ACKNOWLEDGEMENT =
   `I understand that mentors must be onsite from ${MENTOR_HOURS} on ${SCHEDULE[0].date}th, checking in at ${MENTOR_BLOCK.start}.`;
 
 /**
- * When judges are needed on Sunday, per Mohak (2026-12-04). Shown in the judge handbook.
- * The run of show above still has judges arriving at 1:00 PM and judging from 2:00 PM.
+ * When judges are needed on Sunday, per Mohak (2026-12-16): the campus tour at 12:00 PM,
+ * onboarding at 1:00 PM, judging from 2:00 PM, done by 5:00 PM. Shown in the judge handbook.
  */
-export const JUDGING_HOURS = { start: "12:00 PM", end: "4:00 PM" };
+export const JUDGING_HOURS = { start: "12:00 PM", end: "5:00 PM" };
 
 export const GENERAL_CONTACT_EMAIL = "info@ds3.club";
 

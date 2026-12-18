@@ -335,8 +335,8 @@ describe("the hacker portal's pages", () => {
 describe("the handbook has the 2027 details", () => {
   const main = () => document.querySelector("main")!;
   const shows = async (text: string) => waitFor(() => expect(main().textContent).toContain(text));
-  const MENTORING = "Mentoring is on Saturday, January 16, from 11:00 AM to 4:00 PM.";
-  const JUDGING = "Judging is on Sunday, January 17, from 12:00 PM to 4:00 PM.";
+  const MENTORING = "Mentoring is on Saturday, January 16, from 12:00 PM to 4:00 PM. Coffee is served the whole time, and lunch is at 1:00 PM.";
+  const JUDGING = "Judging is on Sunday, January 17, from 12:00 PM to 5:00 PM. It starts with a campus tour at 12:00 PM, then judge onboarding at 1:00 PM, when we serve you food.";
   const CRITERIA = "innovation, technical depth, impact and presentation";
 
   it.each([

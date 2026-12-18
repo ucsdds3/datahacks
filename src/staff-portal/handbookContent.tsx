@@ -161,14 +161,17 @@ export const HACKER_GUIDE: Record<Exclude<HackerGuideSlug, "travel">, GuidePage>
 const MENTORING: HandbookSection = {
   id: "mentoring",
   title: "Mentoring",
-  content: <p>Mentoring is on {SATURDAY.date}, from {MENTOR_BLOCK.start} to {MENTOR_BLOCK.end}. The <PortalLink page="schedule">run of show</PortalLink> says where to go.</p>,
+  content: <>
+    <p>Mentoring is on {SATURDAY.date}, from {MENTOR_BLOCK.start} to {MENTOR_BLOCK.end}. Coffee is served the whole time, and lunch is at 1:00 PM.</p>
+    <p>The <PortalLink page="schedule">run of show</PortalLink> says where to go.</p>
+  </>,
 };
 
 const JUDGING: HandbookSection = {
   id: "judging",
   title: "Judging",
   content: <>
-    <p>Judging is on {SUNDAY.date}, from {JUDGING_HOURS.start} to {JUDGING_HOURS.end}.</p>
+    <p>Judging is on {SUNDAY.date}, from {JUDGING_HOURS.start} to {JUDGING_HOURS.end}. It starts with a campus tour at {JUDGING_HOURS.start}, then judge onboarding at 1:00 PM, when we serve you food.</p>
     <p>Projects are judged on innovation, technical depth, impact and presentation.</p>
     <p>Each team picks one of five tracks: {TRACKS.slice(0, -1).join(", ")} or {TRACKS[TRACKS.length - 1]}. Teams can also enter sponsor challenges.</p>
     <p>Projects can be anything, hardware or software. They don't have to use data or machine learning.</p>
