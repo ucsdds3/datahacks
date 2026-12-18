@@ -1,5 +1,5 @@
 import type { Quota, ReleasedRow, SendResult, StageOutcome, WalletPassResult } from "./data";
-import { travelFor } from "./travel";
+import { canBeReimbursed, travelFor } from "./travel";
 import { LIST_FIELDS, REVIEW_FIELDS, type Application, type Decision, type ListApplication, type Row, type Status, type Travel } from "./types";
 import type { MlhExportApp } from "./mlhExport";
 import type { Logistics } from "./logistics";
@@ -138,10 +138,11 @@ export function previewApplication(id: string): Application | null {
 /** Preview: an organizer's travel reimbursement amount for a sample hacker (null: none saved). */
 export function previewSetTravel(id: string, amount: number | null): Travel {
   const r = rows.find(x => x.id === id);
-  if (!r || !travelFor(r, null)) throw new Error("Only hackers from outside UC San Diego who asked for travel reimbursement can get one.");
-  r.travelOverride = amount;
+  if (!r || r.applicant_type !== "hacker") throw new Error("Only hackers can get travel reimbursement.");
+  // An exception (UCSD, or didn't ask) set to $0 or none is removed, as in the database.
+  r.travelOverride = !canBeReimbursed(r) && !amount ? null : amount;
   rows = [...rows];
-  return travelFor(r, amount)!;
+  return travelFor(r, r.travelOverride) ?? { suggested: 0, override: null, effective: 0 };
 }
 
 let conflictShown = false;
