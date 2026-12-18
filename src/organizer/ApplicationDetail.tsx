@@ -6,7 +6,6 @@ import { OVERNIGHT_STAY, TEAM_MATCHING, UCSD_AFFILIATION } from "@/staff-portal/
 import ApplicationTools from "./ApplicationTools";
 import { stageDecision, stageProblems, useApplication, useEventId } from "./data";
 import { errorText } from "./errors";
-import { isUcsd } from "./stats";
 import { TravelAmount } from "./TravelControls";
 import { useStoredFlag } from "./storedFlag";
 import { ATTENDANCE_LABEL, DECISION_LABEL, TAB_LABEL, TYPE_LABEL, attendanceOf, fullName, isDraft, isStaged, isWithdrawn, placeOf, tabOf, type Decision, type Row } from "./types";
@@ -234,14 +233,13 @@ export default function ApplicationDetail({ row, onClose, onChanged, nav, summar
             </Group>
             {app && hacker && (
               <>
-                {/* Open for anyone who can be reimbursed, so the amount is in view while reviewing. */}
+                {/* Open for anyone with an amount or who can be reimbursed, so it's in view while reviewing.
+                    Any hacker can be given an amount: for someone at UCSD or who didn't ask, it's an exception. */}
                 <Group title="Travel reimbursement" open={!!row.travel}>
-                  <Field label={row.travel ? "They asked, traveling from" : "Travel reimbursement"} value={app.wants_travel_stipend
+                  <Field label={app.wants_travel_stipend ? "They asked, traveling from" : "Travel reimbursement"} value={app.wants_travel_stipend
                     ? [app.travel_region, app.travel_method, app.travel_distance].filter(Boolean).join(" · ") + (app.travel_stipend_reason ? ` (${app.travel_stipend_reason})` : "")
                     : "No"} />
-                  {row.travel
-                    ? <Field label="Most they can be reimbursed" value={<TravelAmount eventId={event.data} row={row} onChanged={onChanged} />} />
-                    : app.wants_travel_stipend && isUcsd(app.school) && <Field label="Most they can be reimbursed" value="None: UCSD students aren't reimbursed for travel." />}
+                  {row.travel !== undefined && <Field label="Most they can be reimbursed" value={<TravelAmount eventId={event.data} row={row} onChanged={onChanged} />} />}
                 </Group>
                 <Group title="Event details">
                   <Field label="Emergency contact" value={[app.emergency_contact_name, app.emergency_contact_relation, app.emergency_contact_phone].filter(Boolean).join(" · ")} />

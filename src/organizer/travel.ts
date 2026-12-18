@@ -124,9 +124,14 @@ export function suggestTravel(app: TravelAnswers): number {
   }
 }
 
-/** A sample application's amounts, as the database would return them (null: can't get one). */
+/**
+ * A sample application's amounts, as the database would return them (null: off the list). Someone
+ * who can't otherwise be reimbursed is on it only with an organizer's exception above $0.
+ */
 export function travelFor(app: TravelAnswers, override: number | null | undefined): Travel | null {
-  if (!canBeReimbursed(app)) return null;
+  if (!canBeReimbursed(app)) {
+    return app.applicant_type === "hacker" && override ? { suggested: 0, override, effective: override } : null;
+  }
   const suggested = suggestTravel(app);
   return { suggested, override: override ?? null, effective: override ?? 0 };
 }
