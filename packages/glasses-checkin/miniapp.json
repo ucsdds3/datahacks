@@ -1,0 +1,24 @@
+{
+  "$schema": "./node_modules/@mentra/miniapp-cli/schema/miniapp.schema.json",
+  "packageName": "com.ds3ucsd.datahacks_checkin",
+  "version": "1.0.0",
+  "name": "DataHacks check-in",
+  "description": "Check people in at DataHacks by looking at their QR code and pressing the button.",
+  "icon": "icon.png",
+  "type": "standard",
+  "sdkVersion": "0.3.0",
+  "minHostVersion": "1.42.0",
+  "entry": {
+    "background": "background/index.js",
+    "ui": "ui/index.html"
+  },
+  "permissions": [
+    {"type": "CAMERA", "description": "Reads the check-in QR code on someone's phone"}
+  ],
+  "hardwareRequirements": [
+    {"type": "CAMERA", "level": "REQUIRED", "description": "Photographs the check-in QR code"},
+    {"type": "BUTTON", "level": "REQUIRED", "description": "Press to scan, hold to hear the last result"},
+    {"type": "SPEAKER", "level": "REQUIRED", "description": "Says who was checked in"},
+    {"type": "LIGHT", "level": "OPTIONAL", "description": "Green checked in, orange look again, red no"}
+  ]
+}
