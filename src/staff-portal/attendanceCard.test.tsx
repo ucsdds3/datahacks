@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-// "Are you coming to DataHacks?" on an accepted hacker's dashboard.
+// "Are you coming?" on an accepted hacker's, mentor's or judge's dashboard.
 const fake = vi.hoisted(() => ({
   attendance: null as string | null,
   selectError: null as unknown,
@@ -201,11 +201,83 @@ describe("dashboard", () => {
     });
   }
 
+  const STAFF_QUESTION = { mentor: "Are you still coming to mentor?", judge: "Are you still coming to judge?", hybrid: "Are you still coming to mentor and judge?" };
   for (const portal of ["mentor", "judge", "hybrid"] as const) {
-    it(`doesn't ask accepted ${portal}s`, async () => {
+    it(`asks accepted ${portal}s, in their own words`, async () => {
       dashboard(portal, "accepted");
-      await screen.findByText(/Hello/);
+      expect(await screen.findByRole("heading", { name: STAFF_QUESTION[portal] })).toBeTruthy();
       expect(screen.queryByRole("heading", { name: "Are you coming to DataHacks?" })).toBeNull();
     });
+
+    for (const status of ["pending", "waitlisted", "rejected"]) {
+      it(`doesn't ask ${status} ${portal}s`, async () => {
+        dashboard(portal, status);
+        await screen.findByText(/Hello/);
+        expect(screen.queryByRole("heading", { name: STAFF_QUESTION[portal] })).toBeNull();
+        expect(screen.queryByRole("button", { name: /I'll be there/ })).toBeNull();
+      });
+    }
   }
+});
+
+describe("AttendanceCard for mentors and judges", () => {
+  it("reads the judge's own judge application and asks about Sunday", async () => {
+    wrap(<AttendanceCard role="judge" />);
+    expect(await screen.findByRole("heading", { name: "Are you still coming to judge?" })).toBeTruthy();
+    expect(screen.getByText("Judging is on Sunday, January 17.")).toBeTruthy();
+    // No RSVP deadline for them.
+    expect(screen.queryByText(/let us know by/)).toBeNull();
+    expect(fake.eq).toEqual([["user_id", "user-1"], ["event_id", "event-1"], ["applicant_type", "judge"]]);
+  });
+
+  it("a mentor is asked about Saturday", async () => {
+    wrap(<AttendanceCard role="mentor" />);
+    expect(await screen.findByRole("heading", { name: "Are you still coming to mentor?" })).toBeTruthy();
+    expect(screen.getByText("Mentoring is on Saturday, January 16.")).toBeTruthy();
+    expect(fake.eq).toContainEqual(["applicant_type", "mentor"]);
+  });
+
+  it("\"I'll be there\" saves through the staff RPC", async () => {
+    wrap(<AttendanceCard role="judge" />);
+    fireEvent.click(await button("I'll be there"));
+    expect(await screen.findByRole("heading", { name: "See you at DataHacks!" })).toBeTruthy();
+    expect(screen.getByText("You told us you'll be there.")).toBeTruthy();
+    expect(fake.rpcCalls).toEqual([{ name: "set_staff_attendance", args: { p_event_id: "event-1", p_attendance: "confirmed" } }]);
+  });
+
+  it("a mentor-and-judge confirms both days at once, and is told what to do if they can make only one", async () => {
+    wrap(<AttendanceCard role="hybrid" />);
+    expect(await screen.findByRole("heading", { name: "Are you still coming to mentor and judge?" })).toBeTruthy();
+    expect(screen.getByText("Mentoring is on Saturday, January 16, and judging is on Sunday, January 17.")).toBeTruthy();
+    expect(screen.getByText(/Can only make one of the days\?/).textContent).toBe(`Can only make one of the days? Email ${GENERAL_CONTACT_EMAIL}.`);
+    expect(fake.eq).toContainEqual(["applicant_type", "hybrid"]);
+    fireEvent.click(screen.getByRole("button", { name: "I'll be there both days" }));
+    expect(await screen.findByText("You told us you'll be there both days.")).toBeTruthy();
+    expect(fake.rpcCalls[0]).toEqual({ name: "set_staff_attendance", args: { p_event_id: "event-1", p_attendance: "confirmed" } });
+  });
+
+  it("declining asks first, without a deadline", async () => {
+    fake.attendance = "confirmed";
+    wrap(<AttendanceCard role="judge" />);
+    fireEvent.click(await button("I can't make it"));
+    expect(screen.getByText("Are you sure? You can change your answer here later.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Yes, I can't make it" }));
+    expect(await screen.findByRole("heading", { name: "Thanks for letting us know" })).toBeTruthy();
+    expect(screen.getByText("You told us you can't make it.")).toBeTruthy();
+    expect(fake.rpcCalls).toEqual([{ name: "set_staff_attendance", args: { p_event_id: "event-1", p_attendance: "declined" } }]);
+  });
+
+  it("can always switch back to coming, even past hackers' deadline", async () => {
+    fake.attendance = "declined";
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-10T12:00:00-08:00"));
+    onTestFinished(() => { vi.useRealTimers(); });
+    wrap(<AttendanceCard role="mentor" />);
+    expect(await screen.findByText("You told us you can't make it.")).toBeTruthy();
+    expect(screen.queryByText(/change your answer until/)).toBeNull();
+    expect(screen.queryByText(/Changed your mind\? Email/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "I'll be there after all" }));
+    expect(await screen.findByText("You told us you'll be there.")).toBeTruthy();
+    expect(fake.rpcCalls[0].args).toEqual({ p_event_id: "event-1", p_attendance: "confirmed" });
+  });
 });

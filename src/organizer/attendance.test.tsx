@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-// Accepted hackers' answers to "Are you coming to DataHacks?" (the portal's
-// AttendanceCard) in the console's hackers table: the "Coming?" column, the
-// Accepted tab's counts and filter, the CSV, and one application's drawer.
+// Accepted people's answers to "Are you coming?" (the portal's AttendanceCard)
+// in the console's tables: the "Coming?" column, the Accepted tab's counts and
+// filter, the CSV, and one application's drawer.
 const csv = vi.hoisted(() => ({ files: [] as { name: string; rows: unknown[][] }[] }));
 vi.mock("./csv", async importOriginal => ({
   ...(await importOriginal<object>()),
@@ -136,8 +136,23 @@ describe("the hackers table", () => {
     expect(csv.files[0].rows[0]).not.toContain("Coming?");
   });
 
-  it("the mentor/judge table never asks", () => {
-    render(<ApplicationsTable kind="staff" rows={rows.map(r => ({ ...r, applicant_type: "mentor" }))} onChanged={() => {}} />);
+});
+
+describe("the mentors and judges table", () => {
+  const staffRows = rows.map(r => ({ ...r, applicant_type: "judge" }) as Row);
+
+  it("shows their answers too, with counts but no deadline", () => {
+    render(<ApplicationsTable kind="staff" rows={staffRows} onChanged={() => {}} />);
+    accepted();
+    expect(screen.getByText(/released as accepted/).textContent).toBe("Coming? Of 4 released as accepted: 1 confirmed, 1 declined, 2 no answer yet.");
+    const headers = screen.getAllByRole("columnheader").map(h => h.textContent);
+    expect(headers).toContain("Coming?");
+    fireEvent.change(screen.getByRole("combobox", { name: "Coming?" }), { target: { value: "none" } });
+    expect(names()).toEqual(["cy Test", "dee Test"]);
+  });
+
+  it("shows nothing about it when the answers couldn't be loaded", () => {
+    render(<ApplicationsTable kind="staff" rows={staffRows.map(({ attendance: _, ...r }) => r as Row)} onChanged={() => {}} />);
     accepted();
     expect(screen.queryByRole("columnheader", { name: "Coming?" })).toBeNull();
     expect(screen.queryByText(/released as accepted/)).toBeNull();

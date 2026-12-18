@@ -99,8 +99,8 @@ export default function Dashboard() {
       {/* MLH's agreements, for hackers who applied before MLH was switched on (not for people who weren't accepted). */}
       {portal === "hacker" && status !== "rejected" && status !== "withdrawn" && <MlhConsentCard preview={preview} />}
       {portal === "hacker" && status === "waitlisted" && <WaitlistOptIn preview={preview} />}
-      {/* Are you coming? Accepted hackers only: not mentors or judges, and not before the acceptance is released. */}
-      {portal === "hacker" && status === "accepted" && <AttendanceCard preview={preview} />}
+      {/* Are you coming? Accepted hackers, mentors and judges, once the acceptance is released (status is the released decision). */}
+      {status === "accepted" && <AttendanceCard role={portal} preview={preview} />}
 
       <section className="sp-card sp-status-card" data-status={status} aria-labelledby="sp-status-heading">
         <div className="sp-card-header">
