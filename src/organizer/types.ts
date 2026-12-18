@@ -110,7 +110,7 @@ export type ListApplication = Pick<Application, (typeof LIST_FIELDS)[number]> & 
 export type Row = ListApplication & {
   code: string | null; checkedIn: boolean; passSentAt: string | null; waiverSignedAt: string | null;
   /**
-   * Hackers' travel reimbursement (travel.ts). null: they can't get one (UCSD, or didn't ask).
+   * Hackers' travel reimbursement (travel.ts). null: no amount, and off the list (UCSD or didn't ask, with no exception).
    * Missing when the amounts couldn't be read (a database from before them).
    */
   travel?: Travel | null;

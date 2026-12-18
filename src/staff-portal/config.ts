@@ -89,6 +89,9 @@ export const HACKER_PORTAL_PAGES: { overview: boolean; tracks: boolean; mentors:
   runOfShow: false,
 };
 
+/** The accepted hacker's Team page (teammates, and the team's sensor kit). false hides it; its address then goes to Status. */
+export const HACKER_TEAM_PAGE = true;
+
 /**
  * Mentors' and judges' Run of show page. Taken down (Mohak, 2026-12-17) until he has reviewed
  * it: it's posted closer to the event. false: no sidebar item, no Run of show link, and the

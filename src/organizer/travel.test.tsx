@@ -85,7 +85,12 @@ describe("the suggested amount (a copy of the database's rule, for ?preview)", (
     expect(suggestTravel(asked("Over 500 miles", "Boston", { applicant_type: "mentor" }))).toBe(0);
     expect(suggestTravel(asked(null, "Boston"))).toBe(0);
     expect(canBeReimbursed(asked(null, null, { school: "University of San Diego" }))).toBe(true);
-    expect(travelFor(asked("Over 500 miles", "Boston", { school: "UC San Diego" }), 100)).toBeNull();
+    // Off the list unless an organizer saved an exception above $0 (*_travel_organizer_exception.sql).
+    expect(travelFor(asked("Over 500 miles", "Boston", { school: "UC San Diego" }), null)).toBeNull();
+    expect(travelFor(asked("Over 500 miles", "Boston", { school: "UC San Diego" }), 0)).toBeNull();
+    expect(travelFor(asked("Over 500 miles", "Boston", { school: "UC San Diego" }), 50)).toEqual({ suggested: 0, override: 50, effective: 50 });
+    expect(travelFor(asked("Over 500 miles", "Boston", { wants_travel_stipend: false }), 50)).toEqual({ suggested: 0, override: 50, effective: 50 });
+    expect(travelFor(asked("Over 500 miles", "Boston", { applicant_type: "mentor" }), 50)).toBeNull();
     expect(travelFor(asked("Over 500 miles", "Boston"), 0)).toEqual({ suggested: 150, override: 0, effective: 0 });
     // Only a saved amount counts: with none, the suggestion is a hint and the amount is $0, as in the database.
     expect(travelFor(asked("Over 500 miles", "Boston"), null)).toEqual({ suggested: 150, override: null, effective: 0 });
@@ -216,9 +221,28 @@ describe("the drawer's amount dropdown", () => {
     }
   });
 
-  it("shows nothing for someone who can't be reimbursed", () => {
-    const { container } = render(<TravelAmount eventId="event-1" row={row({ travel: null })} onChanged={() => {}} />);
+  it("is offered at None for a hacker off the list (UCSD, or didn't ask), so an organizer can make an exception", () => {
+    render(<TravelAmount eventId="event-1" row={row({ school: "UC San Diego", travel: null })} onChanged={() => {}} />);
+    expect(select().value).toBe("0");
+    expect([...select().options].map(o => o.textContent)).toEqual(["None (suggested)", "$50", "$100", "$150", "Custom amount…"]);
+  });
+
+  it("saves an exception like any other amount", async () => {
+    const onChanged = vi.fn();
+    fake.reply = { id: "ucsd-1", suggested: 0, override: 50, effective: 50 };
+    render(<TravelAmount eventId="event-1" row={row({ id: "ucsd-1", school: "UC San Diego", travel: null })} onChanged={onChanged} />);
+    fireEvent.change(select(), { target: { value: "50" } });
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(fake.rpcCalls).toEqual([{ fn: "set_travel_reimbursement", args: { p_event_id: "event-1", p_application_id: "ucsd-1", p_amount: 50 } }]);
+    expect(select().value).toBe("50");
+  });
+
+  it("shows nothing for a mentor or judge, or when the amounts couldn't be loaded", () => {
+    const { container, unmount } = render(<TravelAmount eventId="event-1" row={row({ applicant_type: "mentor", travel: null })} onChanged={() => {}} />);
     expect(container.innerHTML).toBe("");
+    unmount();
+    const again = render(<TravelAmount eventId="event-1" row={row({ travel: undefined })} onChanged={() => {}} />);
+    expect(again.container.innerHTML).toBe("");
   });
 
   it("saves a pick right away, for this event and application", async () => {

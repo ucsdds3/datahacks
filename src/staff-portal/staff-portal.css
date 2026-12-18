@@ -749,3 +749,11 @@
 .sp-privacy { font-size: 14px; color: var(--sp-muted); }
 .sp-privacy h2 { margin: 0 0 6px; font-size: 15px; }
 .sp-privacy ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+
+/* Team page */
+.sp-team-list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; }
+.sp-team-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; overflow-wrap: anywhere; }
+.sp-team-add { display: grid; gap: 6px; }
+.sp-team-add-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.sp-team-add-row input { flex: 1 1 220px; min-width: 0; padding: 10px 12px; font: inherit; color: inherit; background: rgba(0, 0, 0, 0.25); border: 2px solid currentColor; border-radius: 4px; }
+.sp-team p + p { margin-top: 8px; }

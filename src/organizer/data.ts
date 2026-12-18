@@ -217,7 +217,7 @@ export async function fetchApplicationRows(eventId: string): Promise<Row[]> {
       ...app, code: entry?.code ?? null, checkedIn: !!entry?.checked_in_at, passSentAt: entry?.emailed_at ?? null, waiverSignedAt: entry?.waiver_signed_at ?? null,
       ...(consent ? { mlh: consent } : {}),
       ...(attendance && app.applicant_type === "hacker" ? { attendance: attendance.get(app.id) ?? null } : {}),
-      // null: they can't get one. Left off when the amounts couldn't be read.
+      // null: off the list (UCSD or didn't ask, with no exception). Left off when the amounts couldn't be read.
       ...(travel ? { travel: travel.get(app.id) ?? null } : {}),
     };
   });

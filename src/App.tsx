@@ -28,6 +28,7 @@ const PortalQuestions = lazy(portalPages.questions);
 const PortalSchedule = lazy(portalPages.schedule);
 const PortalMentors = lazy(portalPages.mentors);
 const PortalWaiver = lazy(portalPages.waiver);
+const PortalTeam = lazy(portalPages.team);
 const PortalHandbook = lazy(portalPages.handbook);
 const HackerGuide = lazy(portalPages.hackerGuide);
 const JudgingPortal = lazy(portalPages.judging);
@@ -111,6 +112,7 @@ const App = () => (
                 ))}
                 <Route path="schedule" element={<PortalSchedule />} />
                 <Route path="waiver" element={<PortalWaiver />} />
+                {type === "hacker" && <Route path="team" element={<PortalTeam />} />}
                 {type === "hacker" && <Route path="mentors" element={<PortalMentors />} />}
                 {type !== "hacker" && type !== "mentor" && <Route path="judging" element={<JudgingPortal />} />}
               </Route>

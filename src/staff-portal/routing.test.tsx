@@ -202,8 +202,8 @@ describe("the hacker portal's pages", () => {
     signedIn("hacker");
     renderAt("/portal/hacker");
     await screen.findByText("Hello, Jane Doe!");
-    expect(items()).toEqual(["Status", "Liability Waiver", "Run of show"]);
-    expect(links()).toEqual(["Status", "Liability Waiver"]);
+    expect(items()).toEqual(["Status", "Liability Waiver", "Team", "Run of show"]);
+    expect(links()).toEqual(["Status", "Liability Waiver", "Team"]);
     expect(nav().queryByRole("group")).toBeNull();
     expect(document.querySelector(".sp-nav-group, .sp-nav-group-label")).toBeNull();
     expect(nav().queryByText(/^(Application|Event info)$/i)).not.toBeInTheDocument();
@@ -228,7 +228,7 @@ describe("the hacker portal's pages", () => {
     supabase.travel = 100;
     renderAt("/portal/hacker");
     await screen.findByText("Hello, Jane Doe!");
-    await waitFor(() => expect(items()).toEqual(["Status", "Liability Waiver", "Travel", "Run of show"]));
+    await waitFor(() => expect(items()).toEqual(["Status", "Liability Waiver", "Team", "Travel", "Run of show"]));
   });
 
   it("the Travel page states their amount, the project requirement, and nothing unconfirmed", async () => {
@@ -253,7 +253,7 @@ describe("the hacker portal's pages", () => {
     renderAt("/portal/hacker/travel");
     await waitFor(() => expect(at()).toBe("/portal/hacker"));
     await screen.findByText("Hello, Jane Doe!");
-    expect(items()).toEqual(["Status", "Liability Waiver", "Run of show"]);
+    expect(items()).toEqual(["Status", "Liability Waiver", "Team", "Run of show"]);
     expect(screen.queryByText(/travel reimbursement/i)).not.toBeInTheDocument();
   });
 
@@ -296,7 +296,7 @@ describe("the hacker portal's pages", () => {
     supabase.travel = 100;
     renderAt("/portal/hacker");
     await screen.findByText("Hello, Jane Doe!");
-    await waitFor(() => expect(links()).toEqual(["Status", "Overview", "Liability Waiver", "Travel", "Run of show", "Tracks & judging", "Mentors"]));
+    await waitFor(() => expect(links()).toEqual(["Status", "Overview", "Liability Waiver", "Team", "Travel", "Run of show", "Tracks & judging", "Mentors"]));
     expect(nav().getByRole("link", { name: "Run of show" })).toHaveAttribute("href", "/portal/hacker/schedule");
   });
 
