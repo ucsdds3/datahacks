@@ -359,7 +359,7 @@ describe("the handbook has the 2027 details", () => {
   const shows = async (text: string) => waitFor(() => expect(main().textContent).toContain(text));
   // The mentor/judge acceptance email's wording.
   const MENTORING = "We need you on Saturday, January 16, from 12:00 to 4:00 PM. Coffee is served the whole time, and lunch is at 1:00 PM.";
-  const JUDGING = "We need you on Sunday, January 17, from 12:00 to 5:00 PM. It starts with a campus tour from 12:00 to 1:00, then judge onboarding at 1:00 PM, when we'll serve you food.";
+  const JUDGING = "We need you on Sunday, January 17, from 12:00 to 4:00 PM. It starts with a campus tour from 12:00 to 1:00, then judge onboarding at 1:00 PM, when we'll serve you food.";
   const CRITERIA = "innovation, technical depth, impact and presentation";
 
   it.each([

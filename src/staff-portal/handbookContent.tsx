@@ -169,7 +169,7 @@ const JUDGING: HandbookSection = {
   id: "judging",
   title: "Judging",
   content: <>
-    <p>We need you on {SUNDAY.date}, from 12:00 to 5:00 PM. It starts with a campus tour from 12:00 to 1:00, then judge onboarding at 1:00 PM, when we'll serve you food.</p>
+    <p>We need you on {SUNDAY.date}, from 12:00 to 4:00 PM. It starts with a campus tour from 12:00 to 1:00, then judge onboarding at 1:00 PM, when we'll serve you food.</p>
     <p>Projects are judged on innovation, technical depth, impact and presentation.</p>
     <p>Each team picks one of five tracks: {TRACKS.slice(0, -1).join(", ")} or {TRACKS[TRACKS.length - 1]}. Teams can also enter sponsor challenges.</p>
     <p>Projects can be anything, hardware or software. They don't have to use data or machine learning.</p>

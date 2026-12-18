@@ -90,7 +90,7 @@ export const DEFAULT_TEMPLATES: Record<`${Decision}:${Kind}`, Template> = {
       "Hi {{first_name}},\n\n" +
       "Thank you for applying. We're excited to **confirm you as a {{type}}** at DataHacks 2027!\n\n" +
       "Mentors: we need you on Saturday, January 16, from 12:00 to 4:00 PM. Coffee is served the whole time, and lunch is at 1:00 PM.\n\n" +
-      "Judges: we need you on Sunday, January 17, from 12:00 to 5:00 PM. It starts with a campus tour from 12:00 to 1:00, then judge onboarding at 1:00 PM, when we'll serve you food.\n\n" +
+      "Judges: we need you on Sunday, January 17, from 12:00 to 4:00 PM. It starts with a campus tour from 12:00 to 1:00, then judge onboarding at 1:00 PM, when we'll serve you food.\n\n" +
       "Please sign in to the portal to sign the liability waiver and read your handbook and the run of show:\n" +
       PORTAL + "\n\n" +
       "If your plans change, just reply to this email." +

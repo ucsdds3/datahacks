@@ -136,10 +136,10 @@ const EAST = "Price Center East Ballroom";
 
 // From the "Run of Show" tab of "Final Sheet DataHacks 2027" (checked 2026-11-17): the
 // public rows plus the mentor and judge rows. Organizer-only rows (venue check, ballroom
-// divider, room check-out) are left out. Mentor and judge hours are Mohak's (2026-12-16):
-// mentors Saturday 12–4 PM with coffee the whole time and lunch at 1; judges Sunday 12–5 PM,
-// a campus tour 12–1, then onboarding at 1 with food. The sheet doesn't give a hacking or
-// submission deadline yet.
+// divider, room check-out) are left out. Mentor and judge hours are Mohak's (2026-12-16/17):
+// mentors Saturday 12–4 PM with coffee the whole time and lunch at 1; judges Sunday 12–4 PM
+// (the acceptance email had said 12–5), a campus tour 12–1, then onboarding at 1 with food.
+// The sheet doesn't give a hacking or submission deadline yet.
 export const SCHEDULE: ScheduleDay[] = [
   {
     label: "Day 1",
