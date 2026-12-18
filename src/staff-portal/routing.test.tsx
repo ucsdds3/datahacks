@@ -43,7 +43,7 @@ import StaffPortalLayout from "./StaffPortalLayout";
 import Dashboard from "./Dashboard";
 import Handbook from "./Handbook";
 import HackerGuide from "./HackerGuide";
-import { HACKER_GUIDE_SLUGS, HACKER_PORTAL_PAGES } from "./config";
+import { HACKER_GUIDE_SLUGS, HACKER_PORTAL_PAGES, STAFF_RUN_OF_SHOW } from "./config";
 import { travelSentence } from "../../supabase/functions/_shared/travel";
 import JudgingPortal from "./JudgingPortal";
 
@@ -332,11 +332,34 @@ describe("the hacker portal's pages", () => {
   });
 });
 
+describe("mentors' and judges' run of show is down until it's reviewed", () => {
+  const nav = () => within(screen.getByRole("navigation", { name: "Portal" }));
+  const links = () => nav().getAllByRole("link").map(a => a.textContent?.trim());
+
+  it("ships switched off", () => {
+    expect(STAFF_RUN_OF_SHOW).toBe(false);
+  });
+
+  it.each([
+    ["mentor", "Mentor Handbook"],
+    ["judge", "Judge Handbook"],
+    ["hybrid", "Mentor & Judge Handbook"],
+  ])("an accepted %s has no Run of show, and its address goes to Status", async (type, handbook) => {
+    signedIn(type);
+    renderAt(`/portal/${type}/schedule`);
+    await waitFor(() => expect(at()).toBe(`/portal/${type}`));
+    await waitFor(() => expect(links()).toContain(handbook));
+    expect(links()).not.toContain("Run of show");
+    expect(screen.queryByRole("heading", { name: "run of show page" })).not.toBeInTheDocument();
+  });
+});
+
 describe("the handbook has the 2027 details", () => {
   const main = () => document.querySelector("main")!;
   const shows = async (text: string) => waitFor(() => expect(main().textContent).toContain(text));
-  const MENTORING = "Mentoring is on Saturday, January 16, from 12:00 PM to 4:00 PM. Coffee is served the whole time, and lunch is at 1:00 PM.";
-  const JUDGING = "Judging is on Sunday, January 17, from 12:00 PM to 5:00 PM. It starts with a campus tour at 12:00 PM, then judge onboarding at 1:00 PM, when we serve you food.";
+  // The mentor/judge acceptance email's wording.
+  const MENTORING = "We need you on Saturday, January 16, from 12:00 to 4:00 PM. Coffee is served the whole time, and lunch is at 1:00 PM.";
+  const JUDGING = "We need you on Sunday, January 17, from 12:00 to 5:00 PM. It starts with a campus tour from 12:00 to 1:00, then judge onboarding at 1:00 PM, when we'll serve you food.";
   const CRITERIA = "innovation, technical depth, impact and presentation";
 
   it.each([

@@ -4,7 +4,7 @@ import {
 } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useStaffPortal } from "../StaffPortalContext";
-import { HANDBOOK_TITLE, openHackerGuidePages } from "../config";
+import { HANDBOOK_TITLE, STAFF_RUN_OF_SHOW, openHackerGuidePages } from "../config";
 import type { GuideSection } from "../handbookContent";
 import { overflows, tabPanel, useFitStep } from "./guideFit";
 
@@ -44,7 +44,7 @@ export function GuidePager({ current }: { current: string }) {
   // Hackers: only the pages that are open to them (a hidden or greyed-out page is never linked).
   const pages: { slug: string; label: string }[] = portal === "hacker"
     ? openHackerGuidePages(travelAmount !== null)
-    : [{ slug: "handbook", label: HANDBOOK_TITLE[portal] }, { slug: "schedule", label: "Run of show" }];
+    : [{ slug: "handbook", label: HANDBOOK_TITLE[portal] }, ...(STAFF_RUN_OF_SHOW ? [{ slug: "schedule", label: "Run of show" }] : [])];
   const index = pages.findIndex(p => p.slug === current);
   const prev = index > 0 ? pages[index - 1] : undefined;
   const next = index >= 0 ? pages[index + 1] : undefined;

@@ -81,7 +81,8 @@ describe("a hacker's timeline", () => {
 describe("mentors and judges keep their timeline as it was", () => {
   it.each(["mentor", "judge", "hybrid"] as const)("an accepted %s", portal => {
     expect(timeline(portal, "accepted")).toEqual({ "Application submitted": "done", "Under review": "done", Decision: "done", DataHacks: "current" });
-    expect(document.body.textContent).toContain("You're in! The handbook, run of show and liability waiver are now open in the sidebar.");
+    // The run of show is down until it's reviewed (STAFF_RUN_OF_SHOW), so it isn't promised.
+    expect(document.body.textContent).toContain("You're in! The handbook and liability waiver are now open in the sidebar.");
   });
 
   it("a mentor under review", () => {

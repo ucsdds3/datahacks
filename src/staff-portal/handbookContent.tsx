@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useStaffPortal } from "./StaffPortalContext";
 import {
-  GENERAL_CONTACT_EMAIL, JUDGING_HOURS, MENTOR_BLOCK, SCHEDULE, hasJudgeAccess, hasMentorAccess,
+  GENERAL_CONTACT_EMAIL, MENTOR_BLOCK, SCHEDULE, hasJudgeAccess, hasMentorAccess,
   type HackerGuideSlug, type PortalRole,
 } from "./config";
 
@@ -161,17 +161,15 @@ export const HACKER_GUIDE: Record<Exclude<HackerGuideSlug, "travel">, GuidePage>
 const MENTORING: HandbookSection = {
   id: "mentoring",
   title: "Mentoring",
-  content: <>
-    <p>Mentoring is on {SATURDAY.date}, from {MENTOR_BLOCK.start} to {MENTOR_BLOCK.end}. Coffee is served the whole time, and lunch is at 1:00 PM.</p>
-    <p>The <PortalLink page="schedule">run of show</PortalLink> says where to go.</p>
-  </>,
+  // The mentor/judge acceptance email's wording (Mohak, 2026-12-17).
+  content: <p>We need you on {SATURDAY.date}, from 12:00 to 4:00 PM. Coffee is served the whole time, and lunch is at 1:00 PM.</p>,
 };
 
 const JUDGING: HandbookSection = {
   id: "judging",
   title: "Judging",
   content: <>
-    <p>Judging is on {SUNDAY.date}, from {JUDGING_HOURS.start} to {JUDGING_HOURS.end}. It starts with a campus tour at {JUDGING_HOURS.start}, then judge onboarding at 1:00 PM, when we serve you food.</p>
+    <p>We need you on {SUNDAY.date}, from 12:00 to 5:00 PM. It starts with a campus tour from 12:00 to 1:00, then judge onboarding at 1:00 PM, when we'll serve you food.</p>
     <p>Projects are judged on innovation, technical depth, impact and presentation.</p>
     <p>Each team picks one of five tracks: {TRACKS.slice(0, -1).join(", ")} or {TRACKS[TRACKS.length - 1]}. Teams can also enter sponsor challenges.</p>
     <p>Projects can be anything, hardware or software. They don't have to use data or machine learning.</p>

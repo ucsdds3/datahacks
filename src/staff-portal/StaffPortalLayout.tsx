@@ -10,7 +10,7 @@ import { usePortalTheme } from "@/portal/portalTheme";
 import { StaffPortalProvider, useStaffPortal } from "./StaffPortalContext";
 import { StaffGate } from "./StaffGate";
 import { useStaffAccess } from "./useStaffAccess";
-import { GENERAL_CONTACT_EMAIL, HACKER_GUIDE_PAGES, HACKER_PORTAL_PAGES, HANDBOOK_TITLE, hasJudgeAccess, type PortalRole } from "./config";
+import { GENERAL_CONTACT_EMAIL, HACKER_GUIDE_PAGES, HACKER_PORTAL_PAGES, HANDBOOK_TITLE, STAFF_RUN_OF_SHOW, hasJudgeAccess, type PortalRole } from "./config";
 import { useMyTravelAmount } from "./myTravel";
 import { PortalBackdrop, useThemeClass } from "./PortalBackdrop";
 import { ThemeToggle } from "./ThemeToggle";
@@ -67,10 +67,9 @@ function navItems(portal: PortalRole, accepted: boolean, hasTravel = false): Nav
     { path: "/questions", label: "Application", icon: <ClipboardList size={18} /> },
   ];
   if (!accepted) return items;
-  items.push(
-    { path: "/handbook", label: HANDBOOK_TITLE[portal], icon: <BookOpen size={18} /> },
-    { path: "/schedule", label: "Run of show", icon: <CalendarClock size={18} /> },
-  );
+  items.push({ path: "/handbook", label: HANDBOOK_TITLE[portal], icon: <BookOpen size={18} /> });
+  // Taken down until it's reviewed (STAFF_RUN_OF_SHOW in config.ts).
+  if (STAFF_RUN_OF_SHOW) items.push({ path: "/schedule", label: "Run of show", icon: <CalendarClock size={18} /> });
   if (hasJudgeAccess(portal)) items.push({ path: "/judging", label: "Judging Portal", icon: <Gavel size={18} /> });
   items.push(WAIVER);
   return items;

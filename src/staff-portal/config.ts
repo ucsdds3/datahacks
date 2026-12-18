@@ -89,6 +89,14 @@ export const HACKER_PORTAL_PAGES: { overview: boolean; tracks: boolean; mentors:
   runOfShow: false,
 };
 
+/**
+ * Mentors' and judges' Run of show page. Taken down (Mohak, 2026-12-17) until he has reviewed
+ * it: it's posted closer to the event. false: no sidebar item, no Run of show link, and the
+ * address goes to Status. true puts it back. The times the handbooks quote still live in
+ * SCHEDULE below.
+ */
+export const STAFF_RUN_OF_SHOW = false;
+
 /** The hacker handbook pages that are open, in order: what "previous / next" moves through. */
 export const openHackerGuidePages = (hasTravel: boolean) => HACKER_GUIDE_PAGES.filter(p =>
   p.slug === "travel" ? hasTravel : p.slug === "schedule" ? HACKER_PORTAL_PAGES.runOfShow : HACKER_PORTAL_PAGES[p.slug]);
@@ -177,12 +185,6 @@ export const MENTOR_BLOCK = SCHEDULE[0].events.find(e => e.audience === "mentor"
 export const MENTOR_HOURS = `${MENTOR_BLOCK.start.replace(" PM", "")}–${MENTOR_BLOCK.end}`;
 export const MENTOR_ONSITE_ACKNOWLEDGEMENT =
   `I understand that mentors must be onsite from ${MENTOR_HOURS} on ${SCHEDULE[0].date}th, checking in at ${MENTOR_BLOCK.start}.`;
-
-/**
- * When judges are needed on Sunday, per Mohak (2026-12-16): the campus tour at 12:00 PM,
- * onboarding at 1:00 PM, judging from 2:00 PM, done by 5:00 PM. Shown in the judge handbook.
- */
-export const JUDGING_HOURS = { start: "12:00 PM", end: "5:00 PM" };
 
 export const GENERAL_CONTACT_EMAIL = "info@ds3.club";
 

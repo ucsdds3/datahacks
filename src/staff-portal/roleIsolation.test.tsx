@@ -341,8 +341,6 @@ describe("mentors and judges stay in their own section", () => {
   // The markers and page spies above are real: staff do get these.
   it.each([
     ["judge", "/portal/judge/judging", "Judging", ["Judging Portal", "Scoring, assignments and submissions"]],
-    ["judge", "/portal/judge/schedule", "Schedule", ["Judges arrive"]],
-    ["mentor", "/portal/mentor/schedule", "Schedule", ["Mentor office hours"]],
     ["hybrid", "/portal/hybrid/handbook", "Handbook", ["Mentor & Judge Handbook", "Judging Portal"]],
   ])("an accepted %s on %s gets the page", async (type, url, page, markers) => {
     signIn(type);
