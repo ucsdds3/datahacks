@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Check } from "lucide-react";
 import { useStaffPortal } from "./StaffPortalContext";
-import { GENERAL_CONTACT_EMAIL, TIMELINE, applicationBatch, type ApplicationStatus } from "./config";
+import { GENERAL_CONTACT_EMAIL, STAFF_RUN_OF_SHOW, TIMELINE, applicationBatch, type ApplicationStatus } from "./config";
 import WaitlistOptIn from "./WaitlistOptIn";
 import AttendanceCard from "./AttendanceCard";
 import { MlhConsentCard } from "./mlh";
@@ -22,7 +22,7 @@ const formatDate = (value: Date | string) => formatPacificDate(value);
 
 const DECISION_TEXT: Record<ApplicationStatus, ReactNode> = {
   pending: "We'll email you when your decision is out.",
-  accepted: <><b className="sp-verdict">You're in!</b> The handbook, run of show and liability waiver are now open in the sidebar.</>,
+  accepted: <><b className="sp-verdict">You're in!</b> The handbook{STAFF_RUN_OF_SHOW ? ", run of show" : ""} and liability waiver are now open in the sidebar.</>,
   waitlisted: <>You're on the <b className="sp-verdict">waitlist</b>. We'll email you if a spot opens up.</>,
   rejected: <>We <b className="sp-verdict">couldn't offer you a spot</b> this year. Thank you for applying, and we hope to see you next time.</>,
   withdrawn: `Your application was withdrawn. Questions? Email ${GENERAL_CONTACT_EMAIL}.`,

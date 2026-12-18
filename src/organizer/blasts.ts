@@ -86,8 +86,8 @@ export const BLASTS: Blast[] = [
       "{{qr}}\n\n" +
       "Your check-in code is {{code}}, in case the QR code won't scan.\n\n" +
       "Hackers: check-in opens Saturday, January 16 at [[8:00 AM]].\n" +
-      "Mentors: please arrive by [[11:00 AM]] on Saturday, January 16. Office hours run 11:00 AM–4:00 PM.\n" +
-      "Judges: please arrive by [[1:00 PM]] on Sunday, January 17.\n\n" +
+      "Mentors: please arrive by [[12:00 PM]] on Saturday, January 16. Office hours run 12:00–4:00 PM.\n" +
+      "Judges: please arrive by [[12:00 PM]] on Sunday, January 17, for the campus tour. You're done by 4:00 PM.\n\n" +
       "Make sure you've signed the liability waiver on the portal before you arrive: https://datahacks.ds3ucsd.com/portal" +
       SIGN_OFF,
   },
