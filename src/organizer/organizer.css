@@ -535,3 +535,19 @@ label.og-pass-row:hover, .og-pass-row.selected { background: #dfe6cf; }
 .og-walkins-state { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .og-walkins-state .og-badge { margin-left: 0; white-space: nowrap; }
 .og-batch-scope { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+
+/* Hardware desk */
+.og-hw { display: grid; gap: 18px; }
+.og-hw-desk { display: grid; gap: 12px; max-width: 640px; }
+.og-hw-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.og-hw-input { flex: 1 1 180px; min-width: 0; padding: 10px 12px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--sp-border); border-radius: 8px; }
+.og-hw-camera { width: 100%; max-height: 320px; border-radius: 8px; background: #000; object-fit: cover; }
+.og-hw-good { margin: 0; font-weight: 600; color: #2f7d32; }
+.og-hw-person { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--sp-border); border-radius: 8px; }
+.og-hw-person h3 { margin: 0; }
+.og-hw-person h3 small { font-weight: 400; opacity: 0.75; margin-left: 6px; }
+.og-hw-person dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; align-items: center; }
+.og-hw-person dt { font-weight: 600; }
+.og-hw-person dd { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.og-hw-toolbar { margin-bottom: 10px; flex-wrap: wrap; }
+.og-hw-table td small { opacity: 0.75; }
