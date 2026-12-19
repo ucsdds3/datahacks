@@ -6,6 +6,7 @@
     "dev": "mentra-miniapp dev",
     "build": "bun run build.ts",
     "typecheck": "tsc --noEmit",
+    "release": "mentra-miniapp release",
     "pack": "mentra-miniapp pack"
   },
   "dependencies": {
