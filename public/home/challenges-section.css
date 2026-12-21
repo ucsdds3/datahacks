@@ -1,0 +1,55 @@
+/* Scoped to challenge signs; typography matches the serif prize names. */
+.challenge-signs {
+  position: relative;
+  width: min(100%, 1080px);
+  margin: 36px auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+.challenge-section .sg-row { gap: 0 22px; }
+.challenge-section .sg-hang { cursor: default; animation: none; }
+.challenge-section .sg-hang:hover .sg-board { filter: none; }
+.challenge-section .sg-small {
+  font-family: var(--font-serif);
+  min-height: 230px;
+  padding: 24px 20px;
+  gap: 18px;
+  grid-template-rows: auto 1fr auto;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.challenge-company {
+  color: #79502e;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.challenge-title {
+  color: #3b2414;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.4;
+  align-self: center;
+}
+.challenge-awards {
+  border-top: 1px solid #8a5a2b55;
+  padding-top: 16px;
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: #5a3b22;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.challenge-prize-icon { width: 24px; height: 24px; object-fit: contain; flex-shrink: 0; margin-top: 2px; }
+.challenge-award-groups { min-width: 0; flex: 1; display: grid; gap: 12px; }
+.challenge-place { font-weight: 700; margin-bottom: 3px; }
+.challenge-prizes { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+.challenge-prizes.is-many { padding-left: 17px; list-style: disc; }
+@media (width < 560px) {
+  .challenge-signs { max-width: 400px; }
+  .challenge-section .sg-small { min-height: 210px; }
+}
