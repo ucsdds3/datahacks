@@ -16,7 +16,14 @@
     <title>DataHacks 2027 | January 16–17</title>
     <meta name="description" content="DataHacks 2027: a student-run data science and machine learning hackathon, January 16–17, 2027." />
     <meta name="author" content="Data Science Student Society (DS3)" />
-  
+
+    <!-- Home screen icon and name (iOS "Add to Home Screen", Android "Add to home screen"). Deliberately no
+         apple-mobile-web-app-capable and no standalone display: the site doesn't ask to run as a standalone
+         app, where Google sign-in can break. Keep in step with public/home/index.html. -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="DataHacks 27" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://datahacks.ds3ucsd.com/" />
