@@ -11,13 +11,20 @@
 .challenge-section .sg-hang { cursor: default; animation: none; }
 .challenge-section .sg-hang:hover .sg-board { filter: none; }
 .challenge-section .sg-small {
+  /* Fixed-size grain continues as content grows; it never stretches with the title. */
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0 63px,
+    #96643212 63px 64px
+  ), #e7c690;
   font-family: var(--font-serif);
   min-height: 230px;
-  padding: 24px 20px;
-  gap: 18px;
+  height: auto;
+  padding: 24px clamp(16px, 2vw, 24px);
+  row-gap: 20px;
   grid-template-rows: auto 1fr auto;
   width: 100%;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .challenge-company {
   color: #79502e;
@@ -27,10 +34,12 @@
 }
 .challenge-title {
   color: #3b2414;
-  font-size: 20px;
+  font-size: clamp(18px, 1.8vw, 20px);
   font-weight: 700;
   line-height: 1.4;
   align-self: center;
+  width: 100%;
+  text-wrap: pretty;
 }
 .challenge-awards {
   border-top: 1px solid #8a5a2b55;
