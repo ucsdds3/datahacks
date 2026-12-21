@@ -83,6 +83,10 @@ to the gallery; turn it off in the Mentra app.
 
 ## Things to find out with real glasses
 
+Most of these were answered in hands-on tests, December 2026: see
+[TESTING.md](TESTING.md) for read distances, bright screens, photos and video
+size. What's left is listed there under "Not tested yet".
+
 - Whether the live view plays in the Mentra app's WebView on both iPhone and
   Android, and how far away a pass still reads in a 720p frame.
 - Whether `takePhoto` during the stream returns the stream's frame at once on
@@ -99,6 +103,9 @@ to the gallery; turn it off in the Mentra app.
   app a link for about 30 minutes). The app handles both.
 
 ## Tests
+
+- [TESTING.md](TESTING.md): what was tested on real glasses, and the test page
+  `tools/phone-passes.html` for running the scan test again.
 
 - `bun test` here: the glasses side with a fake camera, stream and server;
   the live timing and result card; WHEP playback with a fake peer connection.

@@ -19,6 +19,7 @@
     {"type": "CAMERA", "level": "REQUIRED", "description": "Live view of the check-in passes"},
     {"type": "BUTTON", "level": "REQUIRED", "description": "Press to scan, hold to hear the last result"},
     {"type": "SPEAKER", "level": "REQUIRED", "description": "Says who was checked in"},
-    {"type": "LIGHT", "level": "OPTIONAL", "description": "Green checked in, orange look again, red no"}
+    {"type": "LIGHT", "level": "OPTIONAL", "description": "Green checked in, orange look again, red no"},
+    {"type": "WIFI", "level": "OPTIONAL", "description": "The live view streams over the glasses' Wi-Fi"}
   ]
 }

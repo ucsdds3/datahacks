@@ -5,3 +5,6 @@ build/
 .env
 .env.local
 .DS_Store
+# Local TLS files for the dev server: never commit (public repo).
+*.key
+*.crt

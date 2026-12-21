@@ -93,10 +93,10 @@ export function findQr(original: Rgba, read: QrReader): string | null {
   return null;
 }
 
-/** A check-in code as the desk types it (DH27-H012), or null for any other QR. */
+/** A check-in code as the desk types it (DH27-AB-3F9A2C, or an older DH27-H012), or null for any other QR. */
 export function deskCode(text: string): string | null {
   const code = text.trim().toUpperCase();
-  return /^[A-Z0-9]{2,12}-[A-Z0-9]{1,12}$/.test(code) ? code : null;
+  return /^[A-Z0-9]{2,12}-[A-Z0-9]{1,12}(-[A-Z0-9]{4,12})?$/.test(code) ? code : null;
 }
 
 /**
