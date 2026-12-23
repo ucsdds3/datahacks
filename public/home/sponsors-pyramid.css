@@ -1,22 +1,45 @@
-/* Sponsor pyramid: a quiet hierarchy with consistent breathing room. */
-.sponsor-pyramid { isolation: isolate; }
-.sponsor-pyramid-rows { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 30px; margin: 28px auto 0; width: min(100%, 1180px); }
-.sponsor-pyramid-tier { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.sponsor-tier-label { color: #80603f; font: 600 12px/1.2 var(--font-caps); letter-spacing: .16em; text-transform: uppercase; }
-.sponsor-tier-logos { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 22px 36px; width: 100%; }
-.sponsor-pyramid-logo { flex: 0 1 auto; min-width: 0; }
-.sponsor-pyramid-logo a { padding: 8px; }
-.sponsor-pyramid-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.sponsor-tier-platinum { max-width: 400px; }
-.sponsor-tier-gold { max-width: 720px; }
-.sponsor-tier-silver { max-width: 940px; }
-.sponsor-tier-bronze { max-width: 1080px; }
-.sponsor-tier-food { max-width: 900px; margin-top: 14px; }
-.sponsor-edge-villager { opacity: .55; }
-@media (prefers-reduced-motion: reduce) { .sponsor-pyramid * { scroll-behavior: auto !important; } }
+.sponsor-pyramid {
+  position: relative;
+  padding: 72px 16px 88px;
+}
+.sponsor-tier {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 26px 36px;
+  margin: 40px auto 0;
+  max-width: 1020px;
+  list-style: none;
+  padding: 0;
+}
+.sponsor-tier li {
+  width: min(calc(var(--size) * var(--weight)), var(--cap));
+  max-width: calc(50% - 18px);
+}
+.sponsor-tier a { display: grid; place-items: center; min-height: 44px; }
+.sponsor-tier img { width: 100%; max-height: var(--height); object-fit: contain; mix-blend-mode: multiply; }
+.sponsor-tier-platinum { --size: 320px; --cap: 286px; --height: 91px; }
+.sponsor-tier-platinum li { max-width: 72%; }
+.sponsor-tier-gold { --size: 174px; --cap: 220px; --height: 54px; gap: 28px 52px; }
+.sponsor-tier-gold li { max-width: calc(50% - 26px); }
+.sponsor-tier-silver { --size: 136px; --cap: 172px; --height: 63px; max-width: 890px; }
+.sponsor-tier-bronze, .sponsor-tier-bronze-lower {
+  --size: 122px; --cap: 154px; --height: 50px;
+}
+.sponsor-tier-bronze-lower { margin-top: 24px; }
+.sponsor-tier-partners, .sponsor-tier-food {
+  --size: 112px; --cap: 148px; --height: 44px;
+  gap: 17px 24px;
+  max-width: 950px;
+}
+.sponsor-tier-food { margin-top: 30px; }
+.sponsor-pyramid > img { position: absolute; width: 64px; opacity: .65; pointer-events: none; }
+.sponsor-left { top: 120px; left: 2%; }
+.sponsor-right { top: 120px; right: 2%; scale: -1 1; }
+.sponsor-trader { bottom: 0; right: 1%; max-height: 80px; object-fit: contain; }
 @media (width < 700px) {
- .sponsor-pyramid-rows { gap: 24px; margin-top: 24px; }
- .sponsor-tier-logos { gap: 16px 18px; }
- .sponsor-tier-platinum,.sponsor-tier-gold,.sponsor-tier-silver,.sponsor-tier-bronze,.sponsor-tier-food { max-width: 100%; }
- .sponsor-pyramid-logo { max-width: 42vw; }
+  .sponsor-pyramid > img { display: none; }
+  .sponsor-tier { gap: 20px 24px; margin-top: 28px; }
+  .sponsor-tier-gold li { max-width: calc(50% - 12px); }
 }
