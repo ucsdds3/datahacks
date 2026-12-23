@@ -207,3 +207,19 @@ select pg_temp.expect('running it again keeps a close time an organizer moved',
   (select (applications_close_at = timestamptz '2026-12-23 12:00-08')::text from events where code = 'DH27'), 'true');
 select pg_temp.expect('the trigger still isn''t callable by applicants',
   pg_temp.as_req(:h1, 'authenticated', 'select applications_require_open_event()'), '42501: %');
+
+
+-- 10. Late applications (migration *_late_applications.sql): DH27 stops closing, nothing else changes
+
+update events set applications_close_at = timestamptz '2026-12-21 23:59:59-08' where code = 'DH27';
+update events set applications_close_at = timestamptz '2026-12-30 12:00-08' where code = 'DH27BETA';
+set client_min_messages = warning;
+\ir ../migrations/20261223060000_late_applications.sql
+set client_min_messages = notice;
+select pg_temp.expect('DH27 has no close time any more; another event keeps its own',
+  (select string_agg(code || '=' || coalesce(to_char(applications_close_at at time zone 'America/Los_Angeles', 'YYYY-MM-DD HH24:MI'), 'null'), ',' order by code)
+     from events where code in ('DH27', 'DH27BETA')),
+  'DH27=null,DH27BETA=2026-12-30 12:00');
+select pg_temp.expect('DH27 hacker applications are not closed',
+  (select public.hacker_applications_closed(applications_close_at)::text from events where code = 'DH27'), 'false');
+

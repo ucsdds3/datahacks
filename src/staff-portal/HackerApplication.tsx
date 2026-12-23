@@ -237,7 +237,9 @@ export default function HackerApplication() {
         <h1>Hacker application</h1>
         <p>
           {now <= TIMELINE.priorityDeadline && <>Applications submitted by 11:59 PM Pacific on {PRIORITY_LABEL} are reviewed in the priority batch. </>}
-          Applications close {REGULAR_LABEL} at 11:59 PM Pacific.
+          {now <= TIMELINE.regularDeadline
+            ? <>Applications close {REGULAR_LABEL} at 11:59 PM Pacific.</>
+            : <>The regular deadline was {REGULAR_LABEL}. We're still taking applications and reviewing them case by case.</>}
         </p>
       </header>
       <form className="sp-card sp-form" onSubmit={handleSubmit}>

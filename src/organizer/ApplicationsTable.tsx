@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { Check, Download, Search, Ticket } from "lucide-react";
-import { RSVP_DEADLINE_DAY, applicationBatch } from "@/staff-portal/config";
+import { BATCH_LABEL, RSVP_DEADLINE_DAY, applicationBatch } from "@/staff-portal/config";
 import ApplicationDetail, { type ReviewNav } from "./ApplicationDetail";
 import { csvFilename, downloadCsv } from "./csv";
 import { fetchMlhExport, stageDecision, stageProblems } from "./data";
@@ -39,7 +39,7 @@ const COMMON_START: Column[] = [
   { header: "Phone", value: r => r.phone ?? "" },
 ];
 const COMMON_END: Column[] = [
-  { header: "Batch", value: r => (isDraft(r) ? "Draft" : applicationBatch(r.submitted_at) === "priority" ? "Priority" : "Regular") },
+  { header: "Batch", value: r => (isDraft(r) ? "Draft" : BATCH_LABEL[applicationBatch(r.submitted_at)]) },
   { header: "Submitted", value: r => shortDate(r.submitted_at) },
   // Signed liability waiver (from the check-in roster, so accepted people only).
   { header: "Waiver", value: r => (r.waiverSignedAt ? "Signed" : "") },

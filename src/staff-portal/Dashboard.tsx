@@ -66,7 +66,9 @@ export default function Dashboard() {
       detail: portal === "hacker"
         ? batch === "priority"
           ? `Priority batch (applied by ${formatDate(TIMELINE.priorityDeadline)}): decisions by ${TIMELINE.priorityDecisions}.`
-          : `Regular batch: applications close ${formatDate(TIMELINE.regularDeadline)}, decisions by ${TIMELINE.regularDecisions}.`
+          : batch === "regular"
+            ? `Regular batch (applied by ${formatDate(TIMELINE.regularDeadline)}): decisions by ${TIMELINE.regularDecisions}.`
+            : "Late application (after the regular deadline): reviewed case by case. We'll email you when your decision is out."
         : "Our mentor and judge coordinators review every application.",
       done: decided,
     },
