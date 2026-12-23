@@ -75,6 +75,7 @@ describe("what it says", () => {
       "2026-12-01T08:00:00Z", // midnight Pacific: regular, though it's still Nov 30 in Hawaii
       "2026-11-03T17:00:00Z",
       "2026-12-21T12:00:00Z",
+      "2026-12-22T09:00:00Z", // after the regular deadline: late
     ];
     for (const at of cases) expect(hackerBatch(at)).toBe(applicationBatch(at));
     expect(hackerBatch("2026-12-22T09:00:00Z")).toBe("late");

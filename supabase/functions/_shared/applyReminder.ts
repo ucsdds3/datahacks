@@ -1,4 +1,4 @@
-// The "finish your application" reminder: its wording, who may ask for it, and
+// The reminder for people who made an account and never applied: its wording, who may ask for it, and
 // the send itself, minus the Gmail and database plumbing (that's in
 // send-apply-reminder/index.ts). No Deno or npm imports, so the site's tests
 // (vitest) check the wording and the rules with a fake database and SMTP
@@ -20,16 +20,14 @@ import { isUuid, runSendLoop, type ClaimResult, type SendLoopOptions, type SendL
 export const EVENT_NAME = "DataHacks 2027";
 /** TIMELINE.eventDates.hacker. */
 export const EVENT_DATES = "Saturday–Sunday, January 16–17, 2027";
-/** TIMELINE.regularDeadline: when applications close. The one stated deadline: DH27's events.applications_close_at is this moment (migration *_applications_close_at.sql; a test fails when they drift). */
+/**
+ * TIMELINE.regularDeadline: the stated deadline (a test fails when they drift). Applications
+ * submitted after it are late, and reviewed case by case: DH27 stopped closing there on
+ * 2026-12-22 (migration *_late_applications.sql).
+ */
 export const APPLICATIONS_CLOSE = new Date("2026-12-21T23:59:59-08:00");
 export const PORTAL_URL = "https://datahacks.ds3ucsd.com/portal";
 export const CONTACT_EMAIL = "info@ds3.club";
-
-const PACIFIC = "America/Los_Angeles";
-/** "December 21, 11:59 PM Pacific". Plain spaces: some ICU versions put a narrow no-break space before "PM". */
-const deadline = (date: Date) =>
-  (`${date.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: PACIFIC })}, ` +
-    `${date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: PACIFIC })} Pacific`).replace(/\s+/g, " ");
 
 // ===========================================================================
 // THE EMAIL. This is the whole of what goes out: review and edit it here.
@@ -37,16 +35,18 @@ const deadline = (date: Date) =>
 // The HTML version is the same words in the designed layout (emailLayout.ts):
 // the portal's address on a line of its own becomes the button.
 // Changing the wording never sends it again to someone who already had it.
+// This is the second round, after the deadline (key late-reminder:...). The
+// first, "Finish your DataHacks 2027 application", went out in December 2026.
 // ===========================================================================
 
-export const REMINDER_SUBJECT = `Finish your ${EVENT_NAME} application`;
+export const REMINDER_SUBJECT = `You can still apply to ${EVENT_NAME}`;
 
 export const REMINDER_BODY = [
   "Hi {{first_name}},",
   `You started signing up for ${EVENT_NAME} (${EVENT_DATES}, at UC San Diego), but we haven't received an application from you.`,
-  `Applications close on ${deadline(APPLICATIONS_CLOSE)}. If you'd still like to come, you can finish and submit yours here:\n${PORTAL_URL}`,
+  `Applications are still open, and from now on we're considering them on a case-by-case basis. If you'd still like to come, you can finish and submit yours here:\n${PORTAL_URL}`,
   "If you've already applied with a different email address, you can ignore this.",
-  "This is a one-time reminder. If you'd rather not hear from us again, reply to this email and let us know.",
+  "If you'd rather not hear from us again, reply to this email and let us know.",
   `The DataHacks team\nData Science Student Society at UC San Diego\n${CONTACT_EMAIL}`,
 ].join("\n\n");
 
@@ -78,7 +78,8 @@ export type ReminderRequest =
 
 /**
  * What a request to send-apply-reminder may do: { eventId }, from an organizer
- * of that event, while applications are still open. `userId` is the caller as
+ * of that event. (While applications are closed, the database finds nobody
+ * due, so nothing goes out.) `userId` is the caller as
  * the Auth server verified their token (null if it couldn't). Anything else in
  * the body is ignored: there is no way to name a recipient or change the text.
  *
@@ -89,16 +90,12 @@ export type ReminderRequest =
 export async function reminderRequest(
   body: unknown,
   caller: { userId: string | null; isStaff: (eventId: string) => Promise<boolean> },
-  now: Date = new Date(),
 ): Promise<ReminderRequest> {
   if (!caller.userId) return { ok: false, status: 401, code: "auth", error: "Sign in first." };
   const eventId = body && typeof body === "object" ? (body as { eventId?: unknown }).eventId : undefined;
   if (!isUuid(eventId)) return { ok: false, status: 400, code: "bad_request", error: "eventId must be an event id." };
   if (!(await caller.isStaff(eventId))) {
     return { ok: false, status: 403, code: "forbidden", error: "Only organizers of this event can send the reminder." };
-  }
-  if (now > APPLICATIONS_CLOSE) {
-    return { ok: false, status: 409, code: "closed", error: "Applications have closed, so the reminder to finish applying isn't sent any more. Nothing was sent." };
   }
   const testTo = (body as { testTo?: unknown }).testTo;
   if (testTo === undefined || testTo === null) return { ok: true, eventId: eventId.toLowerCase() };
@@ -124,8 +121,11 @@ export const testReminderKey = (eventId: string, userId: string, at: number) => 
 // ---------------------------------------------------------------------------
 // The send.
 
-/** email_log key: one reminder per account per event, ever. Not tied to the wording. */
-export const reminderKey = (eventId: string, userId: string) => `reminder:${eventId}:${userId}`;
+/**
+ * email_log key: one reminder per account per event, ever. Not tied to the wording. The
+ * late round has its own key, so the first round (reminder:<event>:<user>) doesn't count.
+ */
+export const reminderKey = (eventId: string, userId: string) => `late-reminder:${eventId}:${userId}`;
 
 /** One plain address (the database checks the same), so a value can't add recipients. */
 export const isPlainEmail = (email: string) => email.length <= 254 && /^[A-Za-z0-9._+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(email);

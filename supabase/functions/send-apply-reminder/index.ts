@@ -14,9 +14,8 @@
 // apply_reminder_due (migration *_apply_reminder.sql) lists accounts from this
 // cycle with no application of any kind to the event, no role in it, a
 // confirmed plain address, and no reminder already. Nobody is due once the
-// event's applications are closed, and this function refuses after the
-// deadline in the email (_shared/applyReminder.ts) as well. The wording is the
-// constant in that file. Nothing in the request can choose an address, a name
+// event's applications are closed. The wording is the constant in
+// _shared/applyReminder.ts. Nothing in the request can choose an address, a name
 // or any text.
 //
 // These people have no application, so organizers can't see them: the reply
@@ -28,7 +27,8 @@
 // which also turns away tokens issued to an OAuth client (an AI assistant).
 //
 // Exactly one per account per event, ever: each email is claimed in
-// public.email_log (kind 'reminder', key reminder:<event id>:<user id>) before
+// public.email_log (kind 'reminder', key late-reminder:<event id>:<user id> since
+// the late round, migration *_late_applications.sql) before
 // it's sent and marked sent the moment Gmail accepts it. The claim
 // (claim_apply_reminder) checks again that the person is still due, so someone
 // who applied while the batch was going out gets nothing. A second click,

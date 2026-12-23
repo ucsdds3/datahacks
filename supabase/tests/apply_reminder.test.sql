@@ -102,7 +102,7 @@ create function pg_temp.claim(p_event uuid, p_email text) returns text language 
     p_event, pg_temp.id_of(p_email), '77777777-0000-0000-0000-000000000001')) $$;
 create function pg_temp.finish(p_event uuid, p_email text, p_ok boolean) returns text language sql as $$
   select pg_temp.val_as(null, 'service_role', format('select finish_email(%L, %L, %L)::text',
-    'reminder:' || p_event || ':' || pg_temp.id_of(p_email), p_ok, case when p_ok then null else 'SMTP 550 no such user' end)) $$;
+    'late-reminder:' || p_event || ':' || pg_temp.id_of(p_email), p_ok, case when p_ok then null else 'SMTP 550 no such user' end)) $$;
 
 
 -- 1. Who is due -------------------------------------------------------------------
@@ -165,7 +165,7 @@ select pg_temp.expect('while it''s being sent they aren''t listed again',
   pg_temp.due(:'ev'), 'named@example.edu=Nia otheronly@example.edu returning@example.edu');
 select pg_temp.expect('a second organizer''s click sends nothing', pg_temp.claim(:'ev', 'plain@example.edu'), 'not_due');
 select pg_temp.expect('(claim_email itself answers busy)',
-  pg_temp.val_as(null, 'service_role', format('select claim_email(%L, %L, %L, null)', :'ev', 'reminder', 'reminder:' || :'ev' || ':' || pg_temp.id_of('plain@example.edu'))), 'busy');
+  pg_temp.val_as(null, 'service_role', format('select claim_email(%L, %L, %L, null)', :'ev', 'reminder', 'late-reminder:' || :'ev' || ':' || pg_temp.id_of('plain@example.edu'))), 'busy');
 select pg_temp.finish(:'ev', 'plain@example.edu', true);
 select pg_temp.expect('once sent: not due, counted as reminded', pg_temp.counts(:org, :'ev'), '3/1/true');
 select pg_temp.expect('a retry finds it sent', pg_temp.claim(:'ev', 'plain@example.edu'), 'sent');
@@ -225,6 +225,14 @@ insert into public.event_roles (event_id, user_id, role) values (:'ev', pg_temp.
 select pg_temp.expect('made an organizer after the list was read: not claimed', pg_temp.claim(:'ev', 'otheronly@example.edu'), 'not_due');
 delete from public.event_roles where user_id = pg_temp.id_of('otheronly@example.edu');
 select pg_temp.expect('still one person left', pg_temp.due(:'ev'), 'otheronly@example.edu');
+
+-- The late round (migration *_late_applications.sql) has its own key: the first reminder,
+-- sent in December under reminder:<event>:<user>, neither stops it nor counts towards it.
+insert into email_log (event_id, kind, dedupe_key, status, claimed_at)
+values (:'ev', 'reminder', 'reminder:' || :'ev' || ':' || pg_temp.id_of('otheronly@example.edu'), 'sent', now() - interval '7 days');
+select pg_temp.expect('someone who had the first reminder is still due the late one', pg_temp.due(:'ev'), 'otheronly@example.edu');
+select pg_temp.expect('and the first reminder isn''t counted as this one', pg_temp.counts(:org, :'ev'), '1/2/true');
+delete from email_log where dedupe_key = 'reminder:' || :'ev' || ':' || pg_temp.id_of('otheronly@example.edu');
 
 
 -- 5. The daily limit and closed applications -------------------------------------------
