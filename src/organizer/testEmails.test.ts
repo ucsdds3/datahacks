@@ -205,7 +205,7 @@ describe("the console's side", () => {
     // The offer's {{deadline}} is filled the way the Day-of page fills it.
     expect(templateFor(byId("offer"), EVENT, Date.parse("2027-01-16T21:00:00Z"))!.subject).toMatch(/check in by \d{1,2}:\d{2}/);
     expect(previewTestEmail(byId("received"), EVENT)!.subject).toBe("[Test] We've received your DataHacks 2027 application");
-    expect(previewTestEmail(byId("reminder"), EVENT)!.subject).toBe("[Test] Finish your DataHacks 2027 application");
+    expect(previewTestEmail(byId("reminder"), EVENT)!.subject).toBe("[Test] You can still apply to DataHacks 2027");
   });
 
   it("asks send-email for one sample with this browser's template, and never names an application", async () => {

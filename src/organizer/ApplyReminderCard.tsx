@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Send } from "lucide-react";
 // The wording itself, from the file the edge function sends from, so this shows exactly what goes out.
-import { APPLICATIONS_CLOSE, REMINDER_SUBJECT, reminderEmail } from "../../supabase/functions/_shared/applyReminder";
+import { REMINDER_SUBJECT, reminderEmail } from "../../supabase/functions/_shared/applyReminder";
 import { useEmailQuota, useRefreshQuota } from "./data";
 import EmailPreview from "./EmailPreview";
 import { errorText } from "./errors";
@@ -47,7 +47,7 @@ export default function ApplyReminderCard({ eventId }: { eventId: string }) {
   const { due, reminded, open } = counts.data;
   if (due === 0 && reminded === 0 && !outcome) return null;
 
-  const closed = !open || Date.now() > APPLICATIONS_CLOSE.getTime();
+  const closed = !open;
   const remaining = quota.data?.remaining;
   const sample = reminderEmail("Alex");
 
@@ -76,7 +76,8 @@ export default function ApplyReminderCard({ eventId }: { eventId: string }) {
         <h2 id="og-reminder-heading">
           Reminder to finish applying
           <InfoTip label="About this reminder">
-            Each person gets it once, ever. It skips anyone with an application of any kind (hackers, mentors, judges, withdrawn), organizers
+            Each person gets it once, ever. This is the second reminder, saying applications are still open: people who had the first one
+            in December get it too. It skips anyone with an application of any kind (hackers, mentors, judges, withdrawn), organizers
             and unconfirmed addresses. Only counts are shown: these people have no application, so the server picks who it goes to. The
             preview is the exact email, as someone called Alex gets it; without a name on their profile it starts "Hi there,".
           </InfoTip>

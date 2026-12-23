@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink, Maximize2, Minimize2, X } from "lucide-react";
 import { safeHref, safeMailto } from "@/lib/applicantInput";
-import { applicationBatch } from "@/staff-portal/config";
+import { BATCH_LABEL, applicationBatch } from "@/staff-portal/config";
 import { OVERNIGHT_STAY, TEAM_MATCHING, UCSD_AFFILIATION } from "@/staff-portal/formOptions";
 import ApplicationTools from "./ApplicationTools";
 import { stageDecision, stageProblems, useApplication, useEventId } from "./data";
@@ -160,7 +160,7 @@ export default function ApplicationDetail({ row, onClose, onChanged, nav, summar
   // A draft hasn't answered anything yet, so nothing counts as skipped.
   const skipped = draft ? null : BLANK;
   const hacker = row.applicant_type === "hacker";
-  const batch = draft ? "Draft" : applicationBatch(row.submitted_at) === "priority" ? "Priority" : "Regular";
+  const batch = draft ? "Draft" : BATCH_LABEL[applicationBatch(row.submitted_at)];
 
   return (
     <>

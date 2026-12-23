@@ -11,8 +11,8 @@ import { DEFAULT_TEMPLATES } from "@/organizer/templates";
 
 vi.mock("@/lib/supabaseClient", () => ({ supabase: {} }));
 
-// The "finish your application" reminder (supabase/functions/_shared/applyReminder.ts):
-// its wording, who can ask for it, and that each account gets it once.
+// The reminder for people with an account and no application (supabase/functions/_shared/applyReminder.ts),
+// in its late round: its wording, who can ask for it, and that each account gets it once.
 
 const EVENT = "22222222-2222-4222-8222-222222222222";
 const USER = (n: number) => `11111111-1111-4111-8111-${String(n).padStart(12, "0")}`;
@@ -29,14 +29,14 @@ describe("what it says", () => {
 
   it("the whole email", () => {
     const email = reminderEmail("Ada");
-    expect(email.subject).toBe("Finish your DataHacks 2027 application");
+    expect(email.subject).toBe("You can still apply to DataHacks 2027");
     expect(email.text).toBe(
       "Hi Ada,\n\n" +
       "You started signing up for DataHacks 2027 (Saturday–Sunday, January 16–17, 2027, at UC San Diego), but we haven't received an application from you.\n\n" +
-      "Applications close on December 21, 11:59 PM Pacific. If you'd still like to come, you can finish and submit yours here:\n" +
+      "Applications are still open, and from now on we're considering them on a case-by-case basis. If you'd still like to come, you can finish and submit yours here:\n" +
       "https://datahacks.ds3ucsd.com/portal\n\n" +
       "If you've already applied with a different email address, you can ignore this.\n\n" +
-      "This is a one-time reminder. If you'd rather not hear from us again, reply to this email and let us know.\n\n" +
+      "If you'd rather not hear from us again, reply to this email and let us know.\n\n" +
       "The DataHacks team\nData Science Student Society at UC San Diego\ninfo@ds3.club",
     );
     // The designed layout (emailLayout.ts) of the same words: the portal line is the button, with the address still under it.
@@ -51,7 +51,7 @@ describe("what it says", () => {
     expect(all).not.toContain("!");
     expect(all).not.toMatch(/\p{Extended_Pictographic}/u);
     expect(REMINDER_BODY.match(/https?:\/\//g)).toHaveLength(1);
-    expect(REMINDER_BODY).toContain("one-time reminder");
+    expect(REMINDER_BODY).toContain("rather not hear from us again");
   });
 
   it("greets people with no name as \"there\"", () => {
@@ -70,31 +70,30 @@ describe("what it says", () => {
 });
 
 describe("who may ask", () => {
-  const before = new Date("2026-12-15T12:00:00-08:00");
   const staff = { userId: "u1", isStaff: async () => true };
 
   it("needs a signed-in organizer of that event", async () => {
-    expect(await reminderRequest({ eventId: EVENT }, { userId: null, isStaff: async () => true }, before)).toMatchObject({ ok: false, status: 401 });
-    expect(await reminderRequest({ eventId: EVENT }, { userId: "u1", isStaff: async () => false }, before)).toMatchObject({ ok: false, status: 403 });
+    expect(await reminderRequest({ eventId: EVENT }, { userId: null, isStaff: async () => true })).toMatchObject({ ok: false, status: 401 });
+    expect(await reminderRequest({ eventId: EVENT }, { userId: "u1", isStaff: async () => false })).toMatchObject({ ok: false, status: 403 });
     const asked: string[] = [];
-    const answer = await reminderRequest({ eventId: EVENT.toUpperCase() }, { userId: "u1", isStaff: async id => { asked.push(id); return true; } }, before);
+    const answer = await reminderRequest({ eventId: EVENT.toUpperCase() }, { userId: "u1", isStaff: async id => { asked.push(id); return true; } });
     expect(answer).toEqual({ ok: true, eventId: EVENT });
     expect(asked).toEqual([EVENT.toUpperCase()]);
   });
 
   it("needs an event id, and takes nothing else from the body", async () => {
     for (const body of [{}, null, "x", { eventId: "DH27" }, { eventId: 5 }, { userId: "u1" }]) {
-      expect(await reminderRequest(body, staff, before)).toMatchObject({ ok: false, status: 400 });
+      expect(await reminderRequest(body, staff)).toMatchObject({ ok: false, status: 400 });
     }
-    expect(await reminderRequest({ eventId: EVENT, to: "x@example.edu", subject: "Hi", ids: ["a"] }, staff, before)).toEqual({ ok: true, eventId: EVENT });
+    expect(await reminderRequest({ eventId: EVENT, to: "x@example.edu", subject: "Hi", ids: ["a"] }, staff)).toEqual({ ok: true, eventId: EVENT });
   });
 
   it("a test copy: one plain address, passed on for the database to check", async () => {
-    expect(await reminderRequest({ eventId: EVENT, testTo: " Org@Example.edu " }, staff, before)).toEqual({ ok: true, eventId: EVENT, testTo: "org@example.edu" });
+    expect(await reminderRequest({ eventId: EVENT, testTo: " Org@Example.edu " }, staff)).toEqual({ ok: true, eventId: EVENT, testTo: "org@example.edu" });
     for (const testTo of ["", "a@example.edu, b@example.edu", "a@example.edu\nBcc: b@example.edu", 5, ["a@example.edu"]]) {
-      expect(await reminderRequest({ eventId: EVENT, testTo }, staff, before)).toMatchObject({ ok: false, status: 400 });
+      expect(await reminderRequest({ eventId: EVENT, testTo }, staff)).toMatchObject({ ok: false, status: 400 });
     }
-    expect(await reminderRequest({ eventId: EVENT, testTo: "org@example.edu" }, { userId: "u1", isStaff: async () => false }, before)).toMatchObject({ ok: false, status: 403 });
+    expect(await reminderRequest({ eventId: EVENT, testTo: "org@example.edu" }, { userId: "u1", isStaff: async () => false })).toMatchObject({ ok: false, status: 403 });
     const test = testReminderEmail("Alex");
     expect(test.subject).toBe(`[Test] ${REMINDER_SUBJECT}`);
     expect(test.text).toContain(reminderEmail("Alex").text);
@@ -102,9 +101,8 @@ describe("who may ask", () => {
     expect(testReminderKey(EVENT, "u1", 5)).not.toBe(reminderKey(EVENT, "u1"));
   });
 
-  it("refuses once applications have closed", async () => {
-    expect(await reminderRequest({ eventId: EVENT }, staff, new Date(APPLICATIONS_CLOSE.getTime()))).toMatchObject({ ok: true });
-    expect(await reminderRequest({ eventId: EVENT }, staff, new Date(APPLICATIONS_CLOSE.getTime() + 1000))).toMatchObject({ ok: false, status: 409, code: "closed" });
+  it("still takes a request after the stated deadline: late applications are open (the database decides who's due)", async () => {
+    expect(await reminderRequest({ eventId: EVENT }, staff)).toMatchObject({ ok: true });
   });
 });
 
@@ -135,19 +133,19 @@ describe("the send", () => {
     expect(log.out.map(o => o.to)).toEqual(["ada@example.edu", "bo@example.edu"]);
     expect(log.out[0].message.text).toMatch(/^Hi Ada,/);
     expect(log.out[1].message.text).toMatch(/^Hi there,/);
-    expect(log.claimed).toEqual([`reminder:${EVENT}:${USER(1)}`, `reminder:${EVENT}:${USER(2)}`]);
-    expect(log.finished).toEqual([`reminder:${EVENT}:${USER(1)} true`, `reminder:${EVENT}:${USER(2)} true`]);
+    expect(log.claimed).toEqual([`late-reminder:${EVENT}:${USER(1)}`, `late-reminder:${EVENT}:${USER(2)}`]);
+    expect(log.finished).toEqual([`late-reminder:${EVENT}:${USER(1)} true`, `late-reminder:${EVENT}:${USER(2)} true`]);
   });
 
   it("the key doesn't depend on the wording", () => {
-    expect(reminderKey(EVENT, USER(1))).toBe(`reminder:${EVENT}:${USER(1)}`);
+    expect(reminderKey(EVENT, USER(1))).toBe(`late-reminder:${EVENT}:${USER(1)}`);
     expect(reminderKey(EVENT, USER(1))).not.toContain(REMINDER_SUBJECT);
   });
 
   it("sends nothing to someone already sent it, or being sent it by someone else", async () => {
     const { deps, log } = world(
       [person(1, "a@example.edu"), person(2, "b@example.edu"), person(3, "c@example.edu")],
-      { [`reminder:${EVENT}:${USER(1)}`]: "sent", [`reminder:${EVENT}:${USER(2)}`]: "busy" },
+      { [`late-reminder:${EVENT}:${USER(1)}`]: "sent", [`late-reminder:${EVENT}:${USER(2)}`]: "busy" },
     );
     const result = await sendApplyReminders(deps, EVENT, options);
     expect(log.out.map(o => o.to)).toEqual(["c@example.edu"]);
@@ -175,7 +173,7 @@ describe("the send", () => {
   it("stops at the daily limit and leaves the rest for later", async () => {
     const { deps, log } = world(
       [person(1, "a@example.edu"), person(2, "b@example.edu"), person(3, "c@example.edu")],
-      { [`reminder:${EVENT}:${USER(2)}`]: "quota" },
+      { [`late-reminder:${EVENT}:${USER(2)}`]: "quota" },
     );
     const result = await sendApplyReminders(deps, EVENT, options);
     expect(log.out.map(o => o.to)).toEqual(["a@example.edu"]);
@@ -198,7 +196,7 @@ describe("the send", () => {
     const result = await sendApplyReminders(deps, EVENT, options);
     expect(result.sent).toEqual([USER(2)]);
     expect(result.failed).toEqual([{ id: USER(1), error: "550 5.1.1 <[address]> The email account that you tried to reach does not exist" }]);
-    expect(log.finished[0]).toBe(`reminder:${EVENT}:${USER(1)} false 550 5.1.1 <[address]> The email account that you tried to reach does not exist`);
+    expect(log.finished[0]).toBe(`late-reminder:${EVENT}:${USER(1)} false 550 5.1.1 <[address]> The email account that you tried to reach does not exist`);
     expect(JSON.stringify(result)).not.toContain("@");
   });
 

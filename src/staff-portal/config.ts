@@ -272,5 +272,17 @@ export const TRAVEL_REIMBURSEMENT_TIERS = [
 /** The most an organizer can type as a custom amount, in dollars (the database refuses more). */
 export const TRAVEL_REIMBURSEMENT_MAX = 1000;
 
-export const applicationBatch = (submittedAt: string | null) =>
-  submittedAt && new Date(submittedAt) <= TIMELINE.priorityDeadline ? "priority" : "regular";
+/**
+ * A hacker application's batch, by when it was submitted: priority (by the priority deadline),
+ * regular (by the regular deadline) or late (after it: reviewed case by case, since DH27 kept
+ * taking applications after December 21; migration *_late_applications.sql).
+ */
+export const applicationBatch = (submittedAt: string | null): "priority" | "regular" | "late" => {
+  if (!submittedAt) return "regular";
+  const at = new Date(submittedAt);
+  if (at <= TIMELINE.priorityDeadline) return "priority";
+  return at <= TIMELINE.regularDeadline ? "regular" : "late";
+};
+
+/** "Priority", "Regular" or "Late": a batch as the console's tables show it. */
+export const BATCH_LABEL = { priority: "Priority", regular: "Regular", late: "Late" } as const;

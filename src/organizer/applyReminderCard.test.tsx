@@ -154,8 +154,15 @@ describe("ApplyReminderCard", () => {
     expect(screen.queryByRole("button", { name: /Send the reminder|Yes, send/ })).toBeNull();
   });
 
-  it("can't be sent once applications have closed", async () => {
+  it("can still be sent after the stated deadline while applications are open (late applications)", async () => {
     vi.setSystemTime(new Date("2026-12-22T09:00:00-08:00"));
+    renderCard();
+    expect(await screen.findByRole("button", { name: /Send the reminder/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Applications have closed/)).toBeNull();
+  });
+
+  it("can't be sent once applications are switched off", async () => {
+    fake.counts = { due: 712, reminded: 0, open: false };
     renderCard();
     expect(await screen.findByText(/Applications have closed/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Send the reminder|Yes, send/ })).toBeNull();

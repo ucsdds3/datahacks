@@ -12,7 +12,7 @@ import QuotaNote from "./QuotaNote";
 import { applicationBatch } from "@/staff-portal/config";
 
 type BatchScope = "all" | ReturnType<typeof applicationBatch>;
-const BATCH_SCOPES: [BatchScope, string][] = [["all", "All batches"], ["priority", "Priority batch"], ["regular", "Regular batch"]];
+const BATCH_SCOPES: [BatchScope, string][] = [["all", "All batches"], ["priority", "Priority batch"], ["regular", "Regular batch"], ["late", "Late applications"]];
 type RoleScope = "all" | Kind;
 const ROLE_SCOPES: [RoleScope, string][] = [["all", "Everyone"], ["hacker", "Hackers"], ["staff", "Mentors & judges"]];
 
