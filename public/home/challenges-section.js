@@ -1,6 +1,18 @@
 // Confirmed challenge and prize details supplied by the organizers.
 const challenges = [
   {
+    "id": "jchi",
+    "company": "Joan and Irwin Jacobs Center for Health Innovation",
+    "title": "AI Data Centers: Environmental & Human Health Impacts",
+    "awards": [
+      {
+        "place": "1st",
+        "prizes": ["Apple Watch Series 3s"],
+        "icons": ["/home/watch-icon.svg"]
+      }
+    ]
+  },
+  {
     "id": "anthropic",
     "company": "Anthropic",
     "title": "Claude for Life Sciences",
@@ -387,14 +399,15 @@ const miniActivities = [
 
 export function createChallengesSection({ React, jsx, Decoration }) {
   const { jsx: h, jsxs: hs } = jsx;
-  const columns = () => window.matchMedia("(min-width: 768px)").matches ? 3
+  const columns = () => window.matchMedia("(min-width: 1024px)").matches ? 4
+    : window.matchMedia("(min-width: 768px)").matches ? 3
     : window.matchMedia("(min-width: 560px)").matches ? 2 : 1;
   const subscribe = notify => {
     window.addEventListener("resize", notify);
     return () => window.removeEventListener("resize", notify);
   };
   return function ChallengesSection() {
-    const count = React.useSyncExternalStore(subscribe, columns, () => 3);
+    const count = React.useSyncExternalStore(subscribe, columns, () => 4);
     // Order short to tall, with lower-value prizes toward the end of similar-height groups.
     const orderedChallenges = [...challenges].sort((a, b) => {
       const panelSize = challenge => challenge.company.length * 0.6 + challenge.title.length
