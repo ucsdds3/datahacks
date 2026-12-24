@@ -6,9 +6,10 @@ import { OVERNIGHT_STAY, TEAM_MATCHING, UCSD_AFFILIATION } from "@/staff-portal/
 import ApplicationTools from "./ApplicationTools";
 import { stageDecision, stageProblems, useApplication, useEventId } from "./data";
 import { errorText } from "./errors";
+import { RsvpDeadline } from "./RsvpDeadlineControl";
 import { TravelAmount } from "./TravelControls";
 import { useStoredFlag } from "./storedFlag";
-import { ATTENDANCE_LABEL, DECISION_LABEL, TAB_LABEL, TYPE_LABEL, attendanceOf, fullName, isDraft, isStaged, isWithdrawn, placeOf, tabOf, type Decision, type Row } from "./types";
+import { ATTENDANCE_LABEL, DECISION_LABEL, TAB_LABEL, TYPE_LABEL, attendanceOf, fullName, isDraft, isStaged, isWithdrawn, placeOf, showsRsvpDeadline, tabOf, type Decision, type Row } from "./types";
 
 const formatDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "—");
 
@@ -19,11 +20,11 @@ const labelOf = (options: Record<string, string>, code: string | null) =>
 /** Shown for an optional question they skipped, so it doesn't look like the drawer left it out. */
 const BLANK = "(left blank)";
 
-/** `long` answers (essays) are set as reading text. */
-function Field({ label, value, long = false }: { label: string; value: React.ReactNode; long?: boolean }) {
+/** `long` answers (essays) are set as reading text; a `wide` field takes the whole row of the two-column glance. */
+function Field({ label, value, long = false, wide = false }: { label: string; value: React.ReactNode; long?: boolean; wide?: boolean }) {
   if (value === null || value === undefined || value === "") return null;
   return (
-    <div className={long ? "og-field og-field-long" : "og-field"}>
+    <div className={long ? "og-field og-field-long" : wide ? "og-field og-field-wide" : "og-field"}>
       <dt>{label}</dt>
       <dd>{value}</dd>
     </div>
@@ -217,6 +218,8 @@ export default function ApplicationDetail({ row, onClose, onChanged, nav, summar
             <Field label="Batch" value={batch} />
             <Field label="Submitted" value={formatDate(row.submitted_at)} />
             <Field label="Coming?" value={coming && `${ATTENDANCE_LABEL[coming]}${row.attendance ? ` (${formatDate(row.attendance.at)})` : ""}`} />
+            {/* Accepted hackers: everyone's RSVP deadline, or one an organizer gave them. */}
+            {showsRsvpDeadline(row) && <Field label="RSVP deadline" wide value={<RsvpDeadline eventId={event.data} row={row} onChanged={onChanged} />} />}
           </dl>
           {app && (
             <dl className="og-fields og-links" hidden={editing}>

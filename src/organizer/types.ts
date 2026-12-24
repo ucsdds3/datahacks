@@ -123,6 +123,12 @@ export type Row = ListApplication & {
    * from before it).
    */
   attendance?: { answer: Attendance; at: string } | null;
+  /**
+   * Hackers: their own RSVP deadline, if an organizer gave them one (an ISO time;
+   * *_rsvp_deadline_override.sql); null: everyone's (TIMELINE.rsvpDeadline). Missing
+   * when it couldn't be read (a database from before it).
+   */
+  rsvpDeadline?: string | null;
 };
 
 /**
@@ -162,6 +168,15 @@ export function attendanceOf(r: Pick<Row, "status" | "attendance">): AttendanceS
   if (r.attendance === undefined) return null;
   return r.attendance?.answer ?? (r.status === "accepted" ? "none" : null);
 }
+
+/**
+ * Whether the review drawer offers a hacker's RSVP deadline (RsvpDeadlineControl):
+ * hackers who are accepted (released, or picked to accept), once the deadlines
+ * could be read. Mentors and judges have no RSVP deadline.
+ */
+export const showsRsvpDeadline = (r: Pick<Row, "applicant_type" | "status" | "decision" | "rsvpDeadline">) =>
+  r.applicant_type === "hacker" && r.rsvpDeadline !== undefined && !isDraft(r) && !isWithdrawn(r)
+  && (r.status === "accepted" || placeOf(r) === "accepted");
 
 /** Of the people released as accepted: how many are coming, can't make it, or haven't answered. */
 export function attendanceTally(rows: readonly Pick<Row, "status" | "attendance">[]) {

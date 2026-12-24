@@ -1,7 +1,7 @@
 // Portal content that isn't stored in Supabase (schedule, contacts, DocuSign setup).
 // Swap the values here; no component needs to change.
 
-import { formatPacificDate } from "@/lib/pacificTime";
+import { formatPacificDay } from "@/lib/pacificTime";
 
 export type DocuSignConfig = {
   /**
@@ -246,8 +246,12 @@ export const TIMELINE = {
   rsvpDeadline: new Date("2026-12-23T23:59:59-08:00"),
 };
 
-/** "Wednesday, December 23": the RSVP deadline as the portal and the console show it. */
-export const RSVP_DEADLINE_DAY = formatPacificDate(TIMELINE.rsvpDeadline, { weekday: "long", month: "long", day: "numeric" });
+/**
+ * "Wednesday, December 23": the RSVP deadline as the portal and the console show it.
+ * An organizer can give one hacker a later one (applications.rsvp_deadline, set in the
+ * console's review drawer); the portal then shows theirs instead.
+ */
+export const RSVP_DEADLINE_DAY = formatPacificDay(TIMELINE.rsvpDeadline);
 
 /**
  * DataHacks 2027 applicant goal: submitted hacker applications (drafts don't

@@ -5,7 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabaseClient";
 import { currentEventId } from "@/portal/event";
-import { GENERAL_CONTACT_EMAIL, RSVP_DEADLINE_DAY, SCHEDULE, TIMELINE, type PortalRole } from "./config";
+import { formatPacificDay } from "@/lib/pacificTime";
+import { GENERAL_CONTACT_EMAIL, SCHEDULE, TIMELINE, type PortalRole } from "./config";
 
 /**
  * On an accepted applicant's dashboard: are you coming? So organizers know the
@@ -15,7 +16,9 @@ import { GENERAL_CONTACT_EMAIL, RSVP_DEADLINE_DAY, SCHEDULE, TIMELINE, type Port
  * be there" they can still say they can't make it (it asks first). Until
  * TIMELINE.rsvpDeadline they can change the answer either way; after it, "can't
  * make it" is final here and changing it back means emailing us. A first answer
- * is still taken after the deadline.
+ * is still taken after the deadline. A hacker an organizer gave their own
+ * deadline (applications.rsvp_deadline, *_rsvp_deadline_override.sql) sees and
+ * gets that one instead; everyone else has TIMELINE.rsvpDeadline.
  *
  * Mentors and judges ("Are you still coming to judge?", through
  * set_staff_attendance): the same card with no deadline, so they can change
@@ -51,19 +54,26 @@ const STAFF_COPY: Record<Exclude<PortalRole, "hacker">, { question: string; when
   },
 };
 
-async function fetchAttendance(userId: string, role: PortalRole): Promise<Attendance | null> {
+/** Their answer on file, and their own RSVP deadline if an organizer gave them one (null: the global one). */
+type OnFile = { answer: Attendance | null; ownDeadline: string | null };
+
+async function fetchAttendance(userId: string, role: PortalRole): Promise<OnFile> {
   const eventId = await currentEventId();
   // The portal's role is the application's type ("hybrid" included).
-  const { data, error } = await supabase
+  const read = (columns: string) => supabase
     .from("applications")
-    .select("attendance")
+    .select(columns)
     .eq("user_id", userId)
     .eq("event_id", eventId)
     .eq("applicant_type", role)
     .maybeSingle();
-  if (error) throw error;
-  const answer = (data as { attendance: string | null } | null)?.attendance;
-  return answer === "confirmed" || answer === "declined" ? answer : null;
+  let result = await read("attendance, rsvp_deadline");
+  // A database from before rsvp_deadline: everyone is on the global deadline.
+  if (result.error) result = await read("attendance");
+  if (result.error) throw result.error;
+  const row = result.data as unknown as { attendance: string | null; rsvp_deadline?: string | null } | null;
+  const answer = row?.attendance;
+  return { answer: answer === "confirmed" || answer === "declined" ? answer : null, ownDeadline: row?.rsvp_deadline ?? null };
 }
 
 async function saveAttendance(answer: Attendance, role: PortalRole): Promise<Attendance> {
@@ -93,7 +103,7 @@ export default function AttendanceCard({ role = "hacker", preview = false }: { r
     onSuccess: answer => {
       setAskingToDecline(false);
       if (preview) setPreviewAnswer(answer);
-      else client.setQueryData(["attendance", userId], answer);
+      else client.setQueryData<OnFile>(["attendance", userId], onFile => ({ ownDeadline: onFile?.ownDeadline ?? null, answer }));
     },
     // Refused because it changed in another tab, say: show what's on file now.
     onError: () => { if (!preview) void client.invalidateQueries({ queryKey: ["attendance", userId] }); },
@@ -101,7 +111,7 @@ export default function AttendanceCard({ role = "hacker", preview = false }: { r
 
   // Not loaded (or the database doesn't have the column yet): show nothing rather than buttons that can't save.
   if (!preview && !query.isSuccess) return null;
-  const answer = preview ? previewAnswer : query.data;
+  const answer = preview ? previewAnswer : query.data?.answer ?? null;
   const saving = mutation.isPending;
   const error = mutation.isError && (
     <p className="sp-error" role="alert">Couldn't save that. {errorKind(mutation.error) === "other" ? mutation.error.message : friendlyError(mutation.error)}</p>
@@ -109,7 +119,11 @@ export default function AttendanceCard({ role = "hacker", preview = false }: { r
 
   // Mentors and judges have no deadline: they can always change their answer here.
   const staff = role === "hacker" ? null : STAFF_COPY[role];
-  const canChange = !!staff || Date.now() <= TIMELINE.rsvpDeadline.getTime();
+  // A hacker's own deadline if an organizer gave them one, else everyone's.
+  const ownDeadline = !preview && !staff ? query.data?.ownDeadline : null;
+  const deadline = ownDeadline ? new Date(ownDeadline) : TIMELINE.rsvpDeadline;
+  const deadlineDay = formatPacificDay(deadline);
+  const canChange = !!staff || Date.now() <= deadline.getTime();
 
   if (answer === "declined") {
     return (
@@ -118,7 +132,7 @@ export default function AttendanceCard({ role = "hacker", preview = false }: { r
         <p role="status">{staff ? "You told us you can't make it." : "You told us you can't make it to DataHacks."}</p>
         {canChange ? (
           <>
-            {!staff && <p>You can change your answer until {RSVP_DEADLINE_DAY}.</p>}
+            {!staff && <p>You can change your answer until {deadlineDay}.</p>}
             <div className="sp-attendance-actions">
               <button type="button" className="sp-button" disabled={saving} onClick={() => mutation.mutate("confirmed")}>
                 {saving ? "Saving…" : "I'll be there after all"}
@@ -144,7 +158,7 @@ export default function AttendanceCard({ role = "hacker", preview = false }: { r
             {staff
               ? "Are you sure? You can change your answer here later."
               : canChange
-                ? `Are you sure? You can change your answer until ${RSVP_DEADLINE_DAY}. After that, email ${GENERAL_CONTACT_EMAIL}.`
+                ? `Are you sure? You can change your answer until ${deadlineDay}. After that, email ${GENERAL_CONTACT_EMAIL}.`
                 : "Are you sure? Once you tell us you can't make it, you can't change it here."}
           </p>
           <div className="sp-attendance-actions">
@@ -163,7 +177,7 @@ export default function AttendanceCard({ role = "hacker", preview = false }: { r
         </>
       ) : (
         <>
-          {staff ? <p>{staff.when}</p> : <p>Please let us know by {RSVP_DEADLINE_DAY}.</p>}
+          {staff ? <p>{staff.when}</p> : <p>Please let us know by {deadlineDay}.</p>}
           {role === "hybrid" && <p>Can only make one of the days? Email <a href={`mailto:${GENERAL_CONTACT_EMAIL}`}>{GENERAL_CONTACT_EMAIL}</a>.</p>}
           <div className="sp-attendance-actions">
             <button type="button" className="sp-button primary" disabled={saving} onClick={() => mutation.mutate("confirmed")}>

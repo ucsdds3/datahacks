@@ -526,6 +526,18 @@ label.og-pass-row:hover, .og-pass-row.selected { background: #dfe6cf; }
 .og-travel .og-hint { margin-top: 6px; font-size: 12px; }
 .og-travel .sp-error { margin: 6px 0 0; }
 
+/* An accepted hacker's RSVP deadline in the review drawer (RsvpDeadlineControl). */
+.og-glance .og-field-wide { grid-column: 1 / -1; }
+.og-rsvp-current { margin: 0; }
+.og-rsvp-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; }
+.og-rsvp-form input {
+  padding: 6px 8px; border: 1px solid var(--sp-border); border-radius: 8px; background: var(--sp-surface); color: var(--sp-text); font: inherit; font-size: 14px;
+}
+.og-rsvp-form .sp-button { padding: 6px 12px; }
+.og-rsvp .og-hint { margin-top: 4px; font-size: 12px; }
+.og-rsvp .og-hint:empty { display: none; }
+.og-rsvp .sp-error { margin: 6px 0 0; }
+
 /* Day of → Walk-ins */
 .og-walkins-switch { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
 .og-walkins-switch input { width: 18px; height: 18px; margin: 0; accent-color: var(--sp-accent); }
