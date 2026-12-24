@@ -42,7 +42,7 @@ const base: Omit<Application, "id" | "applicant_type" | "status" | "first_name" 
 };
 
 /** A whole sample application plus its roster fields; the tables only get the list columns of it. */
-type Sample = Application & Pick<Row, "code" | "checkedIn" | "passSentAt" | "waiverSignedAt" | "mlh" | "attendance"> & {
+type Sample = Application & Pick<Row, "code" | "checkedIn" | "passSentAt" | "waiverSignedAt" | "mlh" | "attendance" | "rsvpDeadline"> & {
   /** An organizer's travel reimbursement amount; without one they get nothing (travel.ts). */
   travelOverride?: number | null;
 };
@@ -83,7 +83,9 @@ let rows: Sample[] = [
   hacker(6, "Farah", "Haddad", "UC San Diego", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z", code: "DH27-H002" }),
   hacker(7, "Gus", "Kim", "UC Davis", { status: "draft", submitted_at: null }),
   hacker(8, "Hana", "Sato", "UC San Diego", { decision: "rejected", decision_version: 1 }),
-  hacker(11, "Ivan", "Reyes", "UC Riverside", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z", code: "DH27-H003", attendance: { answer: "declined", at: "2026-12-03T17:30:00Z" } }),
+  hacker(11, "Ivan", "Reyes", "UC Riverside", { status: "accepted", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z", code: "DH27-H003", attendance: { answer: "declined", at: "2026-12-03T17:30:00Z" },
+    // Given until Wednesday, December 30 (11:59 PM Pacific) to answer, for the drawer's RSVP deadline.
+    rsvpDeadline: "2026-12-31T07:59:59.000Z" }),
   hacker(9, "Wren", "Example", "UC San Diego", { status: "withdrawn", decision: "accepted", decision_released_at: "2026-12-01T00:00:00Z", decision_emailed_at: "2026-12-01T00:01:00Z" }),
   // Accepted from further away, for the travel reimbursement counter and dropdown.
   hacker(14, "Omar", "Example", "Georgia Institute of Technology", { decision: "accepted", decision_version: 1, city_of_residence: "Atlanta",
@@ -116,6 +118,7 @@ export const previewRows = (): Row[] => rows.map(r => ({
   ...(r.mlh ? { mlh: r.mlh } : {}),
   attendance: r.attendance ?? null,
   travel: travelFor(r, r.travelOverride),
+  rsvpDeadline: r.rsvpDeadline ?? null,
 }));
 
 /** The MLH export's columns for the sample hackers who agreed to share their data. */
@@ -131,7 +134,7 @@ export const previewMlhExport = (): MlhExportApp[] =>
 export function previewApplication(id: string): Application | null {
   const found = rows.find(r => r.id === id);
   if (!found) return null;
-  const { code, checkedIn, passSentAt, waiverSignedAt, mlh, attendance, travelOverride, ...app } = found;
+  const { code, checkedIn, passSentAt, waiverSignedAt, mlh, attendance, travelOverride, rsvpDeadline, ...app } = found;
   return app;
 }
 
@@ -143,6 +146,15 @@ export function previewSetTravel(id: string, amount: number | null): Travel {
   r.travelOverride = !canBeReimbursed(r) && !amount ? null : amount;
   rows = [...rows];
   return travelFor(r, r.travelOverride) ?? { suggested: 0, override: null, effective: 0 };
+}
+
+/** Preview: a sample hacker's own RSVP deadline (null: back to everyone's). */
+export function previewSetRsvpDeadline(id: string, deadline: string | null): string | null {
+  const r = rows.find(x => x.id === id);
+  if (!r || r.applicant_type !== "hacker") throw new Error("Only hackers have an RSVP deadline.");
+  r.rsvpDeadline = deadline;
+  rows = [...rows];
+  return deadline;
 }
 
 let conflictShown = false;

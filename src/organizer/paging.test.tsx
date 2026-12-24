@@ -27,6 +27,8 @@ const fake = vi.hoisted(() => ({
   noMlhColumns: false,
   /** Act like a database from before the RSVP migration (no applications.attendance). */
   noAttendanceColumns: false,
+  /** Act like a database from before hackers' own RSVP deadlines (no applications.rsvp_deadline). */
+  noRsvpDeadlineColumn: false,
 }));
 
 vi.mock("@/lib/supabaseClient", () => {
@@ -44,6 +46,9 @@ vi.mock("@/lib/supabaseClient", () => {
     }
     if (fake.noAttendanceColumns && call.select?.includes("attendance")) {
       return { data: null, error: { code: "42703", message: "column applications.attendance does not exist" } };
+    }
+    if (fake.noRsvpDeadlineColumn && call.select?.includes("rsvp_deadline")) {
+      return { data: null, error: { code: "42703", message: "column applications.rsvp_deadline does not exist" } };
     }
     if (call.single) return { data: rows[0] ?? null, error: null };
     const [from, to] = call.range ?? [0, rows.length - 1];
@@ -149,8 +154,9 @@ describe("fetchApplicationRows", () => {
     expect(rows[5]).toMatchObject({ id: id(5), code: "DH-5", checkedIn: true });
     expect(rows[1500]).toMatchObject({ code: null, checkedIn: false });
 
-    // The list (MLH consent and "Coming?" answers are reads of their own, below).
-    const appCalls = fake.calls.filter(c => c.table === "applications" && !c.select?.includes("mlh_") && !c.select?.includes("attendance"));
+    // The list (MLH consent, "Coming?" answers and RSVP deadlines are reads of their own, below).
+    const appCalls = fake.calls.filter(c => c.table === "applications" && !c.select?.includes("mlh_") && !c.select?.includes("attendance")
+      && !c.select?.includes("rsvp_deadline"));
     expect(appCalls.map(c => c.range)).toEqual([[0, 999], [1000, 1999], [2000, 2999]]);
     expect(appCalls[0].order).toEqual(["created_at", "id"]);
     expect(appCalls[0].select).not.toMatch(/essay|bio|gender/);
@@ -211,6 +217,32 @@ describe("fetchApplicationRows", () => {
       expect(older.map(r => r.attendance)).toEqual([undefined, undefined, undefined, undefined]);
     } finally {
       fake.noAttendanceColumns = false;
+    }
+  });
+
+  it("adds hackers' own RSVP deadlines, and loads without them on a database from before them", async () => {
+    fake.tables.applications = [
+      application(1, { status: "accepted", rsvp_deadline: "2026-12-31T07:59:59+00:00" }),
+      application(2, { status: "accepted", rsvp_deadline: null }),
+    ];
+    fake.tables.attendees = [];
+    const rows = await fetchApplicationRows("event-1");
+    // null: everyone's deadline.
+    expect(rows.map(r => r.rsvpDeadline)).toEqual(["2026-12-31T07:59:59+00:00", null]);
+    const call = fake.calls.find(c => c.table === "applications" && c.select?.includes("rsvp_deadline"))!;
+    expect(call.select).toBe("id, rsvp_deadline");
+    expect(call.eq).toEqual([["event_id", "event-1"]]);
+    expect(call.not).toEqual(["rsvp_deadline", "is", null]);
+    expect(call.order).toEqual(["created_at", "id"]);
+
+    fake.noRsvpDeadlineColumn = true;
+    try {
+      const older = await fetchApplicationRows("event-1");
+      expect(older).toHaveLength(2);
+      // Unknown, so the drawer has no deadline control (not "everyone's deadline").
+      expect(older.map(r => r.rsvpDeadline)).toEqual([undefined, undefined]);
+    } finally {
+      fake.noRsvpDeadlineColumn = false;
     }
   });
 

@@ -7,7 +7,7 @@ import { MLH_EXPORT_COLUMNS, type MlhExportApp } from "./mlhExport";
 import { STATS_FIELDS, type StatsRow } from "./stats";
 import {
   PREVIEW_EVENT_ID, isPreview, previewApplication, previewMlhExport, previewQuota, previewRelease, previewRows, previewSendEmails,
-  previewSendPasses, previewSetTravel, previewStage,
+  previewSendPasses, previewSetRsvpDeadline, previewSetTravel, previewStage,
 } from "./preview";
 
 /** Everything ApplicationDetail shows, loaded for one application at a time. */
@@ -170,6 +170,37 @@ async function fetchAttendance(eventId: string): Promise<Map<string, { answer: A
   }
 }
 
+type RsvpDeadlineRow = { id: string; rsvp_deadline: string | null };
+
+/**
+ * Hackers' own RSVP deadlines (*_rsvp_deadline_override.sql), by application id;
+ * only the ones an organizer set. Null on a database from before the column (or
+ * if the read fails): the drawer then has no deadline control.
+ */
+async function fetchRsvpDeadlines(eventId: string): Promise<Map<string, string> | null> {
+  try {
+    const rows = await fetchAllPages<RsvpDeadlineRow>((from, to) =>
+      supabase.from("applications").select("id, rsvp_deadline")
+        .eq("event_id", eventId).not("rsvp_deadline", "is", null)
+        .order("created_at", { ascending: true }).order("id", { ascending: true }).range(from, to) as unknown as Page<RsvpDeadlineRow>);
+    return new Map(rows.flatMap(r => (r.rsvp_deadline ? [[r.id, r.rsvp_deadline] as const] : [])));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Gives one hacker their own RSVP deadline (an ISO time), or with null puts them
+ * back on everyone's (TIMELINE.rsvpDeadline). Returns their own deadline as saved
+ * (null: none). The database refuses mentors, judges and applications at other events.
+ */
+export async function setRsvpDeadline(eventId: string, id: string, deadline: string | null): Promise<string | null> {
+  if (isPreview()) return previewSetRsvpDeadline(id, deadline);
+  const { data, error } = await supabase.rpc("set_rsvp_deadline", { p_event_id: eventId, p_application_id: id, p_deadline: deadline });
+  if (error) throw error;
+  return (data as { rsvp_deadline: string | null } | null)?.rsvp_deadline ?? null;
+}
+
 /** What the MLH export needs for every hacker who agreed to share their data with MLH. */
 export async function fetchMlhExport(eventId: string): Promise<MlhExportApp[]> {
   if (isPreview()) return previewMlhExport();
@@ -196,7 +227,7 @@ const bySubmitted = (a: ListApplication, b: ListApplication) => {
  */
 export async function fetchApplicationRows(eventId: string): Promise<Row[]> {
   if (isPreview()) return previewRows();
-  const [apps, reviews, attendees, mlh, attendance, travel] = await Promise.all([
+  const [apps, reviews, attendees, mlh, attendance, travel, rsvpDeadlines] = await Promise.all([
     fetchAllPages<Omit<ListApplication, keyof Review>>((from, to) =>
       supabase.from("applications").select(LIST_COLUMNS).eq("event_id", eventId)
         .order("created_at", { ascending: true }).order("id", { ascending: true }).range(from, to) as unknown as Page<Omit<ListApplication, keyof Review>>),
@@ -209,6 +240,7 @@ export async function fetchApplicationRows(eventId: string): Promise<Row[]> {
     fetchMlhConsent(eventId),
     fetchAttendance(eventId),
     fetchTravel(eventId),
+    fetchRsvpDeadlines(eventId),
   ]);
   const roster = new Map(attendees.filter(a => a.application_id).map(a => [a.application_id!, a]));
   return apps.map(app => ({ ...app, ...(reviews.get(app.id) ?? NO_REVIEW) }) as ListApplication).sort(bySubmitted).map(app => {
@@ -220,6 +252,8 @@ export async function fetchApplicationRows(eventId: string): Promise<Row[]> {
       ...(attendance ? { attendance: attendance.get(app.id) ?? null } : {}),
       // null: off the list (UCSD or didn't ask, with no exception). Left off when the amounts couldn't be read.
       ...(travel ? { travel: travel.get(app.id) ?? null } : {}),
+      // null: everyone's deadline. Left off when they couldn't be read.
+      ...(rsvpDeadlines ? { rsvpDeadline: rsvpDeadlines.get(app.id) ?? null } : {}),
     };
   });
 }
