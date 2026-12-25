@@ -30,12 +30,13 @@ const URL_ = "https://yrxjhrrphhbmqejresvy.supabase.co/functions/v1/glasses-chec
 
 describe("deskCode", () => {
   it("reads a check-in code the way the desk types it", () => {
+    expect(deskCode(" dh27-ab-3f9a2c\n")).toBe("DH27-AB-3F9A2C");
     expect(deskCode(" dh27-h012\n")).toBe("DH27-H012");
     expect(deskCode("DH27-B004")).toBe("DH27-B004");
   });
 
   it("turns down any other QR code", () => {
-    for (const text of ["", "hello", "https://datahacks.ds3ucsd.com", "DH27 H012", "DH27-H012-X", `${URL_}#${KEY}`]) {
+    for (const text of ["", "hello", "https://datahacks.ds3ucsd.com", "DH27 H012", "DH27-H012-X", "DH27-AB-3F9A2C-1234", `${URL_}#${KEY}`]) {
       expect(deskCode(text)).toBeNull();
     }
   });

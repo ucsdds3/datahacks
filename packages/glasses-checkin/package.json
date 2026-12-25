@@ -10,9 +10,11 @@
     "pack": "mentra-miniapp pack"
   },
   "dependencies": {
-    "@mentra/miniapp": "3.4.1",
+    "@mentra/miniapp": "3.5.0",
+    "jsqr": "1.4.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "zxing-wasm": "^3.1.9"
   },
   "devDependencies": {
     "@mentra/miniapp-cli": "0.1.0-beta.2",
