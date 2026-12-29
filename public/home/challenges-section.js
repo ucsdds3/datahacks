@@ -9,10 +9,12 @@ const challenges = [
       {
         "place": "1st",
         "prizes": [
-          "$1,000 in Claude credits per team"
+          "$1,000 in Claude credits per team",
+          "Anthropic swag"
         ],
         "icons": [
-          "/home/redstone-icon.svg"
+          "/home/redstone-icon.svg",
+          "/home/diamond-chestplate.svg"
         ]
       }
     ],
@@ -156,6 +158,17 @@ const challenges = [
       }
     ],
     "icon": "/home/brick-BRp3D03X.webp"
+  },
+  {
+    "id": "bright-data",
+    "company": "Bright Data",
+    "title": "Best Use of Bright Data for Positive Impact",
+    "awards": [
+      { "place": "1st", "prizes": ["$200 Amazon gift card per team member"] },
+      { "place": "2nd", "prizes": ["$100 Amazon gift card per team member"] },
+      { "place": "3rd", "prizes": ["$50 Amazon gift card per team member"] }
+    ],
+    "icon": "/home/gift-DSel6h_j.webp"
   },
   {
     "id": "the-basement",
