@@ -9,10 +9,12 @@ const challenges = [
       {
         "place": "1st",
         "prizes": [
-          "$1,000 in Claude credits per team"
+          "$1,000 in Claude credits per team",
+          "Anthropic swag"
         ],
         "icons": [
-          "/home/redstone-icon.svg"
+          "/home/redstone-icon.svg",
+          "/home/diamond-chestplate.svg"
         ]
       }
     ],
