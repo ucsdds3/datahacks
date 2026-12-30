@@ -14,7 +14,7 @@
   padding: 0;
 }
 .sponsor-tier li {
-  width: min(calc(var(--size) * var(--weight)), var(--cap));
+  width: min(calc(var(--size) * var(--weight)), var(--cap), calc(var(--height) * var(--aspect, 99)));
   max-width: calc(50% - 18px);
 }
 .sponsor-tier a { display: grid; place-items: center; min-height: 44px; }
@@ -27,7 +27,7 @@
 .sponsor-tier-bronze, .sponsor-tier-bronze-lower {
   --size: 122px; --cap: 154px; --height: 50px;
 }
-.sponsor-tier-bronze-lower { margin-top: 24px; }
+.sponsor-tier-bronze-lower { margin-top: 24px; max-width: 1040px; }
 .sponsor-tier-partners, .sponsor-tier-food {
   --size: 112px; --cap: 148px; --height: 44px;
   gap: 17px 24px;
