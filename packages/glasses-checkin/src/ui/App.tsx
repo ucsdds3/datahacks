@@ -5,7 +5,7 @@ import type { Card, CardKind } from "../shared/card";
 import { BURST_DEFAULT, EXPOSURES, cleanRelay, exposureLabel, type Channels, type Connection, type Exposure, type Live, type PhotoSize, type Scan, type ScanMode, type State, ZOOMS, type Zoom } from "../shared/channels";
 import { HEARTBEAT_MS, RecentCodes } from "../shared/live";
 import { feedback, isMuted, setMuted, unlockAudio } from "./feedback";
-import { jsqrReader, makeReader, type QrReader } from "./reader";
+import { jsqrReader, makeReader, type QrReader, type Read } from "./reader";
 import { playWhep, type WhepSession } from "./whep";
 
 /** About 8 frames a second. */
@@ -223,8 +223,11 @@ function useLivePlayer(url: string | null, video: RefObject<HTMLVideoElement | n
   return [player, setPlayer];
 }
 
-/** Reads QR codes in the video about 8 times a second while `on`. `reading` is true while new frames arrive. */
-function useCodeReader(video: RefObject<HTMLVideoElement | null>, on: boolean, onText: (text: string) => void) {
+/**
+ * Reads QR codes in the video about 8 times a second while `on` (less often when a frame takes longer to read).
+ * `reading` is true while new frames arrive.
+ */
+function useCodeReader(video: RefObject<HTMLVideoElement | null>, on: boolean, onText: (read: Read) => void) {
   const reading = useRef(false);
   const latest = useRef(onText);
   latest.current = onText;
@@ -252,10 +255,10 @@ function useCodeReader(video: RefObject<HTMLVideoElement | null>, on: boolean, o
             size = `${v.videoWidth}x${v.videoHeight}`;
             console.log("[dh] ui: video size", size);
           }
-          const text = await reader.read(v);
+          const got = await reader.read(v);
           readMs = performance.now() - lastFrameAt;
           failures = 0;
-          if (text && !stopped) latest.current(text);
+          if (got && !stopped) latest.current(got);
         }
       } catch {
         // The phone's own detector failing again and again: use jsQR, as the desk does.
@@ -354,8 +357,18 @@ export function App() {
   const url = live.status === "live" ? live.url : null;
   const [player, setPlayer] = useLivePlayer(url, video);
 
-  const onText = (text: string) => {
+  const onText = (read: Read) => {
     const now = Date.now();
+    if ("printed" in read) {
+      // The printed code and name (OCR fallback). The server checks them in only if they're the same person.
+      const { code, name } = read.printed;
+      if (!seen.current.fresh(`${code}|${name.toUpperCase()}`, now)) return;
+      if (!usable(stateRef.current?.connection)) return show(localNotice("Not connected", "Pair the glasses first."), { local: true });
+      feedback("read");
+      mentra.send("code", { code, name });
+      return;
+    }
+    const { text } = read;
     if (pairingCode(text)) {
       if (seen.current.fresh(text, now)) {
         feedback("read");

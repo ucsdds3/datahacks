@@ -1,23 +1,25 @@
 /**
- * ZXing (zxing-cpp built to WebAssembly), the second reader beside jsQR. In a test with simulated 960x540 frames of
- * an overexposed pass at about 2 ft (2.2 to 2.6 pixels per square, dark squares lifted to 170 to 200 of 255), it read
- * three that jsQR missed (Mohak, 2026-12-20: passes at high brightness). Neither reads a code under a strong glare
- * stripe: the squares there are clipped to white. The .wasm file is served with the UI, not fetched from a CDN.
+ * ZXing (zxing-cpp built to WebAssembly, zxing-wasm, MIT; zxing-cpp is Apache-2.0), the main decoder. The pipeline
+ * (src/reader/pipeline.ts) hands it gray pictures: rectified, enlarged barcode boxes with different enhancements,
+ * or the whole frame. Reader options per kind of picture are in src/reader/zxing-options.ts. The .wasm file is
+ * served with the UI, not fetched from a CDN.
  */
 import wasmUrl from "zxing-wasm/reader/zxing_reader.wasm" with { type: "file" };
 import { prepareZXingModule, readBarcodes } from "zxing-wasm/reader";
+import { toRgba, type Gray } from "../reader/image";
+import type { ZxingOptions } from "../reader/pipeline";
+import { zxingOptions } from "../reader/zxing-options";
 
-export type ZxingRead = (image: ImageData) => Promise<string | null>;
+export type ZxingRead = (image: Gray, opts: ZxingOptions) => Promise<string | null>;
 
 export async function loadZxing(): Promise<ZxingRead> {
   await prepareZXingModule({
     overrides: { locateFile: (path: string, prefix: string) => (path.endsWith(".wasm") ? wasmUrl : prefix + path) },
     fireImmediately: true,
   });
-  return async (image) => {
-    // Aztec too: in a simulation (2026-12-21) a 15x15 Aztec drawn across the same width as our 21x21 QR read from
-    // farther away and on brighter screens. Being tried on test passes; jsQR reads QR only.
-    const results = await readBarcodes(image, { formats: ["QRCode", "Aztec"], tryHarder: true, maxNumberOfSymbols: 1 });
+  return async (image, opts) => {
+    // QR, and Aztec too: being tried on test passes (TESTING.md, "Aztec vs QR").
+    const results = await readBarcodes(new ImageData(toRgba(image), image.width, image.height), zxingOptions(opts));
     return results.find((r) => r.isValid)?.text || null;
   };
 }

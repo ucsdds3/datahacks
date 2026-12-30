@@ -8,3 +8,5 @@ build/
 # Local TLS files for the dev server: never commit (public repo).
 *.key
 *.crt
+.bench/
+.bench-explore.json
