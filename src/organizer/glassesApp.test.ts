@@ -26,10 +26,11 @@ describe("what the glasses say", () => {
   });
 
   it("says no, in red, for everything else", () => {
-    for (const status of ["unknown", "no_code", "not_a_code", "bad_key", "not_organizer", undefined, "something new"]) {
+    for (const status of ["unknown", "no_code", "not_a_code", "name_mismatch", "bad_key", "not_organizer", undefined, "something new"]) {
       expect(result({ status }).light).toBe("red");
     }
     expect(result({ status: "no_code" }).say).toBe("No QR code. Try again closer.");
+    expect(result({ status: "name_mismatch" }).say).toBe("The printed name doesn't match that code.");
     expect(result({ status: "bad_key" }).say).toMatch(/aren't connected/);
     expect(result({ error: "Couldn't check them in. Try again.", code: "check_in_failed" }).say).toBe("Couldn't check them in. Try again.");
   });

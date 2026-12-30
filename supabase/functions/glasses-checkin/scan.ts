@@ -117,3 +117,33 @@ export const isGlassesKey = (key: string | null | undefined): key is string => !
 
 /** A scan id: the glasses send a new one per photo and the same one on a retry. */
 export const isScanId = (id: string | null | undefined): id is string => !!id && /^[A-Za-z0-9-]{8,64}$/.test(id);
+
+/** A name as it compares: accents dropped, letters only, upper case, no spaces (OCR often merges or splits words). */
+export function nameLetters(name: string): string {
+  return name.normalize("NFKD").replace(/\p{M}/gu, "").toUpperCase().replace(/[^A-Z]/g, "");
+}
+
+/** Edit distance (insertions, deletions, substitutions). */
+export function editDistance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = row;
+  }
+  return prev[b.length];
+}
+
+/**
+ * Whether a name read off a pass (OCR) is the roster's name for that code. At most one letter wrong per 8, so a
+ * small OCR slip still matches but someone else's name doesn't. A name the wallet cut short ("Alexandria Ocas…")
+ * matches the start of the roster name, from 8 letters. Fewer than 3 letters never match.
+ */
+export function nameMatches(roster: string, seen: string): boolean {
+  const a = nameLetters(roster);
+  const b = nameLetters(seen);
+  if (b.length < 3 || a.length < 3) return false;
+  const cut = /(…|\.\.\.)\s*$/.test(seen.trim());
+  const target = cut && b.length >= 8 && b.length < a.length ? a.slice(0, b.length) : a;
+  return editDistance(target, b) <= Math.floor(target.length / 8);
+}

@@ -115,8 +115,11 @@ export interface Channels {
   "wake": Record<string, never>;
   /** Take `count` photos back to back (default 20), with a preview each when `preview` is set, and time them. */
   "burst": { count?: number; preview?: boolean };
-  /** A check-in code the screen read in the live stream. */
-  "code": { code: string };
+  /**
+   * A check-in code the screen read in the live stream. With `name`, the code and name were read off the pass's
+   * printed text (OCR, after no barcode read): the server checks in only if they're the same person on the roster.
+   */
+  "code": { code: string; name?: string };
   /** Every second while the screen is reading the stream. */
   "heartbeat": { reading: boolean };
   /** The screen's Start / Stop. */

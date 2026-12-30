@@ -708,7 +708,8 @@ registerMiniapp<Channels>(async session => {
       }
       return tell(await pair(p));
     }
-    if (a.status === "no_code" || a.status === "not_a_code") {
+    // A printed code and name that don't match (OCR) stay quiet too: the next frames try again.
+    if (a.status === "no_code" || a.status === "not_a_code" || a.status === "name_mismatch") {
       if (from === "button") tell(outcome(a));
       return;
     }
@@ -731,13 +732,16 @@ registerMiniapp<Channels>(async session => {
 
   // ---------- Codes the screen read ----------
 
-  session.ui.on("code", async ({ code: text }) => {
+  session.ui.on("code", async ({ code: text, name }) => {
     const code = deskCode(text);
-    if (!code || !usable() || !recent.fresh(code, Date.now())) return;
+    // A printed read counts per code and name, so a misread name doesn't hold up the corrected one for 10 s.
+    const printed = typeof name === "string" ? `${code}|${name.trim().toUpperCase()}` : null;
+    if (!code || !usable() || !recent.fresh(printed ?? code, Date.now())) return;
     pending++;
     push();
     try {
-      const answer = await post(JSON.stringify({ code }), "application/json", newScanId());
+      const body = typeof name === "string" && name.trim() ? { code, name: name.trim() } : { code };
+      const answer = await post(JSON.stringify(body), "application/json", newScanId());
       if (!answer) return tell(OFFLINE);
       await handle(answer, "screen");
     } finally {
