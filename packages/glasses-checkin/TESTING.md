@@ -150,8 +150,8 @@ Low brightness read easily.
 
 ## Reader
 
-On iPhone the phone reads every frame it can. ZXing (zxing-wasm 3.1.9, MIT) and
-jsQR take turns:
+The rounds above used the reader of the time: ZXing and jsQR taking turns, one
+view of the frame each.
 
 1. ZXing on the whole frame.
 2. jsQR on its next view.
@@ -160,11 +160,23 @@ jsQR take turns:
 5. ZXing on the middle, enlarged and darkened.
 6. jsQR on its next view.
 
-- **ZXing's file** (about 960 KB) ships with the app and doesn't come from a CDN.
-- **If ZXing doesn't load** within 8 s, jsQR reads alone.
-- **Android** uses the phone's own detector when it has one.
+**December 29: replaced by the pipeline in `src/reader`.** It finds the white
+barcode box, rectifies and enlarges it, and tries a fixed set of enhancements
+with ZXing and jsQR. A code counts once two frames agree. There's also a
+printed-code fallback (OCR). See the README's [Reader](README.md#reader)
+section. `tools/bench` compares the two on synthetic passes; the results are
+in [tools/bench/README.md](tools/bench/README.md). The new reader hasn't been
+tried on the glasses yet.
 
-### Offline checks behind these choices
+- **The files ship with the app, nothing comes from a CDN:**
+  - ZXing, about 960 KB.
+  - Tesseract.js for the fallback, about 7 MB. It loads only the first time
+    the fallback runs.
+- **If ZXing doesn't load** within 8 s, the pipeline runs with jsQR alone.
+- **Android** uses the phone's own detector when it has one. Two frames must
+  agree there too. There's no OCR fallback on Android.
+
+### Earlier offline checks (behind the old reader)
 
 - **Washed-out frames.** Simulated 960x540 frames of an overexposed pass at
   about 2 ft (2.2 to 3.6 pixels per square), with the dark squares lifted to
@@ -234,6 +246,13 @@ Apple's Aztec generator, but nobody has checked that Wallet uses it.
 5. Reissue passes already sent.
 
 ## Not tested yet
+
+- **The new reader (December 29) on the glasses.** Run the scan test again
+  with `tools/phone-passes.html` and compare it with round 3.
+- **The printed-code fallback on the glasses:**
+  - how close the pass has to be;
+  - whether Tesseract.js's Web Worker runs in the Mentra WebView. The phone
+    logs `[dh] ui: OCR didn't load` if it doesn't.
 
 - **5 fps instead of 10.** At the same bitrate each frame gets more data, and
   the stream may hold 1280x720 more often.

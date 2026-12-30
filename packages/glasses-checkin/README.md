@@ -52,9 +52,43 @@ seconds.
   read in memory and never stored. Answers are listed at the top of `index.ts`.
 - **This app**: the background (`src/background`) runs the stream, sends codes
   to the function, and handles the button, speaker and light; the phone screen
-  (`src/ui`) plays the stream (`whep.ts`), reads codes in it (`reader.ts`, the
-  phone's own detector or jsQR, like the desk), and shows the result card,
+  (`src/ui`) plays the stream (`whep.ts`), reads codes in it (`reader.ts`), and shows the result card,
   recent scans and pairing. `src/shared/live.ts` has the timing both use.
+
+## Reader
+
+On iPhone the screen reads each frame with the pipeline in `src/reader`
+(Android uses the phone's own BarcodeDetector):
+
+1. **Find the barcode box.** The white box around the code is the brightest
+   patch in the frame (`locate.ts`). On a light pass, where box and card clip
+   to the same white, it looks for the densest dark texture instead.
+2. **Rectify and enlarge it** to about 8 pixels a module (perspective
+   corrected, bicubic).
+3. **Try a few enhancements** with ZXing (zxing-wasm), then jsQR, in a fixed
+   order, within 60 ms a frame (`pipeline.ts`):
+   - gamma 3 plus a contrast stretch;
+   - a stretch alone;
+   - a threshold just under the code's white, for blown-out screens;
+   - the box as it is;
+   - gamma 6;
+   - gamma 3 with ZXing's global-histogram binarizer;
+   - jsQR;
+   - Sauvola's adaptive threshold.
+
+   With no box in view, it reads the whole frame and its middle, as before.
+4. **Two frames must agree** before a code counts (`agree.ts`).
+5. **Printed-code fallback.** If a pass has been in view for 3 s with no
+   barcode read, Tesseract.js reads the printed NAME and CODE fields
+   (`printed.ts`, `src/ui/ocr.ts`). The phone sends `{ code, name }`. The
+   function checks the person in only if that name is the roster's name for
+   that code; otherwise nothing happens.
+
+   This only works close up. At 2 ft the printed text is 2 to 3 pixels tall
+   in a 1280x720 frame, too small to read. At about 9 inches it reads.
+
+`tools/bench` has the synthetic benchmark behind these choices. Its
+[README](tools/bench/README.md) has the results.
 
 ## Try it on your glasses
 
@@ -64,14 +98,13 @@ your computer.
 ```sh
 cd packages/glasses-checkin
 bun install
-bun run release        # builds, then shows a QR code
+./node_modules/.bin/mentra-miniapp dev --qr-output /tmp/glasses-qr.png   # builds, serves, reloads on changes
 ```
 
-(Before `release` is in `package.json`, run `./node_modules/.bin/mentra-miniapp release`.)
-
 In the Mentra app: **Settings → Miniapp Developer Settings → Scan Miniapp QR
-Code**, and scan it. The app stays installed after you close the terminal. For
-live reload while changing the code, use `bun run dev` instead.
+Code**, and scan the QR code (in the terminal, or open `/tmp/glasses-qr.png`).
+Keep the terminal running: the app loads from your computer. For an install
+that stays after you close the terminal, use `bun run release` instead.
 
 Then pair the glasses: in the console, **Day of → Glasses → Add glasses**, look
 at the pairing code with the glasses and press the button (or copy the code and
