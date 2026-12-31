@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabaseClient";
 import { currentEventId } from "@/portal/event";
-import { formatPacificDay } from "@/lib/pacificTime";
+import { EVENT_TIME_ZONE, formatPacificDay } from "@/lib/pacificTime";
 import { GENERAL_CONTACT_EMAIL, SCHEDULE, TIMELINE, type PortalRole } from "./config";
 
 /**
@@ -18,7 +18,9 @@ import { GENERAL_CONTACT_EMAIL, SCHEDULE, TIMELINE, type PortalRole } from "./co
  * make it" is final here and changing it back means emailing us. A first answer
  * is still taken after the deadline. A hacker an organizer gave their own
  * deadline (applications.rsvp_deadline, *_rsvp_deadline_override.sql) sees and
- * gets that one instead; everyone else has TIMELINE.rsvpDeadline.
+ * gets that one instead; everyone else has TIMELINE.rsvpDeadline. Their own
+ * deadline is a hard cutoff (*_rsvp_hard_cutoff.sql): past it, someone who
+ * never answered can't say they're coming, and the card says the spot is gone.
  *
  * Mentors and judges ("Are you still coming to judge?", through
  * set_staff_attendance): the same card with no deadline, so they can change
@@ -124,6 +126,19 @@ export default function AttendanceCard({ role = "hacker", preview = false }: { r
   const deadline = ownDeadline ? new Date(ownDeadline) : TIMELINE.rsvpDeadline;
   const deadlineDay = formatPacificDay(deadline);
   const canChange = !!staff || Date.now() <= deadline.getTime();
+  // Only a deadline of their own is a hard cutoff for a first answer (the database enforces it too).
+  const closed = !!ownDeadline && !canChange && answer === null;
+  const deadlineTime = deadline.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: EVENT_TIME_ZONE });
+
+  if (closed) {
+    return (
+      <section className="sp-card sp-attendance" data-attendance="closed" aria-labelledby="sp-attendance-heading">
+        <h2 id="sp-attendance-heading">RSVPs are closed</h2>
+        <p role="status">The deadline to tell us you're coming was {deadlineDay}, so your spot has gone to someone on the waitlist.</p>
+        <p>Think this is a mistake? Email <a href={`mailto:${GENERAL_CONTACT_EMAIL}`}>{GENERAL_CONTACT_EMAIL}</a>.</p>
+      </section>
+    );
+  }
 
   if (answer === "declined") {
     return (
@@ -177,7 +192,9 @@ export default function AttendanceCard({ role = "hacker", preview = false }: { r
         </>
       ) : (
         <>
-          {staff ? <p>{staff.when}</p> : <p>Please let us know by {deadlineDay}.</p>}
+          {staff ? <p>{staff.when}</p> : ownDeadline ? (
+            <p>Please let us know by {deadlineDay}, {deadlineTime} PT. After that, RSVPs close and your spot goes to someone on the waitlist.</p>
+          ) : <p>Please let us know by {deadlineDay}.</p>}
           {role === "hybrid" && <p>Can only make one of the days? Email <a href={`mailto:${GENERAL_CONTACT_EMAIL}`}>{GENERAL_CONTACT_EMAIL}</a>.</p>}
           <div className="sp-attendance-actions">
             <button type="button" className="sp-button primary" disabled={saving} onClick={() => mutation.mutate("confirmed")}>

@@ -194,9 +194,28 @@ select pg_temp.expect('cleared, they''re back on the global deadline',
   pg_temp.set_deadline(:org, :'ev', :late, null)::jsonb ->> 'id', '%-%');
 select pg_temp.expect('which is still open', pg_temp.rsvp(:late, 'confirmed'), 'confirmed');
 
--- Their deadline is soft for a first answer, like the global one.
+-- Their own deadline is a hard cutoff for a first "coming" (*_rsvp_hard_cutoff.sql).
 update applications set attendance = null, attendance_at = null where id = pg_temp.app(:late);
 select pg_temp.expect('given a deadline that has passed',
   pg_temp.set_deadline(:org, :'ev', :late, (now() - interval '1 day')::text)::jsonb ->> 'id', '%-%');
-select pg_temp.expect('a first answer is still taken', pg_temp.rsvp(:late, 'confirmed'), 'confirmed');
+select pg_temp.expect('no answer by then: coming is refused',
+  pg_temp.rsvp(:late, 'confirmed'), 'P0001: The RSVP deadline has passed, so your spot has gone to someone on the waitlist.');
+select pg_temp.expect('and nothing is saved',
+  (select coalesce(attendance, 'none') from applications where id = pg_temp.app(:late)), 'none');
+select pg_temp.expect('can''t make it is still taken', pg_temp.rsvp(:late, 'declined'), 'declined');
+
+update applications set attendance = null, attendance_at = null where id = pg_temp.app(:late);
+select pg_temp.expect('before their deadline, a first answer is taken',
+  pg_temp.set_deadline(:org, :'ev', :late, (now() + interval '1 day')::text)::jsonb ->> 'id', '%-%');
+select pg_temp.expect('coming', pg_temp.rsvp(:late, 'confirmed'), 'confirmed');
+select pg_temp.expect('once the deadline passes, someone who said coming keeps it',
+  pg_temp.set_deadline(:org, :'ev', :late, (now() - interval '1 day')::text)::jsonb ->> 'id', '%-%');
+select pg_temp.expect('saying it again is fine', pg_temp.rsvp(:late, 'confirmed'), 'confirmed');
 select pg_temp.expect('and coming can still become can''t make it', pg_temp.rsvp(:late, 'declined'), 'declined');
+
+-- On the global deadline (no deadline of their own), a first answer stays soft.
+update applications set attendance = null, attendance_at = null where id = pg_temp.app(:usual);
+create or replace function public.attendance_change_deadline() returns timestamptz language sql immutable set search_path to ''
+as $f$ select now() - interval '1 day' $f$;
+select pg_temp.expect('past the global deadline, someone without their own can still say coming',
+  pg_temp.rsvp(:usual, 'confirmed'), 'confirmed');
