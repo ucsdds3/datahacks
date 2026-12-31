@@ -109,6 +109,13 @@ const travelBucket = (r: Row): TravelFilter => {
   return TRAVEL_CHOICES.includes(amount) ? `${amount}` : "other";
 };
 
+/**
+ * Released or not (isStaged, as in the tab's "N not released" count and the
+ * row's badge). Only the decision tabs can hold a staged decision.
+ */
+type ReleasedFilter = "all" | "released" | "not-released";
+const RELEASE_TABS: readonly View[] = ["accepted", "waitlisted", "rejected"];
+
 const TABLE_SLUG: Record<Kind, string> = { hacker: "hackers", staff: "mentors-judges" };
 
 export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses, mlhOn = false, eventId }: {
@@ -137,6 +144,10 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
   const travelOn = kind === "hacker" && hasTravel(rows);
   const [travelFilter, setTravelFilter] = useState<TravelFilter>("all");
   const travelFiltered = travelOn && travelFilter !== "all";
+  // Both tables, on the decision tabs.
+  const releasedOn = RELEASE_TABS.includes(tab);
+  const [releasedFilter, setReleasedFilter] = useState<ReleasedFilter>("all");
+  const releasedFiltered = releasedOn && releasedFilter !== "all";
   // Hackers only: show everyone, UCSD students, or students from other schools. The tab counts follow it.
   const schoolOn = kind === "hacker";
   const [school, setSchool] = useState<SchoolScope>("all");
@@ -174,8 +185,9 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
       && (!mlh || mlhFilter === "all" || (mlhFilter === "agreed") === mlhAgreed(r))
       && (!attendanceFiltered || attendanceOf(r) === attendanceFilter)
       && (!travelFiltered || travelBucket(r) === travelFilter)
+      && (!releasedFiltered || isStaged(r) === (releasedFilter === "not-released"))
       && (!q || [fullName(r), r.email, r.phone, r.school, r.organization].some(v => v?.toLowerCase().includes(q))));
-  }, [scoped, tab, query, mlh, mlhFilter, attendanceFiltered, attendanceFilter, travelFiltered, travelFilter]);
+  }, [scoped, tab, query, mlh, mlhFilter, attendanceFiltered, attendanceFilter, travelFiltered, travelFilter, releasedFiltered, releasedFilter]);
   // How many in this tab are at each amount, for the filter's labels.
   const travelTally = useMemo(() => {
     const tally = new Map<TravelFilter, number>();
@@ -331,6 +343,16 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
               ))}
             </div>
           )}
+          {releasedOn && (
+            <label className="og-mlh-filter">
+              <span>Released</span>
+              <select value={releasedFilter} onChange={e => { setReleasedFilter(e.target.value as ReleasedFilter); setSelected(new Set()); }}>
+                <option value="all">All</option>
+                <option value="released">Released</option>
+                <option value="not-released">Not released</option>
+              </select>
+            </label>
+          )}
           {attendanceOn && tab === "accepted" && (
             <label className="og-attendance-filter">
               <span>Coming?</span>
@@ -400,7 +422,7 @@ export default function ApplicationsTable({ kind, rows, onChanged, onSendPasses,
       )}
 
       {visible.length === 0 ? (
-        <p className="og-empty">{query || (mlh && mlhFilter !== "all") || attendanceFiltered || travelFiltered || school !== "all" ? "Nobody matches that search." : tab === "draft" ? "No drafts." : `No ${VIEW_LABEL[tab].toLowerCase()} applications yet.`}</p>
+        <p className="og-empty">{query || (mlh && mlhFilter !== "all") || attendanceFiltered || travelFiltered || releasedFiltered || school !== "all" ? "Nobody matches that search." : tab === "draft" ? "No drafts." : `No ${VIEW_LABEL[tab].toLowerCase()} applications yet.`}</p>
       ) : (
         <div className="sp-table-wrap">
           <table className="sp-table og-table">

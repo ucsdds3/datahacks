@@ -416,7 +416,7 @@ describe("ApplicationsTable accepted tab", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Accepted/ }));
     const headers = screen.getAllByRole("columnheader").map(h => h.textContent);
     expect(headers.slice(1, 3)).toEqual(["Name", "Release"]);
-    expect(screen.getAllByText("Not released")).toHaveLength(2);
+    expect(screen.getAllByText("Not released", { selector: ".og-badge" })).toHaveLength(2);
   });
 
   it("offers Send pass for someone picked to accept, so the Passes page can say why there's no code", () => {
