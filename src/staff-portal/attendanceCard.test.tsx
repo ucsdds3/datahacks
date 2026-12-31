@@ -313,6 +313,7 @@ describe("AttendanceCard for a hacker with their own RSVP deadline", () => {
   const OWN = "2026-12-31T07:59:59+00:00";
 
   it("asks them by their date, not everyone's", async () => {
+    at("2026-12-30T12:00:00-08:00");
     fake.rsvpDeadline = OWN;
     wrap(<AttendanceCard />);
     expect(await screen.findByText("Please let us know by Wednesday, December 30, 11:59 PM PT. After that, RSVPs close and your spot goes to someone on the waitlist.")).toBeTruthy();
