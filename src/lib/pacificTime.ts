@@ -10,7 +10,7 @@ export const formatPacificDate = (
   options: Intl.DateTimeFormatOptions = { month: "long", day: "numeric", year: "numeric" },
 ) => new Date(value).toLocaleDateString("en-US", { ...options, timeZone: EVENT_TIME_ZONE });
 
-/** "Wednesday, December 23": a day as the RSVP deadline is stated on the portal and in the console. */
+/** "Wednesday, January 6": a day as the RSVP deadline is stated on the portal and in the console. */
 export const formatPacificDay = (value: Date | string) => formatPacificDate(value, { weekday: "long", month: "long", day: "numeric" });
 
 const numberParts = (at: Date, options: Intl.DateTimeFormatOptions) => {
@@ -18,7 +18,7 @@ const numberParts = (at: Date, options: Intl.DateTimeFormatOptions) => {
   return (type: Intl.DateTimeFormatPartTypes) => Number(parts.find(p => p.type === type)?.value);
 };
 
-/** "2026-12-23": the Pacific calendar day a moment falls on, as a date input takes it. */
+/** "2027-01-06": the Pacific calendar day a moment falls on, as a date input takes it. */
 export function pacificDateInput(value: Date | string): string {
   const get = numberParts(new Date(value), { year: "numeric", month: "numeric", day: "numeric" });
   return `${get("year")}-${String(get("month")).padStart(2, "0")}-${String(get("day")).padStart(2, "0")}`;

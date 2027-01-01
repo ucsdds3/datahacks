@@ -86,7 +86,7 @@ describe("AttendanceCard", () => {
   it("reads the applicant's own hacker application and asks", async () => {
     wrap(<AttendanceCard />);
     expect(await screen.findByRole("heading", { name: "Are you coming to DataHacks?" })).toBeTruthy();
-    expect(screen.getByText("Please let us know by Wednesday, December 23.")).toBeTruthy();
+    expect(screen.getByText("Please let us know by Wednesday, January 6.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "I'll be there" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "I can't make it" })).toBeTruthy();
     expect(fake.eq).toEqual([["user_id", "user-1"], ["event_id", "event-1"], ["applicant_type", "hacker"]]);
@@ -112,7 +112,7 @@ describe("AttendanceCard", () => {
     wrap(<AttendanceCard />);
     fireEvent.click(await button("I can't make it"));
     expect(screen.getByRole("heading", { name: "Can't make it?" })).toBeTruthy();
-    const question = screen.getByText("Are you sure? You can change your answer until Wednesday, December 23. After that, email info@ds3.club.");
+    const question = screen.getByText("Are you sure? You can change your answer until Wednesday, January 6. After that, email info@ds3.club.");
     await waitFor(() => expect(document.activeElement).toBe(question));
     expect(fake.rpcCalls).toHaveLength(0);
 
@@ -141,7 +141,7 @@ describe("AttendanceCard", () => {
     at("2026-12-20T12:00:00-08:00");
     fake.attendance = "declined";
     wrap(<AttendanceCard />);
-    expect(await screen.findByText("You can change your answer until Wednesday, December 23.")).toBeTruthy();
+    expect(await screen.findByText("You can change your answer until Wednesday, January 6.")).toBeTruthy();
     expect(screen.queryByText(/Changed your mind\? Email/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "I'll be there after all" }));
     expect(await screen.findByText("You told us you'll be there.")).toBeTruthy();
@@ -151,7 +151,7 @@ describe("AttendanceCard", () => {
   it("after the deadline a decline is final here: no buttons, and how to reach us", async () => {
     fake.attendance = "declined";
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-24T00:00:01-08:00"));
+    vi.setSystemTime(new Date("2027-01-07T00:00:01-08:00"));
     onTestFinished(() => { vi.useRealTimers(); });
     wrap(<AttendanceCard />);
     expect(await screen.findByRole("heading", { name: "Thanks for letting us know" })).toBeTruthy();
@@ -177,7 +177,7 @@ describe("AttendanceCard", () => {
     vi.setSystemTime(new Date("2027-01-10T12:00:00-08:00"));
     try {
       wrap(<AttendanceCard />);
-      expect(await screen.findByText("Please let us know by Wednesday, December 23.")).toBeTruthy();
+      expect(await screen.findByText("Please let us know by Wednesday, January 6.")).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "I'll be there" }));
       expect(await screen.findByText("You told us you'll be there.")).toBeTruthy();
       expect(fake.rpcCalls[0].args).toEqual({ p_event_id: "event-1", p_attendance: "confirmed" });
@@ -309,29 +309,29 @@ describe("AttendanceCard for mentors and judges", () => {
 });
 
 describe("AttendanceCard for a hacker with their own RSVP deadline", () => {
-  // Wednesday, December 30, 11:59:59 PM Pacific, as the database returns it (applications.rsvp_deadline).
-  const OWN = "2026-12-31T07:59:59+00:00";
+  // Wednesday, January 13, 11:59:59 PM Pacific (a week after everyone's), as the database returns it (applications.rsvp_deadline).
+  const OWN = "2027-01-14T07:59:59+00:00";
 
   it("asks them by their date, not everyone's", async () => {
-    at("2026-12-30T12:00:00-08:00");
+    at("2027-01-13T12:00:00-08:00");
     fake.rsvpDeadline = OWN;
     wrap(<AttendanceCard />);
-    expect(await screen.findByText("Please let us know by Wednesday, December 30, 11:59 PM PT. After that, RSVPs close and your spot goes to someone on the waitlist.")).toBeTruthy();
-    expect(screen.queryByText(/December 23/)).toBeNull();
+    expect(await screen.findByText("Please let us know by Wednesday, January 13, 11:59 PM PT. After that, RSVPs close and your spot goes to someone on the waitlist.")).toBeTruthy();
+    expect(screen.queryByText(/January 6/)).toBeNull();
   });
 
   it("after their own deadline with no answer, RSVPs are closed and the spot is gone", async () => {
-    at("2026-12-31T00:00:01-08:00");
+    at("2027-01-14T00:00:01-08:00");
     fake.rsvpDeadline = OWN;
     wrap(<AttendanceCard />);
     expect(await screen.findByRole("heading", { name: "RSVPs are closed" })).toBeTruthy();
-    expect(screen.getByText("The deadline to tell us you're coming was Wednesday, December 30, so your spot has gone to someone on the waitlist.")).toBeTruthy();
+    expect(screen.getByText("The deadline to tell us you're coming was Wednesday, January 13, so your spot has gone to someone on the waitlist.")).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByRole("link", { name: GENERAL_CONTACT_EMAIL })).toBeTruthy();
   });
 
   it("up to the last second of their deadline, they can still say they're coming", async () => {
-    at("2026-12-30T23:59:58-08:00");
+    at("2027-01-13T23:59:58-08:00");
     fake.rsvpDeadline = OWN;
     wrap(<AttendanceCard />);
     fireEvent.click(await button("I'll be there"));
@@ -339,7 +339,7 @@ describe("AttendanceCard for a hacker with their own RSVP deadline", () => {
   });
 
   it("someone who said they're coming keeps their spot after the deadline", async () => {
-    at("2026-12-31T00:00:01-08:00");
+    at("2027-01-14T00:00:01-08:00");
     fake.attendance = "confirmed";
     fake.rsvpDeadline = OWN;
     wrap(<AttendanceCard />);
@@ -348,18 +348,18 @@ describe("AttendanceCard for a hacker with their own RSVP deadline", () => {
   });
 
   it("someone on everyone's deadline with no answer still sees the buttons after it (only their own date is a cutoff)", async () => {
-    at("2026-12-27T12:00:00-08:00");
+    at("2027-01-10T12:00:00-08:00");
     wrap(<AttendanceCard />);
-    expect(await screen.findByText("Please let us know by Wednesday, December 23.")).toBeTruthy();
+    expect(await screen.findByText("Please let us know by Wednesday, January 6.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "I'll be there" })).toBeTruthy();
   });
 
   it("past everyone's deadline, someone who declined can still switch back until theirs", async () => {
-    at("2026-12-27T12:00:00-08:00");
+    at("2027-01-10T12:00:00-08:00");
     fake.attendance = "declined";
     fake.rsvpDeadline = OWN;
     wrap(<AttendanceCard />);
-    expect(await screen.findByText("You can change your answer until Wednesday, December 30.")).toBeTruthy();
+    expect(await screen.findByText("You can change your answer until Wednesday, January 13.")).toBeTruthy();
     expect(screen.queryByText(/Changed your mind\? Email/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "I'll be there after all" }));
     expect(await screen.findByText("You told us you'll be there.")).toBeTruthy();
@@ -367,19 +367,19 @@ describe("AttendanceCard for a hacker with their own RSVP deadline", () => {
   });
 
   it("the are-you-sure question gives their date, and it stays after they answer", async () => {
-    at("2026-12-27T12:00:00-08:00");
+    at("2027-01-10T12:00:00-08:00");
     fake.attendance = "confirmed";
     fake.rsvpDeadline = OWN;
     wrap(<AttendanceCard />);
     fireEvent.click(await button("I can't make it"));
-    expect(screen.getByText(`Are you sure? You can change your answer until Wednesday, December 30. After that, email ${GENERAL_CONTACT_EMAIL}.`)).toBeTruthy();
+    expect(screen.getByText(`Are you sure? You can change your answer until Wednesday, January 13. After that, email ${GENERAL_CONTACT_EMAIL}.`)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Yes, I can't make it" }));
-    expect(await screen.findByText("You can change your answer until Wednesday, December 30.")).toBeTruthy();
+    expect(await screen.findByText("You can change your answer until Wednesday, January 13.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "I'll be there after all" })).toBeTruthy();
   });
 
   it("after their own deadline a decline is final here", async () => {
-    at("2026-12-31T00:00:01-08:00");
+    at("2027-01-14T00:00:01-08:00");
     fake.attendance = "declined";
     fake.rsvpDeadline = OWN;
     wrap(<AttendanceCard />);
@@ -389,7 +389,7 @@ describe("AttendanceCard for a hacker with their own RSVP deadline", () => {
   });
 
   it("at the same moment, someone without one is past everyone's deadline", async () => {
-    at("2026-12-27T12:00:00-08:00");
+    at("2027-01-10T12:00:00-08:00");
     fake.attendance = "declined";
     wrap(<AttendanceCard />);
     expect(await screen.findByText(/Changed your mind\? Email/)).toBeTruthy();
@@ -399,7 +399,7 @@ describe("AttendanceCard for a hacker with their own RSVP deadline", () => {
   it("on a database from before the column, the card still shows, with everyone's deadline", async () => {
     fake.noDeadlineColumn = true;
     wrap(<AttendanceCard />);
-    expect(await screen.findByText("Please let us know by Wednesday, December 23.")).toBeTruthy();
+    expect(await screen.findByText("Please let us know by Wednesday, January 6.")).toBeTruthy();
     expect(fake.selects).toEqual(["attendance, rsvp_deadline", "attendance"]);
   });
 
