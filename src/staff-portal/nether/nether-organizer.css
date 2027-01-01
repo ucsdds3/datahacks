@@ -1297,3 +1297,6 @@
 .sp-root.og-root.og-nether .og-travel :is(select, input):focus-visible { outline: 2px solid transparent; border-color: var(--nether-lava); box-shadow: 0 0 0 1px var(--nether-lava); }
 .sp-root.og-root.og-nether .og-travel :is(select, input):disabled { opacity: 0.6; cursor: default; }
 .sp-root.og-root.og-nether .og-travel .og-hint { color: var(--nether-muted); }
+
+/* The organizer's waiver banner sits between the title bar and the page: it never scrolls or shrinks. */
+.sp-root.og-root.og-nether .og-main > .og-waiver-banner { flex: none; overflow: visible; margin: 0 0 12px; }

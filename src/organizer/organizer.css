@@ -565,3 +565,19 @@ label.og-pass-row:hover, .og-pass-row.selected { background: #dfe6cf; }
 .og-hw-person dd { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .og-hw-toolbar { margin-bottom: 10px; flex-wrap: wrap; }
 .og-hw-table td small { opacity: 0.75; }
+
+/* The team's waivers: the organizer banner on every console page until theirs is on file, and the Team card on Waivers. */
+.og-waiver-banner { align-items: center; flex-wrap: wrap; margin: 0 0 14px; }
+.og-waiver-banner p { margin: 0; }
+.og-waiver-banner .og-waiver-banner-sign { margin-left: auto; }
+.og-waiver-signed { display: inline-flex; align-items: center; gap: 6px; }
+.og-add-volunteer { margin: 12px 0 4px; }
+.og-team-name { display: block; }
+.og-add-volunteer label > span { display: inline-flex; align-items: center; gap: 6px; }
+.og-add-volunteer .og-info { vertical-align: middle; }
+.og-team-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.og-team-actions .og-mark-signed { display: inline-flex; align-items: center; gap: 5px; }
+@media (max-width: 640px) {
+  .og-team-actions { justify-content: flex-start; }
+  .og-waiver-banner .og-waiver-banner-sign { margin-left: 0; flex-basis: 100%; justify-content: center; }
+}

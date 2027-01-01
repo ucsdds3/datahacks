@@ -21,8 +21,9 @@ the fallback.
 Only a notice that Gmail verified as sent by docusign.net (DKIM or SPF pass),
 whose subject starts with "Completed:" and ends with `(email)`. UC San Diego's mail filter rewrites links, which breaks DKIM, so the check that passes in practice is Gmail's SPF result for a docusign.net envelope sender. The email
 is the one DocuSign verified by code before signing. The portal records it only
-when exactly one accepted person at the event uses that email (application or
-login email). Anything else gets the Gmail label `dh-waiver/needs-review`;
+when exactly one account at the event uses that email: an accepted person
+(application or login email) or an organizer (login email). With no account,
+a volunteer on the event's list, then a walk-in, is the fallback. Anything else gets the Gmail label `dh-waiver/needs-review`;
 recorded ones get `dh-waiver/recorded`.
 
 ## Set up
@@ -41,3 +42,25 @@ recorded ones get `dh-waiver/recorded`.
 (`waiver_inbox_keys`), so the hash in the migration is safe to publish. To
 rotate: make a new token, replace the row with its hash, update the script
 property.
+
+## The team: organizers and volunteers
+
+Organizers sign the same PowerForm from the banner at the top of the organizer
+console, which stays until their waiver is on file. The link fills in their
+Google name and login email, with no `datahacks_id` (they have no application),
+so the completion email is matched by that login email
+(migration `*_team_waivers.sql`).
+
+Volunteers don't get the console. An organizer adds them in Console > Waivers >
+Team (email and name), which gives them nothing but a place on that list, then
+sends each one their own link (Copy link). It fills in their name and email; the
+completion email is matched to their row by that email, so they have to sign
+with it (DocuSign checks it by code). No portal account is needed.
+
+The Team card lists both with their waivers. An organizer can mark a teammate
+signed after seeing their DocuSign completion email, but never themselves. The
+CSV import covers applicants only.
+
+A notice that arrived before the team was matched carries the
+`dh-waiver/needs-review` label and is skipped from then on. Remove the label
+from that thread and the script records it within a minute.

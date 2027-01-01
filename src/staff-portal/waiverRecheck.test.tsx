@@ -15,7 +15,8 @@ vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ session: { user: { i
 vi.mock("@/portal/receivedEmail", () => ({ useReceivedEmailCheck: () => {} }));
 
 import { StaffPortalProvider } from "./StaffPortalContext";
-import Waiver, { WAIVER_RECHECK_MS } from "./Waiver";
+import Waiver from "./Waiver";
+import { WAIVER_RECHECK_MS } from "./waiverRecheck";
 import { DOCUSIGN } from "./config";
 import type { StaffApplication } from "./useStaffAccess";
 

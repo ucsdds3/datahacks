@@ -1,18 +1,22 @@
 import { useMemo, useRef, useState } from "react";
-import { Check, FileUp, Search } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Check, Copy, FileUp, Search, UserPlus, X } from "lucide-react";
 import { DOCUSIGN } from "@/staff-portal/config";
 import { FORMAT_LABEL, importRows, matchWaivers, readDocuSignExport, type MatchKind, type ParsedExport } from "./waiverImport";
 import { MARK_FAILED, SKIP_LABEL, markWaiverSeen, recordWaiverImport, type WaiverImportResult } from "./waivers";
 import { TYPE_LABEL, fullName, type Row } from "./types";
 import { errorText } from "./errors";
+import { TEAM_MARK_FAILED, addVolunteer, markTeamWaiverSeen, removeVolunteer, teamWaiversKey, useTeamWaivers, type TeamWaiver } from "./teamWaivers";
+import { powerFormLink, powerFormOpen } from "@/staff-portal/powerForm";
+import InfoTip from "./InfoTip";
 
 /**
  * The console's Waivers section, for the DocuSign PowerForm: how many accepted
  * people have a waiver on file, importing DocuSign's CSV export (preview, then
  * record), and marking someone signed by hand after seeing their DocuSign
- * completion email.
+ * completion email. The team's own waivers (organizers and volunteers) are at the bottom.
  */
-export default function WaiversPage({ eventId, rows, onChanged }: { eventId: string; rows: Row[]; onChanged: () => void }) {
+export default function WaiversPage({ eventId, rows, onChanged, myEmail }: { eventId: string; rows: Row[]; onChanged: () => void; myEmail: string }) {
   const accepted = useMemo(() => rows.filter(r => r.status === "accepted"), [rows]);
   const onFile = accepted.filter(r => r.waiverSignedAt).length;
   const percent = accepted.length ? Math.round((onFile / accepted.length) * 100) : 0;
@@ -31,6 +35,7 @@ export default function WaiversPage({ eventId, rows, onChanged }: { eventId: str
       </section>
       <ImportCard eventId={eventId} rows={rows} onChanged={onChanged} />
       <MissingCard eventId={eventId} rows={accepted.filter(r => !r.waiverSignedAt)} onChanged={onChanged} />
+      <TeamCard eventId={eventId} myEmail={myEmail} />
     </div>
   );
 }
@@ -217,6 +222,141 @@ function MissingCard({ eventId, rows, onChanged }: { eventId: string; rows: Row[
                   <td>{r.code ? <code>{r.code}</code> : ""}</td>
                   <td>{r.checkedIn ? <Check size={15} className="og-check" aria-label="Checked in" /> : ""}</td>
                   <td><button className="sp-button og-mark-signed" disabled={busyId !== null} onClick={() => mark(r)}>{busyId === r.id ? "Marking…" : "Mark signed"}</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+const ROLE_LABEL: Record<TeamWaiver["role"], string> = { organizer: "Organizer", volunteer: "Volunteer" };
+
+/**
+ * The team and whether each has signed. Organizers sign from the banner on every
+ * console page. Volunteers have no console: add them here and send them their link.
+ */
+function TeamCard({ eventId, myEmail }: { eventId: string; myEmail: string }) {
+  const client = useQueryClient();
+  const list = useTeamWaivers(eventId);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const me = myEmail.trim().toLowerCase();
+  const team = list.data ?? [];
+  const active = team.filter(t => t.status === "active");
+  const signed = active.filter(t => t.signed_at).length;
+  const refresh = () => client.invalidateQueries({ queryKey: teamWaiversKey(eventId) });
+
+  const run = async (key: string, work: () => Promise<{ ok: boolean; text: string }>) => {
+    setBusy(key);
+    setMessage(null);
+    try {
+      setMessage(await work());
+    } catch (e) {
+      setMessage({ ok: false, text: errorText(e) });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const add = (e: React.FormEvent) => {
+    e.preventDefault();
+    const address = email.trim().toLowerCase();
+    void run("add", async () => {
+      const res = await addVolunteer(eventId, address, name.trim() || null);
+      if (res === "organizer") return { ok: false, text: `${address} is an organizer. They sign from the console.` };
+      setEmail("");
+      setName("");
+      await refresh();
+      return { ok: true, text: res === "added" ? `Added ${address}.` : `${address} was already a volunteer.` };
+    });
+  };
+
+  const remove = (t: TeamWaiver) => {
+    if (!window.confirm(`Take ${t.email} off the volunteer list? Their waiver record here goes too.`)) return;
+    void run(t.email, async () => {
+      await removeVolunteer(eventId, t.email);
+      await refresh();
+      return { ok: true, text: `Removed ${t.email}.` };
+    });
+  };
+
+  const copyLink = (t: TeamWaiver) => run(t.email, async () => {
+    const link = powerFormLink({ name: t.name ?? "", email: t.email, id: "" });
+    if (!link) return { ok: false, text: "The waiver link isn't set up." };
+    await navigator.clipboard.writeText(link);
+    return { ok: true, text: `Copied ${t.email}'s waiver link.` };
+  });
+
+  const mark = (t: TeamWaiver) => {
+    const note = window.prompt(
+      `Mark ${t.email}'s waiver as signed?\n\n` +
+      `Only after seeing their DocuSign "Completed" email for the DataHacks waiver. Note (optional):`,
+      "Showed DocuSign completion email",
+    );
+    if (note === null) return;
+    void run(t.email, async () => {
+      const res = await markTeamWaiverSeen(eventId, t.email, note.trim() || null);
+      if (res.status !== "marked" && res.status !== "already_on_file") return { ok: false, text: TEAM_MARK_FAILED[res.status] };
+      await refresh();
+      return { ok: true, text: res.status === "marked" ? `Marked ${t.email} signed.` : `${t.email} already had a waiver on file.` };
+    });
+  };
+
+  return (
+    <section className="sp-card og-waiver-team">
+      <div className="og-waiver-missing-head">
+        <h2>Team {list.isSuccess && <span className="og-count">{signed} of {active.length} signed</span>}</h2>
+      </div>
+      <form className="og-add-organizer og-add-volunteer" onSubmit={add}>
+        <label>
+          <span>Volunteer email <InfoTip label="About volunteers">Waiver only: volunteers can't open the console.</InfoTip></span>
+          <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="name@ucsd.edu" disabled={busy !== null} />
+        </label>
+        <label>
+          Name
+          <input value={name} onChange={e => setName(e.target.value)} maxLength={200} disabled={busy !== null} />
+        </label>
+        <button className="sp-button" disabled={busy !== null || !email.trim()}><UserPlus size={15} aria-hidden /> {busy === "add" ? "Adding…" : "Add volunteer"}</button>
+      </form>
+      {list.isPending && <p className="og-empty">Loading…</p>}
+      {list.isError && <p className="sp-error">Couldn't load the team: {errorText(list.error)}</p>}
+      {message && <p className={message.ok ? "og-success" : "sp-error"} role="status">{message.text}</p>}
+      {list.isSuccess && (
+        <div className="sp-table-wrap">
+          <table className="sp-table og-table">
+            <thead><tr><th>Email</th><th>Role</th><th>Waiver</th><th aria-label="Actions" /></tr></thead>
+            <tbody>
+              {team.map(t => (
+                <tr key={`${t.role}:${t.email}`}>
+                  <td>
+                    {t.name && <span className="og-team-name">{t.name}</span>}
+                    <span>{t.email}</span>{t.email === me && <span className="og-hint-inline"> · you</span>}
+                  </td>
+                  <td>{ROLE_LABEL[t.role]}</td>
+                  <td>
+                    {t.signed_at
+                      ? <span className="og-waiver-signed"><Check size={15} className="og-check" aria-hidden /> Signed {when(t.signed_at)}</span>
+                      : t.status === "invited" ? <span className="og-hint-inline">Invited · hasn't signed in</span>
+                      : "Not on file"}
+                  </td>
+                  <td>
+                    <div className="og-team-actions">
+                    {t.role === "volunteer" && !t.signed_at && powerFormOpen() && (
+                      <button className="sp-button og-mark-signed" disabled={busy !== null} onClick={() => copyLink(t)}><Copy size={14} aria-hidden /> Copy link</button>
+                    )}
+                    {t.status === "active" && !t.signed_at && t.email !== me && (
+                      <button className="sp-button og-mark-signed" disabled={busy !== null} onClick={() => mark(t)}>{busy === t.email ? "Working…" : "Mark signed"}</button>
+                    )}
+                    {t.role === "volunteer" && (
+                      <button className="og-icon-button" disabled={busy !== null} onClick={() => remove(t)} aria-label={`Remove ${t.email}`}><X size={16} /></button>
+                    )}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>

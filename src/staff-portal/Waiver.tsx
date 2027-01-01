@@ -8,6 +8,7 @@ import MockSigning, { type MockSessionEnd } from "./MockSigning";
 import { NetherArt } from "./nether/NetherArt";
 import { callWaiverFunction, type WaiverStatus } from "./waiverFunction";
 import { powerFormLink, powerFormOpen } from "./powerForm";
+import { useWaiverRecheck } from "./waiverRecheck";
 
 // DocuSign's embedding script ("focused view"), which mounts the signing session in the page.
 const BUNDLE_URL = { demo: "https://js-d.docusign.com/bundle.js", production: "https://js.docusign.com/bundle.js" };
@@ -46,30 +47,6 @@ const END_MESSAGES: Record<string, string> = {
   session_timeout: "The signing session timed out. Start again to continue.",
   ttl_expired: "The signing link expired. Start again to continue.",
 };
-
-/** How often the waiver page asks again whether the signature is on file, while it's open and waiting. */
-export const WAIVER_RECHECK_MS = 25_000;
-
-/**
- * While `waiting`, calls `recheck` when the tab is looked at again (they come
- * back from signing on DocuSign in another tab) and every WAIVER_RECHECK_MS
- * while it's showing. Stops as soon as `waiting` is false.
- */
-export function useWaiverRecheck(waiting: boolean, recheck: () => void) {
-  useEffect(() => {
-    if (!waiting) return;
-    const showing = () => document.visibilityState !== "hidden";
-    const onReturn = () => { if (showing()) recheck(); };
-    const timer = window.setInterval(onReturn, WAIVER_RECHECK_MS);
-    document.addEventListener("visibilitychange", onReturn);
-    window.addEventListener("focus", onReturn);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", onReturn);
-      window.removeEventListener("focus", onReturn);
-    };
-  }, [waiting, recheck]);
-}
 
 /**
  * The waiver page. DOCUSIGN.mode picks how people sign: a PowerForm link on UC San
