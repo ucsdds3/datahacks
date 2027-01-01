@@ -22,6 +22,8 @@ import PassesPage from "./PassesPage";
 import { useStoredFlag } from "./storedFlag";
 import DayOfPage from "./DayOfPage";
 import WaiversPage from "./WaiversPage";
+import OrganizerWaiverBanner from "./OrganizerWaiverBanner";
+import { googleName } from "./teamWaivers";
 import TestingPage from "./TestingPage";
 import StatsPage from "./StatsPage";
 import { useApplications, useEventId, useRefreshApplications } from "./data";
@@ -69,7 +71,7 @@ export default function OrganizerConsole() {
   const preview = isPreview();
   // Dev ?preview: sample applicants, no sign-in needed.
   const { session, isOrganizer, loading } = preview
-    ? { session: { user: { email: "preview@ds3.club" } }, isOrganizer: true, loading: false }
+    ? { session: { user: { id: "preview-organizer", email: "preview@ds3.club", user_metadata: { full_name: "Preview Organizer" } as Record<string, unknown> } }, isOrganizer: true, loading: false }
     : auth;
   const event = useEventId();
   const mlhOn = useMlhOn();
@@ -160,6 +162,15 @@ export default function OrganizerConsole() {
           </div>
         </header>
 
+        {event.data && (
+          <OrganizerWaiverBanner
+            eventId={event.data}
+            userId={session.user.id}
+            email={session.user.email ?? ""}
+            name={googleName(session.user.user_metadata)}
+          />
+        )}
+
         {apps.isPending && <p className="og-empty">Loading applications…</p>}
         {apps.isError && <p className="sp-error">Couldn't load applications: {(apps.error as Error).message}</p>}
         {apps.isSuccess && event.data && (
@@ -177,7 +188,7 @@ export default function OrganizerConsole() {
                 onReleaseAndSend={openRelease}
               />
             : section === "waivers"
-            ? <WaiversPage eventId={event.data} rows={rows} onChanged={refresh} />
+            ? <WaiversPage eventId={event.data} rows={rows} onChanged={refresh} myEmail={session.user.email ?? ""} />
             : section === "checkin"
             ? <CheckinPage eventId={event.data} />
             : section === "hardware"
