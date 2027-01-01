@@ -69,7 +69,8 @@ export default function AuthCallback() {
         return
       }
 
-      // Organizers go to the console. Anyone who has applied goes to the portal,
+      // Organizers go to the console, whichever sign-in button they used (hacker,
+      // mentor/judge or organizer). Anyone who has applied goes to the portal,
       // which opens on their status (or the portal page that sent them to sign in);
       // someone new goes to the form for the sign-in they used (hacker, or mentor/judge).
       let eventId: string
@@ -77,6 +78,22 @@ export default function AuthCallback() {
         eventId = await currentEventId()
       } catch (e) {
         return fail(e)
+      }
+
+      // An invited organizer's role was granted by the profile upsert above (grant_invited_organizer).
+      const { data: organizerRole, error: roleError } = await supabase
+        .from('event_roles')
+        .select('role')
+        .eq('user_id', session.user.id)
+        .eq('event_id', eventId)
+        .eq('role', 'organizer')
+        .limit(1)
+        .maybeSingle()
+
+      if (roleError) return fail(roleError)
+      if (as === 'organizer' || organizerRole) {
+        navigate(portal.organizer, { replace: true })
+        return
       }
 
       const { data: application, error: readError } = await supabase
@@ -90,7 +107,7 @@ export default function AuthCallback() {
       if (readError) return fail(readError)
 
       // Not applied yet: straight to the form for the sign-in page they used.
-      const next = as === 'organizer' ? portal.organizer : application ? safeNext(returnTo) ?? portal.home : applyPath()
+      const next = application ? safeNext(returnTo) ?? portal.home : applyPath()
       navigate(next, { replace: true })
     }
 

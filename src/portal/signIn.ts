@@ -64,9 +64,10 @@ export async function switchGoogleAccount(as: SignInAs, next?: string) {
 }
 
 /**
- * "Continue as …": where the sign-in callback would have sent them. Organizers
- * go to the console; everyone else to /portal, which opens their application or
- * the form for the button they used.
+ * "Continue as …": where the sign-in callback would have sent them. The organizer
+ * button goes to the console; every other button to /portal, which opens the
+ * console for an organizer, else their application or the form for the button
+ * they used.
  */
 export function continuePath(as: SignInAs): string {
   if (as === "organizer") return portal.organizer;
