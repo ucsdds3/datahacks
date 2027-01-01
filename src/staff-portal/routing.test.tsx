@@ -10,6 +10,8 @@ const supabase = vi.hoisted(() => ({
   queryError: null as null | { message: string },
   /** What my_travel_reimbursement answers: the signed-in hacker's own amount, or null. */
   travel: null as number | null,
+  /** event_roles rows for the signed-in person at the current event. */
+  roles: [] as { role: string }[],
 }));
 
 vi.mock("@/lib/supabaseClient", () => ({
@@ -24,7 +26,7 @@ vi.mock("@/lib/supabaseClient", () => ({
     from: (table: string) => {
       const result = async () =>
         table === "events" ? { data: { id: "event-1" }, error: null }
-        : table === "event_roles" ? { data: [], error: null }
+        : table === "event_roles" ? { data: supabase.roles, error: null }
         : { data: supabase.rows, error: supabase.queryError };
       const query = {
         select: () => query, eq: () => query, in: () => query, order: () => query, limit: result, maybeSingle: result,
@@ -65,6 +67,7 @@ function renderAt(path: string) {
             <Route path="/portal/apply/mentor-judge" element={<h1>mentor-judge form</h1>} />
             <Route path="/login/judge" element={<h1>judge login</h1>} />
             <Route path="/portal" element={<PortalHome />} />
+            <Route path="/portal/organizer" element={<h1>organizer console</h1>} />
             {(["hacker", "mentor", "judge", "hybrid"] as const).map(portal => (
               <Route key={portal} path={`/portal/${portal}`} element={<StaffPortalLayout portal={portal} />}>
                 <Route index element={<Dashboard />} />
@@ -99,6 +102,7 @@ beforeEach(() => {
   supabase.rows = [];
   supabase.queryError = null;
   supabase.travel = null;
+  supabase.roles = [];
   Object.assign(HACKER_PORTAL_PAGES, SHIPPED_PAGES);
   localStorage.clear();
 });
@@ -130,6 +134,22 @@ describe("after sign-in, /portal opens the portal for the application's type", (
     renderAt("/portal");
     expect(await screen.findByText("Judge Handbook")).toBeInTheDocument();
     expect(screen.getByText("Judging Portal")).toBeInTheDocument();
+  });
+});
+
+describe("organizers always land on the console", () => {
+  it("an organizer with no application goes to the console", async () => {
+    supabase.session = { user: { id: "u1", email: "org@example.com" } };
+    supabase.roles = [{ role: "organizer" }];
+    renderAt("/portal");
+    await waitFor(() => expect(at()).toBe("/portal/organizer"));
+  });
+
+  it.each([["hacker"], ["judge"], ["hybrid"]])("an organizer who also applied as a %s still goes to the console", async type => {
+    signedIn(type);
+    supabase.roles = [{ role: "organizer" }];
+    renderAt("/portal");
+    await waitFor(() => expect(at()).toBe("/portal/organizer"));
   });
 });
 

@@ -73,12 +73,15 @@ export function StaffGate({ access, loginRole }: { access: Exclude<StaffAccess, 
   }
 }
 
-/** `/portal`: sends each person to the portal for what they applied as, or to apply. */
+/**
+ * `/portal`: organizers go to the console, even if they also applied. Everyone else
+ * goes to the portal for what they applied as, or to apply.
+ */
 export default function PortalHome() {
   const access = useStaffAccess();
-  const { isOrganizer, loading } = useAuth();
+  const { session, isOrganizer, loading } = useAuth();
   const { search } = useLocation();
-  if (access.state === "no-application" && !loading && isOrganizer) return <Navigate to={portal.organizer} replace />;
+  if (session && !loading && isOrganizer) return <Navigate to={portal.organizer} replace />;
   if (access.state !== "ready") return <StaffGate access={access} loginRole="hacker" />;
   return <Navigate to={{ pathname: `/portal/${access.application.type}`, search }} replace />;
 }

@@ -27,7 +27,7 @@ import { rememberSponsorJudge } from "./sponsorJudge";
  */
 export function ApplyLayout() {
   const access = useStaffAccess();
-  const { session, loading } = useAuth();
+  const { session, isOrganizer, loading } = useAuth();
   const { pathname } = useLocation();
   const [params] = useSearchParams();
   const preview = import.meta.env.DEV && params.has("preview");
@@ -48,6 +48,8 @@ export function ApplyLayout() {
   const leftMidForm = openedFor.current !== null && session?.user.id !== openedFor.current;
   if (!preview && !leftMidForm) {
     if (!loading && !session) return <Navigate to={portal.login(loginRole)} replace />;
+    // Organizers don't apply: an Apply link or button takes them to the console.
+    if (!loading && isOrganizer) return <Navigate to={portal.organizer} replace />;
     if (access.state === "ready") return <Navigate to={portal.home} replace />;
     if (access.state === "loading" || access.state === "error") return <StaffGate access={access} loginRole={loginRole} />;
     // A failed read shows the form anyway: the database still refuses a closed event.

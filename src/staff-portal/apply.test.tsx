@@ -11,6 +11,8 @@ const db = vi.hoisted(() => ({
   applications: [] as unknown[],
   session: { user: { id: "u1", email: "jane@example.com" } } as null | { user: { id: string; email: string } },
   listeners: [] as ((event: string, session: unknown) => void)[],
+  /** event_roles rows for the signed-in person at the current event. */
+  roles: [] as { role: string }[],
 }));
 
 vi.mock("@/lib/supabaseClient", () => ({
@@ -27,7 +29,7 @@ vi.mock("@/lib/supabaseClient", () => ({
       let columns = "";
       const result = async () =>
         table === "events" ? (db.windowError && columns === "*" ? { data: null, error: db.windowError } : { data: db.event, error: null })
-        : table === "event_roles" ? { data: [], error: null }
+        : table === "event_roles" ? { data: db.roles, error: null }
         : { data: db.applications, error: null };
       const query = {
         select: (cols: string) => { columns = cols; return query; }, eq: () => query, in: () => query, order: () => query, limit: result, maybeSingle: result,
@@ -62,6 +64,7 @@ function renderApply(path = "/portal/apply/hacker") {
             </Route>
             <Route path="/login/:role" element={<Where />} />
             <Route path="/portal" element={<h1>portal home</h1>} />
+            <Route path="/portal/organizer" element={<h1>organizer console</h1>} />
           </Routes>
         </MemoryRouter>
       </AuthProvider>
@@ -75,6 +78,15 @@ beforeEach(() => {
   db.applications = [];
   db.session = { user: { id: "u1", email: "jane@example.com" } };
   db.listeners = [];
+  db.roles = [];
+});
+
+describe("organizers never get an application form", () => {
+  it.each([["/portal/apply/hacker"], ["/portal/apply/mentor-judge"]])("an organizer opening %s goes to the console", async path => {
+    db.roles = [{ role: "organizer" }];
+    renderApply(path);
+    expect(await screen.findByRole("heading", { name: "organizer console" })).toBeTruthy();
+  });
 });
 
 describe("who gets which sign-in page", () => {
