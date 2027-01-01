@@ -19,10 +19,10 @@ describe("dates applicants see are in Pacific time", () => {
     expect(formatPacificDate(TIMELINE.regularDeadline)).toBe("December 21, 2026");
   });
 
-  it("the RSVP deadline is Wednesday, December 23 (11:59 PM Pacific), not Thursday", () => {
+  it("the RSVP deadline is Wednesday, January 6 (11:59 PM Pacific), not Thursday", () => {
     expect(new Date(TIMELINE.rsvpDeadline).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })).toBe("Thursday");
-    expect(RSVP_DEADLINE_DAY).toBe("Wednesday, December 23");
-    expect(TIMELINE.rsvpDeadline.toISOString()).toBe("2026-12-24T07:59:59.000Z");
+    expect(RSVP_DEADLINE_DAY).toBe("Wednesday, January 6");
+    expect(TIMELINE.rsvpDeadline.toISOString()).toBe("2027-01-07T07:59:59.000Z");
   });
 
   it("takes ISO strings (a submitted_at)", () => {
@@ -37,7 +37,7 @@ describe("a hacker's own RSVP deadline (the console's date input)", () => {
     expect(end.getTime()).toBe(new Date("2026-12-30T23:59:59-08:00").getTime());
     expect(formatPacificDay(end)).toBe("Wednesday, December 30");
     // The global one is the same rule.
-    expect(endOfPacificDay("2026-12-23")!.getTime()).toBe(TIMELINE.rsvpDeadline.getTime());
+    expect(endOfPacificDay("2027-01-06")!.getTime()).toBe(TIMELINE.rsvpDeadline.getTime());
   });
 
   it("and in summer (PDT), and on the days the clocks change", () => {
@@ -51,7 +51,7 @@ describe("a hacker's own RSVP deadline (the console's date input)", () => {
   });
 
   it("shows a deadline back as its Pacific day", () => {
-    expect(pacificDateInput(TIMELINE.rsvpDeadline)).toBe("2026-12-23");
+    expect(pacificDateInput(TIMELINE.rsvpDeadline)).toBe("2027-01-06");
     expect(pacificDateInput("2026-12-31T07:59:59Z")).toBe("2026-12-30");
     expect(pacificDateInput("2027-01-05T08:00:00Z")).toBe("2027-01-05");
   });

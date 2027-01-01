@@ -237,17 +237,19 @@ export const TIMELINE = {
   mentorsTabOpens: new Date("2027-01-16T08:00:00-08:00"),
   /**
    * Accepted hackers are asked to say whether they're coming by then: Wednesday,
-   * December 23, 11:59 PM Pacific, for this batch (Mohak, 2026-12-15; it was
-   * December 20, and January 3 before that). Until then they can change their
-   * answer either way (attendance_change_deadline() in the database is the same
-   * moment). A soft deadline for a first answer: the portal, the console and the acceptance
-   * email state it (all from here), and answers are still taken after it.
+   * January 6, 11:59 PM Pacific (Mohak, 2026-12-31; it was December 23, December 20
+   * and January 3 before that). Until then they can change their answer either way
+   * (attendance_change_deadline() in the database is the same moment). It is the
+   * fallback for anyone without their own applications.rsvp_deadline: the portal, the
+   * console and the default acceptance email state it (all from here), and first answers
+   * are still taken after it. Keep it at or after the last batch's deadline, or hackers
+   * accepted later without one of their own are told a date that has already passed.
    */
-  rsvpDeadline: new Date("2026-12-23T23:59:59-08:00"),
+  rsvpDeadline: new Date("2027-01-06T23:59:59-08:00"),
 };
 
 /**
- * "Wednesday, December 23": the RSVP deadline as the portal and the console show it.
+ * "Wednesday, January 6": the RSVP deadline as the portal and the console show it.
  * An organizer can give one hacker a later one (applications.rsvp_deadline, set in the
  * console's review drawer); the portal then shows theirs instead.
  */

@@ -68,8 +68,8 @@ describe("who has an RSVP deadline in the drawer", () => {
 describe("the drawer's RSVP deadline control", () => {
   it("shows everyone's deadline for a hacker without their own", () => {
     render(<RsvpDeadline eventId="event-1" row={row()} onChanged={() => {}} />);
-    expect(current()).toBe("Wednesday, December 23, 11:59 PM Pacific (default)");
-    expect(dateBox().value).toBe("2026-12-23");
+    expect(current()).toBe("Wednesday, January 6, 11:59 PM Pacific (default)");
+    expect(dateBox().value).toBe("2027-01-06");
     expect(dateBox().type).toBe("date");
     // Nothing to save until another day is picked, and nothing to reset.
     expect(saveButton().disabled).toBe(true);
@@ -97,9 +97,9 @@ describe("the drawer's RSVP deadline control", () => {
     expect(current()).toBe("Wednesday, December 30, 11:59 PM Pacific (custom)");
     expect(dateBox().value).toBe("2026-12-30");
     fireEvent.click(screen.getByRole("button", { name: "Reset to default" }));
-    await waitFor(() => expect(current()).toBe("Wednesday, December 23, 11:59 PM Pacific (default)"));
+    await waitFor(() => expect(current()).toBe("Wednesday, January 6, 11:59 PM Pacific (default)"));
     expect(fake.rpcCalls).toEqual([{ fn: "set_rsvp_deadline", args: { p_event_id: "event-1", p_application_id: r.id, p_deadline: null } }]);
-    expect(dateBox().value).toBe("2026-12-23");
+    expect(dateBox().value).toBe("2027-01-06");
     expect(screen.queryByRole("button", { name: "Reset to default" })).toBeNull();
   });
 
@@ -117,7 +117,7 @@ describe("the drawer's RSVP deadline control", () => {
     fireEvent.change(dateBox(), { target: { value: "2026-12-30" } });
     fireEvent.click(saveButton());
     expect((await screen.findByRole("alert")).textContent).toBe("Couldn't save the deadline: Not authorized (P0001)");
-    expect(current()).toBe("Wednesday, December 23, 11:59 PM Pacific (default)");
+    expect(current()).toBe("Wednesday, January 6, 11:59 PM Pacific (default)");
   });
 
   it("shows nothing for a mentor, or when the deadlines couldn't be loaded", () => {
