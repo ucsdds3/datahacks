@@ -37,3 +37,17 @@ verify_jwt = false
 # the function checks it against public.glasses itself.
 [functions.glasses-checkin]
 verify_jwt = false
+
+# Judging: organizer-only, each function checks is_event_staff through the
+# caller's own session, and the gateway rejects calls without one.
+[functions.judging-import]
+verify_jwt = true
+
+[functions.judging-assign]
+verify_jwt = true
+
+[functions.judging-seat]
+verify_jwt = true
+
+[functions.judging-summarize]
+verify_jwt = true
