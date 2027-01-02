@@ -2,7 +2,7 @@ import jsQR from "jsqr";
 import qrcode from "qrcode-generator";
 import { describe, expect, it, vi } from "vitest";
 import {
-  brightPartsOnly, deskCode, findQr, halve, isGlassesKey, isScanId, middle, pairingCode, type QrReader, type Rgba,
+  brightPartsOnly, deskCode, editDistance, findQr, halve, isGlassesKey, isScanId, middle, nameMatches, pairingCode, type QrReader, type Rgba,
 } from "../../supabase/functions/glasses-checkin/scan";
 
 /** A gray picture with a QR code of `text` drawn at `cell` px a module, `left`/`top` from the corner. */
@@ -30,12 +30,13 @@ const URL_ = "https://yrxjhrrphhbmqejresvy.supabase.co/functions/v1/glasses-chec
 
 describe("deskCode", () => {
   it("reads a check-in code the way the desk types it", () => {
+    expect(deskCode(" dh27-ab-3f9a2c\n")).toBe("DH27-AB-3F9A2C");
     expect(deskCode(" dh27-h012\n")).toBe("DH27-H012");
     expect(deskCode("DH27-B004")).toBe("DH27-B004");
   });
 
   it("turns down any other QR code", () => {
-    for (const text of ["", "hello", "https://datahacks.ds3ucsd.com", "DH27 H012", "DH27-H012-X", `${URL_}#${KEY}`]) {
+    for (const text of ["", "hello", "https://datahacks.ds3ucsd.com", "DH27 H012", "DH27-H012-X", "DH27-AB-3F9A2C-1234", `${URL_}#${KEY}`]) {
       expect(deskCode(text)).toBeNull();
     }
   });
@@ -133,5 +134,34 @@ describe("findQr", () => {
     findQr({ width: 4032, height: 3024, data: new Uint8ClampedArray(4032 * 3024 * 4) }, read);
     expect(sizes[0]).toBe("2016x1512");
     expect(sizes.every(s => Number(s.split("x")[0]) <= 2048)).toBe(true);
+  });
+});
+
+describe("nameMatches (the printed code and name read off a pass)", () => {
+  it("counts edits", () => {
+    expect(editDistance("TESTWELL", "TESTWEL")).toBe(1);
+    expect(editDistance("ABC", "ABC")).toBe(0);
+    expect(editDistance("KITTEN", "SITTING")).toBe(3);
+  });
+
+  it("matches the roster's name despite case, accents, spacing and a small OCR slip", () => {
+    expect(nameMatches("Avery Testwell", "AVERY TESTWELL")).toBe(true);
+    expect(nameMatches("Avery Testwell", "Avery Testwel")).toBe(true); // one letter in 13
+    expect(nameMatches("Avery Testwell", "AveryTestwell")).toBe(true);
+    expect(nameMatches("José Ñúñez-Fakely", "Jose Nunez Fakely")).toBe(true);
+  });
+
+  it("doesn't match someone else, or too many slips", () => {
+    expect(nameMatches("Avery Testwell", "Jordan Testwell")).toBe(false);
+    expect(nameMatches("Avery Testwell", "Avary Tostwel")).toBe(false); // three slips in 13 letters
+    expect(nameMatches("Bo Li", "Bo Lu")).toBe(false); // short names allow none
+    expect(nameMatches("Avery Testwell", "")).toBe(false);
+    expect(nameMatches("Avery Testwell", "Av")).toBe(false);
+  });
+
+  it("matches a name the wallet cut short, from 8 letters", () => {
+    expect(nameMatches("Alexandria Fakely-Sampleton", "Alexandria Fakel…")).toBe(true);
+    expect(nameMatches("Alexandria Fakely-Sampleton", "Alexandria Fakel")).toBe(false); // no ellipsis: whole name
+    expect(nameMatches("Alexandria Fakely-Sampleton", "Alex…")).toBe(false); // too short to tell
   });
 });

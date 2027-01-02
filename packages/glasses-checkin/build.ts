@@ -28,7 +28,7 @@
  * Output goes to ./dist with the shape `mentra-miniapp release` expects.
  */
 
-import {rm} from "fs/promises"
+import {copyFile, mkdir, rm} from "fs/promises"
 import {backgroundRuntimeGuardPlugin, reactSingletonPlugin} from "@mentra/miniapp-cli/build-helpers"
 
 const distDir = "./dist"
@@ -75,6 +75,14 @@ if (!uiResult.success) {
   for (const log of uiResult.logs) console.error(log)
   process.exit(1)
 }
+
+// Tesseract.js fetches its language file as <langPath>/eng.traineddata.gz, so it ships under that exact name
+// (src/ui/ocr.ts), not a hashed asset name.
+await mkdir(`${distDir}/ui/tessdata`, {recursive: true})
+await copyFile(
+  Bun.resolveSync("@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz", import.meta.dir),
+  `${distDir}/ui/tessdata/eng.traineddata.gz`,
+)
 
 // Silence on success — the dev-server's `reload →` line is the
 // developer-facing confirmation. Failures already print via the

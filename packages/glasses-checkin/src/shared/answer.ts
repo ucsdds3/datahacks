@@ -49,6 +49,8 @@ export function result(a: Answer): Result {
       return { say: "No QR code. Try again closer.", light: "red" };
     case "not_a_code":
       return { say: "That QR code isn't a check-in code.", light: "red" };
+    case "name_mismatch":
+      return { say: "The printed name doesn't match that code.", light: "red" };
     case "bad_key":
       return { say: "These glasses aren't connected. Look at a pairing code from the console.", light: "red" };
     case "not_organizer":

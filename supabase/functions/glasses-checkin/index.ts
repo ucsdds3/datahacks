@@ -6,7 +6,9 @@
 // proof of who's asking, so the gateway's JWT check is off for this function
 // (supabase/config.toml) and the database checks the key.
 //
-// POST  the photo as the body (image/jpeg), or JSON { code } for a code read some other way.
+// POST  the photo as the body (image/jpeg), or JSON { code } for a code read some other way,
+//       or JSON { code, name } for a code and name read off the pass's printed text (the phone's OCR fallback):
+//       checked in only if that name is the roster's name for that code (nameMatches), else name_mismatch.
 //       x-glasses-key: dhg_…  (leave it out to read a pairing code)
 //       x-scan-id: a new id per photo, the same one on a retry (8-64 letters, digits, dashes)
 //   ->  { status, ... } with status
@@ -15,6 +17,8 @@
 //       pair                       the photo shows a pairing code from the console: { url, key }
 //       no_code                    no QR code in the photo
 //       not_a_code                 a QR code, but not a check-in code
+//       name_mismatch              printed code and name ({ code, name }) aren't the same person on the roster;
+//                                  nobody is checked in and the roster name isn't sent back
 //       bad_key (401) | not_organizer (403)
 //       Every photo answer has read_ms, the time spent reading it.
 // GET   x-glasses-key  ->  glasses_hello: { status: "ready", label, event_name } | bad_key | not_organizer
@@ -26,7 +30,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import jpeg from "npm:jpeg-js@0.4.4";
 import jsQRModule from "npm:jsqr@1.4.0";
-import { deskCode, findQr, isGlassesKey, isScanId, pairingCode, type QrReader } from "./scan.ts";
+import { deskCode, findQr, isGlassesKey, isScanId, nameMatches, pairingCode, type QrReader } from "./scan.ts";
 
 // jsqr is CommonJS: Deno types its default import as the whole module, whose
 // default is jsQR (at run time both are the same function).
@@ -74,6 +78,42 @@ async function checkIn(key: string | null, code: string, scanId: string, extra: 
   return json({ ...data, ...extra }, statusFor(data));
 }
 
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * A code and name read off the printed pass: check in only if the roster's name for that code matches. The key is
+ * checked first (glasses_hello: live, organizer still on the event), then the roster row is looked up for the key's
+ * event, then glasses_check_in checks the key again and checks them in, as for any code.
+ */
+async function checkInIfNamed(key: string | null, code: string, name: string, scanId: string) {
+  if (!isGlassesKey(key)) return json({ status: "bad_key" }, 401);
+  const db = admin();
+  const { data: hello, error: helloError } = await db.rpc("glasses_hello", { p_key: key });
+  if (helloError) {
+    console.error("glasses_hello:", helloError.code ?? "", helloError.message ?? "");
+    return fail(500, "check_in_failed", "Couldn't check them in. Try again.");
+  }
+  if (hello?.status !== "ready") return json(hello, statusFor(hello));
+  const { data: glasses, error: glassesError } = await db
+    .from("glasses").select("event_id").eq("key_sha256", await sha256Hex(key)).maybeSingle();
+  if (glassesError || !glasses) {
+    if (glassesError) console.error("glasses lookup:", glassesError.code ?? "", glassesError.message ?? "");
+    return fail(500, "check_in_failed", "Couldn't check them in. Try again.");
+  }
+  const { data: person, error: personError } = await db
+    .from("attendees").select("name").eq("event_id", glasses.event_id).eq("code", code).maybeSingle();
+  if (personError) {
+    console.error("attendee lookup:", personError.code ?? "", personError.message ?? "");
+    return fail(500, "check_in_failed", "Couldn't check them in. Try again.");
+  }
+  if (!person) return json({ status: "unknown", code });
+  if (!nameMatches(person.name ?? "", name)) return json({ status: "name_mismatch", code });
+  return checkIn(key, code, scanId, { via: "printed" });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const key = req.headers.get("x-glasses-key");
@@ -93,10 +133,14 @@ Deno.serve(async (req) => {
   const scanId = isScanId(header) ? header : crypto.randomUUID();
 
   if ((req.headers.get("content-type") ?? "").includes("application/json")) {
-    let body: { code?: unknown };
+    let body: { code?: unknown; name?: unknown };
     try { body = await req.json(); } catch { return fail(400, "bad_json", "The body isn't JSON."); }
     const code = typeof body.code === "string" ? deskCode(body.code) : null;
     if (!code) return json({ status: "not_a_code" });
+    if (body.name !== undefined) {
+      if (typeof body.name !== "string" || body.name.length > 200) return fail(400, "bad_name", "name must be text.");
+      return checkInIfNamed(key, code, body.name, scanId);
+    }
     return checkIn(key, code, scanId, {});
   }
 
