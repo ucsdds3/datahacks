@@ -69,9 +69,10 @@ const PHONES = [
 const BRIGHT = [1, 0.75, 0.5, 0.3, 0.15, 0.06];
 const LEVELS = ["M", "L", "Q", "H"];
 const BGS = ["black", "gray", "white"];
-// Default QR sizes (modules only, no quiet zone): Apple Wallet in points, Google Wallet in dp. Estimates: measure the
-// QR on a real phone with a ruler and match it with [ and ].
-const QR_PT = { ios: 150, android: 220 };
+// Default QR sizes (modules only, no quiet zone): Apple Wallet in points, Google Wallet in dp. Apple's is measured from
+// a screenshot of a real pass (January 1, 2027: 126 pt, in a 150 pt white box). Google's is an estimate: measure the QR
+// on a real phone with a ruler and match it with [ and ].
+const QR_PT = { ios: 126, android: 220 };
 
 // The 28 examples (20 QR, then 8 Aztec), roughly easiest first: newer and bigger phones at full brightness, then older and smaller ones,
 // then Android, then dark mode, glare and dimmer screens. Each shows a different test hacker than the one before.
@@ -153,7 +154,7 @@ function render() {
           <div><div class="lbl" style="font-size:${f(9)};color:${tint}">Team</div><div style="font-size:${f(15)}">—</div></div>
           <div><div class="lbl" style="font-size:${f(9)};color:${tint}">Code</div><div style="font-size:${f(15)}">${person.code}</div></div></div>
         <div style="display:flex;justify-content:center;margin-top:${f(26)}">
-          <div class="qrbox" style="padding:${f(9)};border-radius:${f(6)}">${qrSvg(rows, qrMm)}<div class="alt" style="font-size:${f(11)};margin-top:${f(5)}">${person.code}</div></div></div>
+          <div class="qrbox" style="padding:${f(12)};border-radius:${f(6)}">${qrSvg(rows, qrMm)}<div class="alt" style="font-size:${f(11)};margin-top:${f(5)}">${person.code}</div></div></div>
       </div></div>`;
   } else {
     // Google Wallet, the pass opened: a header, the coloured card, the QR in a white rounded box.

@@ -85,7 +85,8 @@ export function pipelineReader(decoders: Decoders, engine: "zxing" | "jsqr", loa
   const grab = frameGrabber();
   const pipeline =
     engine === "zxing" ? new Pipeline(decoders, { budgetMs: 60 }) : new Pipeline(decoders, { budgetMs: 60, boxAttempts: JSQR_BOX, frameAttempts: JSQR_FRAME });
-  const agree = new Agreement();
+  // On a bright iPhone screen only about one frame in seven reads, so two good ones can be a few seconds apart.
+  const agree = new Agreement(5_000);
   const printedAgree = new PrintedAgreement();
   const timer = new PrintedTimer();
   let frame = 0;

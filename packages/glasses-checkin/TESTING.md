@@ -32,7 +32,8 @@ check-ins were on staging with fake test accounts (DH27-H001 to DH27-H008).
   - It has 14 phone models, from the iPhone 7/8/SE to the iPhone 16 Pro Max,
     and Android phones from the Galaxy S8 to the S24 Ultra.
   - The layout follows Apple Wallet and Google Wallet. The QR size is an
-    estimate: 150 pt on iPhone, 220 dp on Android.
+    estimate: 150 pt on iPhone, 220 dp on Android. (A real iPhone pass measured
+    126 pt on January 1, and the page now uses that, so later runs are harder.)
   - Examples 1 to 20 are QR, roughly easiest first: new and big phones, then
     old and small ones, then Android, then dark mode, glare and dim screens.
   - Examples 21 to 28 are Aztec. Each one pairs with a QR example.

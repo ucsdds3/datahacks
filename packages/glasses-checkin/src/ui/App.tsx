@@ -8,8 +8,10 @@ import { feedback, isMuted, setMuted, unlockAudio } from "./feedback";
 import { jsqrReader, makeReader, type QrReader, type Read } from "./reader";
 import { playWhep, type WhepSession } from "./whep";
 
-/** About 8 frames a second. */
-const READ_GAP_MS = 125;
+/** The shortest rest between reads: the glasses send 10 frames a second, so this keeps up with them. */
+const READ_GAP_MS = 50;
+/** The rest after a read: half the time it took, and at least READ_GAP_MS. */
+const readDelay = (readMs: number) => Math.max(READ_GAP_MS, readMs / 2);
 
 type Player = "idle" | "connecting" | "playing" | "failed";
 type Shown = { scan: Scan; local?: boolean };
@@ -240,6 +242,10 @@ function useCodeReader(video: RefObject<HTMLVideoElement | null>, on: boolean, o
     let lastTime = -1;
     let lastFrameAt = 0;
     let readMs = 0;
+    let reads = 0;
+    let readTotal = 0;
+    let readMax = 0;
+    let statsAt = performance.now();
     let size = "";
     const loop = async () => {
       if (stopped) return;
@@ -268,8 +274,22 @@ function useCodeReader(video: RefObject<HTMLVideoElement | null>, on: boolean, o
         }
       }
       reading.current = performance.now() - lastFrameAt < 2_000;
-      // A slow phone reads less often, so decoding never takes over the screen (and the video stays smooth).
-      timer = setTimeout(loop, Math.max(READ_GAP_MS, readMs * 2));
+      // How fast this phone really reads, every 10 s: a pass needs two good frames, so reads per second decide how
+      // long it takes.
+      if (readMs) {
+        reads++;
+        readTotal += readMs;
+        readMax = Math.max(readMax, readMs);
+      }
+      const since = performance.now() - statsAt;
+      if (since >= 10_000) {
+        if (reads) console.log(`[dh] ui: reads ${(reads / (since / 1000)).toFixed(1)}/s, ${Math.round(readTotal / reads)} ms each, slowest ${Math.round(readMax)} ms`);
+        reads = readTotal = readMax = 0;
+        statsAt = performance.now();
+      }
+      // Rest between reads for half as long as the last one took, so a slow phone's screen still gets a turn.
+      timer = setTimeout(loop, readDelay(readMs));
+      readMs = 0;
     };
     void loop();
     return () => {
